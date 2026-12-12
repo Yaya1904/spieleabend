@@ -102,7 +102,7 @@
           <div class="list">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}</div>`).join('')}</div>
           <div class="glass settings">
             <div class="set-row"><span>Karten zum Sieg</span>${segRow('target', st.target, [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']])}</div>
-            <div class="set-row"><span>Song startet</span>${segRow('start', st.start, [['0', 'Anfang'], ['30', '0:30'], ['rand', 'zufällig']])}</div>
+            <div class="set-row"><span>Song startet</span>${segRow('start', st.start, [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']])}</div>
             <div class="set-row"><span>Songs</span>${segRow('lang', st.lang, [['all', 'alle'], ['de', 'deutsch'], ['int', 'internat.']])}</div>
             <div class="set-row col"><span>Jahrzehnte</span><div class="chips">${DECADES.map((d) => `<button class="chip ${st.decades.includes(d) ? 'on' : ''}" data-set="decade" data-v="${d}">${String(d).slice(2)}er</button>`).join('')}</div></div>
             <div class="muted small">${s.pool} Songs · ${s.demo ? 'ohne Musik (Spotify am iPad nicht verbunden)' : 'Musik über Spotify'}</div>

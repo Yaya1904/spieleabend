@@ -7,8 +7,8 @@
   const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
 
   // ---------- Zustand ----------
-  function fixSettings(st) { st = { ...defaultSettings(), ...st }; st.decades = (st.decades || []).filter((d) => DECADES.includes(d)); if (!st.decades.length) st.decades = DECADES.slice(); return st; }
-  const defaultSettings = () => ({ target: 10, start: '0', lang: 'all', decades: DECADES.slice(), demo: false });
+  function fixSettings(st) { const old = !st || st.sv !== 2; st = { ...defaultSettings(), ...st }; if (old) { st.sv = 2; st.start = 'rand'; } st.decades = (st.decades || []).filter((d) => DECADES.includes(d)); if (!st.decades.length) st.decades = DECADES.slice(); return st; }
+  const defaultSettings = () => ({ sv: 2, target: 10, start: 'rand', lang: 'all', decades: DECADES.slice(), demo: false });
   const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, fastest: null });
   let G = null;
   G = newGame();
@@ -167,7 +167,8 @@
   // ---------- Spielablauf ----------
   function pool() {
     const st = G.settings;
-    return MQ.songs.filter((s) => st.decades.includes(Math.floor(s.y / 10) * 10) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
+    const T = window.MQ_TRACKS || {}, baked = Object.keys(T).length > 0 && !isDemo();
+    return MQ.songs.filter((s) => (!baked || T[s.id]) && st.decades.includes(Math.floor(s.y / 10) * 10) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
   }
   function drawSong() {
     if (!G.deck.length) {
@@ -216,7 +217,7 @@
       c.img = hit.img; c.uri = hit.uri;
       let pos = 0;
       if (G.settings.start === '30') pos = Math.min(30000, hit.dur * 0.3);
-      if (G.settings.start === 'rand') pos = Math.floor(hit.dur * (0.15 + Math.random() * 0.45));
+      if (G.settings.start === 'rand') pos = Math.floor(hit.dur * (0.28 + Math.random() * 0.22)); // Mittelteil, meist Refrain
       c.pos0 = pos;
       await Spotify.play(hit.uri, pos);
       if (my !== playToken) return;
