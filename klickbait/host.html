@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0820">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Klickbait – TV</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="host.css">
+</head>
+<body class="tv">
+<div id="banner" class="banner hidden"></div>
+
+<section id="splash" class="screen">
+  <a class="back-link" href="../">← Spieleauswahl</a>
+  <div class="splash-inner">
+    <div class="yt-logo big"><span>▶</span></div>
+    <h1 class="logo kb">Klickbait</h1>
+    <p class="muted">Das YouTube-Deutschland-Quiz fürs Wohnzimmer</p>
+    <button id="btnEnter" class="btn">Los geht's</button>
+  </div>
+</section>
+
+<section id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo kb h2">Klickbait</div></div>
+    <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
+  </header>
+  <div class="lobby-grid">
+    <div class="glass panel join">
+      <h2>Mitspielen</h2>
+      <p class="muted">Mit der Handy-Kamera scannen</p>
+      <div id="qr" class="qr"></div>
+      <div class="code-line">Code <b id="roomCode">····</b></div>
+      <div id="joinUrl" class="muted small-url"></div>
+      <h3>Spieler</h3>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+    </div>
+    <div class="col">
+      <div class="glass panel">
+        <h2>So läuft's</h2>
+        <p class="muted rules">16 verschiedene Runden: Thumbnails erraten, verpixelt, gezoomt, als Puzzle, mehr Klicks, echt oder fake, Zeitmaschine, Abo-Duell, Drama-Akte, Gedankenleser, Konter, YouTuber-Songs … Geantwortet wird auf dem Handy – schnell sein bringt Punkte. Wer hinten liegt, sucht die nächste Runde aus. Jeder hat zwei ×2-Joker. Im Finale heißt es: Alles oder nichts! (Übers Handy-Menü ☰ geht's jederzeit direkt ins Finale.)</p>
+        <div id="lobbySettings"></div>
+      </div>
+      <div id="audioPanel" class="glass panel">
+        <h2>🎧 Ton für die Musikrunde <span id="audioStatus" class="pill"><span class="dot"></span>noch nicht freigeschaltet</span></h2>
+        <p class="muted small" id="audioHint">Einmal hier unten im Video auf ▶ tippen – dann darf das iPad später Songs abspielen. Das Video stoppt sofort wieder.</p>
+      </div>
+      <div class="muted small center-txt" id="lobbyHint">Gestartet wird auf dem Handy.</div>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <header class="topbar game-top">
+    <div class="round-tag" id="roundTag"></div>
+    <div id="scores" class="scores"></div>
+    <div class="row"><span class="pill">Code <b id="roomCode2"></b></span><button id="btnMute" class="btn small secondary">🔊</button></div>
+  </header>
+  <div id="stage" class="stage"></div>
+  <div id="timer" class="timer"><i></i></div>
+</section>
+
+<!-- YouTube-Player: im Ton-Check sichtbar, im Spiel unsichtbar -->
+<div id="ytBox" class="yt-box check"><div id="ytPlayer"></div></div>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="common.js"></script>
+<script src="data.js"></script>
+<script src="questions.js"></script>
+<script src="engine.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

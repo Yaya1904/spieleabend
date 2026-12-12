@@ -20,6 +20,15 @@ Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per P
 ### Technik
 Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
 
+## Klickbait – das YouTube-Deutschland-Quiz
+Quiz über deutsches YouTube von 2010 bis heute: 87 Kanäle, rund 1.500 echte Videos (Titel, Aufrufe, Jahr) plus Trivia zu Dramen, schönen Momenten und bürgerlichen Namen. 16 Rundenarten (Thumbnail → Creator, verpixelt, Zoom, Puzzle-Buzzer, Mehr Klicks?, Echt oder Fake, Titel-Detektiv, Zeitmaschine/Zeitstrahl, Abo-Duell, Drama-Akte, Gute Momente, Bürgerlich, Gedankenleser, Konter, YouTuber-Songs) und ein Finale mit Einsätzen. Wer hinten liegt, wählt die nächste Runde; jeder hat zwei ×2-Joker. Länge: kurz (5), mittel (9) oder lang (alle 16 Runden, ca. 2 Std.).
+
+1. iPad: Spieleabend → Klickbait → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
+2. Für die Musikrunde einmal im kleinen Video in der Lobby auf ▶ tippen (iOS erlaubt Ton sonst nicht). Ohne das ersetzt das Spiel die Songs automatisch durch Thumbnail-Fragen.
+3. Handys: QR-Code scannen, Namen eingeben, Länge wählen, starten. Alles Weitere am Handy (Menü ☰: Pause, Frage überspringen, beenden).
+
+Thumbnails und Songs kommen zur Laufzeit direkt von YouTube, es gibt keinen API-Schlüssel. Bereits gespielte Videos merkt sich das iPad, damit sich Fragen an späteren Abenden kaum wiederholen. Technik: `klickbait/data.js` (Kanäle + Videos), `questions.js` (Trivia, Fake-Titel, Gedankenleser, Songs), `engine.js` (Fragen-Generatoren + Punkte), `host.js` (TV), `play.js` (Handy).
+
 ## Blechpanzer – Koop-Panzerschlacht
 Zwei Spielzeugpanzer gegen 9 KI-Gegnertypen und 5 Endbosse in 25 Missionen (5 Welten: Sandkasten, Kinderzimmer, Hörsaal, Fußballstadion, Altstadt im Winter – jede 5. Mission ist ein Endboss). Schüsse prallen ab, Minen sprengen Kartons, Holzlatten-Wände lassen sich zerschießen.
 
