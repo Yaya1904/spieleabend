@@ -7,6 +7,10 @@
   let code = (new URLSearchParams(location.search).get('r') || localStorage.getItem('bp_code') || '').toUpperCase();
   let name = localStorage.getItem('bp_name') || localStorage.getItem('mq_name') || '';
   let peer = null, conn = null, S = null, wantConn = false, retryT = null, me = { idx: 0, color: '#2f6fe4' };
+  // Schuss-Modus: release = beim Loslassen, auto = Dauerfeuer beim Ziehen, tap = Ziehen zielt nur, Tippen schießt
+  let fireMode = localStorage.getItem('bp_fire') || 'release';
+  const FIRE_MODES = { release: ['Loslassen', 'zielen · loslassen = Schuss'], auto: ['Dauerfeuer', 'weit ziehen = Dauerfeuer'], tap: ['Tippen', 'ziehen = zielen · tippen = Schuss'] };
+  function setFireMode(m) { fireMode = m; localStorage.setItem('bp_fire', m); document.querySelector('.zone-label.r').textContent = FIRE_MODES[m][1]; lastMenu = ''; render(); }
 
   $('inpCode').value = code; $('inpName').value = name;
   let bannerT = null;
@@ -86,9 +90,11 @@
     if (key === lastMenu) return;
     lastMenu = key;
     let h = `<header class="ph-top"><div class="row-l"><a class="back-link inline" href="../">←</a><div class="bp-logo">Blechpanzer</div></div><div class="me-tag">P${me.idx + 1}</div></header>`;
+    const fm = `<div class="lbl">Schießen (nur auf deinem Handy)</div><div class="segs">${Object.entries(FIRE_MODES).map(([k, v]) => `<button class="seg ${fireMode === k ? 'on' : ''}" data-fire="${k}">${v[0]}</button>`).join('')}</div><p class="muted small">${FIRE_MODES[fireMode][1]}</p>`;
     const players = `<div class="crew">${[0, 1].map((i) => `<div class="crew-p ${S.names[i] ? 'on' : ''}" style="--pc:${i === 0 ? '#2f6fe4' : '#ef4f9a'}"><span class="dot2"></span>${S.names[i] ? esc(S.names[i]) + (i === me.idx ? ' (du)' : '') : 'frei'}</div>`).join('')}</div>`;
     if (S.paused) {
       h += `<div class="glass panel"><h2>Pause</h2>${S.why ? `<p class="muted">${esc(S.why)}</p>` : ''}
+        ${fm}
         <button class="btn bp-btn wide" data-a="pause">▶ Weiter</button>
         <button class="btn secondary wide" data-a="restart">↺ Mission neu starten</button>
         <button class="btn secondary wide" data-a="lobby">Spiel beenden</button></div>`;
@@ -99,6 +105,7 @@
         <div class="lbl">Schwierigkeit</div><div class="segs">${d}</div>
         <div class="lbl">Eigenbeschuss (Partner &amp; eigene Abpraller)</div>
         <div class="segs"><button class="seg ${S.ff ? 'on' : ''}" data-set="ff" data-v="1">an</button><button class="seg ${!S.ff ? 'on' : ''}" data-set="ff" data-v="0">aus</button></div>
+        ${fm}
         ${S.save > 1 ? `<button class="btn bp-btn wide" data-a="startSave">▶ Weiterspielen ab Mission ${S.save}</button><button class="btn secondary wide" data-a="start">Neues Spiel ab Mission 1</button>` : `<button class="btn bp-btn wide" data-a="start">▶ Spiel starten</button>`}
         <p class="muted small">Tipp: Handy quer halten. Linker Daumen fährt, rechter Daumen zielt – loslassen oder kurz tippen schießt. Zum Abbrechen den Daumen zurück in die Mitte ziehen.</p>
       </div>`;
@@ -117,6 +124,7 @@
     const el = $('menu');
     el.innerHTML = h;
     el.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => send({ t: 'set', key: b.dataset.set, val: b.dataset.set === 'ff' ? b.dataset.v === '1' : b.dataset.v }));
+    el.querySelectorAll('[data-fire]').forEach((b) => b.onclick = () => setFireMode(b.dataset.fire));
     el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
       const a = b.dataset.a;
       if (a === 'startSave') send({ t: 'start', from: 'save' });
@@ -197,6 +205,7 @@
           am.moved = true; am.ang = Math.atan2(dy, dx); aim = am.ang; input.ai = true;
           $('stickR').classList.remove('cancel');
           sendInput();
+          if (fireMode === 'auto' && d > R * 0.55 && !am.auto) { fire(aim); am.auto = setInterval(() => { if (am && am.d > R * 0.55) fire(aim); }, 320); }
         } else if (am.moved) $('stickR').classList.add('cancel');
       }
     }
@@ -207,9 +216,10 @@
       if (mv && t.identifier === mv.id) { mv = null; input.mx = input.my = 0; $('stickL').classList.add('hidden'); sendInput(); }
       else if (am && t.identifier === am.id) {
         const a = am; am = null; input.ai = false; $('stickR').classList.add('hidden');
+        if (a.auto) clearInterval(a.auto);
         if (e.type !== 'touchcancel') {
           if (!a.moved) fire(aim); // kurz tippen = Schuss in aktuelle Richtung
-          else if (a.d > DZ) fire(a.ang);
+          else if (fireMode === 'release' && a.d > DZ) fire(a.ang);
           // sonst: zurück in die Mitte gezogen = abbrechen
         }
         sendInput();
@@ -223,6 +233,7 @@
     const el = $('ammo'); el.classList.remove('shot'); void el.offsetWidth; el.classList.add('shot');
   }
   function releaseAll() {
+    if (am && am.auto) clearInterval(am.auto);
     if (mv || am) { mv = am = null; input.mx = input.my = 0; input.ai = false; $('stickL').classList.add('hidden'); $('stickR').classList.add('hidden'); sendInput(); }
   }
   pad.addEventListener('touchstart', onStart, { passive: false });
@@ -259,5 +270,6 @@
   };
   // Direkt aus dem QR-Code mit bekanntem Namen: automatisch verbinden
   if (code && name && new URLSearchParams(location.search).get('r')) $('btnJoin').click();
+  document.querySelector('.zone-label.r').textContent = FIRE_MODES[fireMode][1];
   window.__pad = { get S() { return S; }, send, fire };
 })();
