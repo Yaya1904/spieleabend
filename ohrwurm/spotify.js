@@ -6,7 +6,9 @@ window.Spotify = (() => {
   let tok = JSON.parse(localStorage.getItem(LS.tok) || 'null');
   const cache = JSON.parse(localStorage.getItem(LS.cache) || '{}');
 
-  const clientId = () => localStorage.getItem(LS.cid) || '';
+  // Client-ID der Spotify-App „Spieleabend“ (öffentlich, kein Geheimnis – PKCE braucht kein Secret)
+  const DEFAULT_CLIENT_ID = '59a2ddaf7d774cd89542d863b17eecb7';
+  const clientId = () => localStorage.getItem(LS.cid) || DEFAULT_CLIENT_ID;
   const setClientId = (id) => localStorage.setItem(LS.cid, id.trim());
   const connected = () => !!(tok && tok.refresh_token);
 
