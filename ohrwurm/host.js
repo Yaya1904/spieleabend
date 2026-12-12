@@ -546,9 +546,9 @@
     try { if (await Spotify.handleRedirect()) banner('Spotify verbunden ✓', 'info', 3000); } catch (e) { banner(e.message); }
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
-    if (saved && saved.v === 2) { G = saved; G.settings = { ...defaultSettings(), ...G.settings }; }
-    G.settings.decades = (G.settings.decades || []).filter((d) => DECADES.includes(d)); if (!G.settings.decades.length) G.settings.decades = DECADES.slice();
+    if (saved && saved.v === 2) G = saved;
     else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
+    G.settings = fixSettings(G.settings);
     if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';
     $('btnEnter').onclick = enter;
     openRoom();

@@ -6,7 +6,7 @@
   localStorage.setItem('mq_pid', pid);
   let code = (new URLSearchParams(location.search).get('r') || localStorage.getItem('mq_code') || '').toUpperCase();
   let name = localStorage.getItem('mq_name') || '';
-  let peer = null, conn = null, S = null, wantConn = false, retryT = null, menuOpen = false;
+  let peer = null, conn = null, S = null, wantConn = false, retryT = null, menuOpen = false, confirmEnd = false;
 
   $('inpCode').value = code; $('inpName').value = name;
   function banner(msg, ms = 5000) {
@@ -85,7 +85,7 @@
     if (!S) return;
     const s = S, me = s.players[s.me], el = $('main');
     document.body.style.setProperty('--me', me.color);
-    const key = JSON.stringify([s, menuOpen]);
+    const key = JSON.stringify([s, menuOpen, confirmEnd]);
     if (key === lastKey) return;
     lastKey = key;
     const P = (i) => s.players[i];
@@ -196,7 +196,9 @@
     if (menuOpen && s.phase !== 'lobby') {
       h += `<div class="sheet-bg" data-a="menu"></div><div class="sheet glass">
         <button class="btn secondary wide" data-a="skip">⏭ Song überspringen</button>
-        <button class="btn bad wide" data-a="end">Spiel beenden (zur Lobby)</button>
+        ${confirmEnd ? `<p class="muted small">Wirklich beenden? Der aktuelle Spielstand geht verloren.</p>
+        <button class="btn bad wide" data-a="end">Ja, Spiel beenden</button>`
+        : '<button class="btn bad wide" data-a="askend">Spiel beenden (zur Lobby)</button>'}
         <button class="btn wide" data-a="menu">Zurück</button></div>`;
     }
     el.innerHTML = h;
@@ -207,12 +209,13 @@
   }
   function act(a) {
     switch (a) {
-      case 'menu': menuOpen = !menuOpen; lastKey = ''; render(); break;
+      case 'menu': menuOpen = !menuOpen; confirmEnd = false; lastKey = ''; render(); break;
+      case 'askend': confirmEnd = true; lastKey = ''; render(); break;
       case 'buzz': send({ t: 'buzz' }); document.querySelector('.buzzer')?.classList.add('pressed'); break;
       case 'ok': send({ t: 'judge', ok: true }); break;
       case 'no': send({ t: 'judge', ok: false }); break;
       case 'place': if (S.sel !== null && S.sel !== undefined) send({ t: 'place', g: S.sel }); break;
-      case 'skip': case 'end': menuOpen = false; send({ t: a }); break;
+      case 'skip': case 'end': menuOpen = false; confirmEnd = false; send({ t: a }); break;
       default: send({ t: a });
     }
   }

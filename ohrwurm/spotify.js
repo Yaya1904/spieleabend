@@ -60,16 +60,23 @@ window.Spotify = (() => {
     if (Date.now() > tok.expires) await tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh_token });
     return tok.access_token;
   }
-  async function api(method, path, body) {
+  async function api(method, path, body, tries = 0) {
     const r = await fetch('https://api.spotify.com/v1' + path, {
       method, headers: { Authorization: 'Bearer ' + (await accessToken()), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     if (r.status === 204 || r.status === 202) return null;
+    // Kurz warten und nochmal: bei „zu viele Anfragen“ (429) und Server-Schluckauf (5xx)
+    if ((r.status === 429 || r.status >= 500) && tries < 2) {
+      const wait = Math.min(8, +(r.headers.get('Retry-After') || 0) || (tries + 1) * 1.5);
+      await new Promise((res) => setTimeout(res, wait * 1000));
+      return api(method, path, body, tries + 1);
+    }
     const txt = await r.text();
     let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
     if (!r.ok) {
-      const err = new Error((j && j.error && j.error.message) || ('Spotify-Fehler ' + r.status));
+      const err = new Error(r.status === 429 ? 'Spotify bremst gerade (zu viele Anfragen) – kurz warten und nochmal versuchen.'
+        : (j && j.error && j.error.message) || ('Spotify-Fehler ' + r.status));
       err.status = r.status; err.reason = j && j.error && j.error.reason;
       throw err;
     }
