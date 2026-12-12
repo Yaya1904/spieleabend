@@ -16,6 +16,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
+html { background: #0b0820; }
+:fullscreen, ::backdrop { background: #0b0820; }
 body {
   color: var(--text);
   background: radial-gradient(1200px 800px at 15% 10%, #3b1a7a 0%, transparent 60%),

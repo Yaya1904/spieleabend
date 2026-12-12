@@ -556,6 +556,13 @@
   }
   function enter() {
     Sfx.init(); MQ.keepAwake(); entered = true;
+    // Vollbild in Safari (blendet die Adressleiste aus); als Home-Bildschirm-App ohnehin ohne Leiste
+    try {
+      const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (fs && !matchMedia('(display-mode: standalone)').matches && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+        const r = fs.call(el); if (r && r.catch) r.catch(() => {});
+      }
+    } catch (e) {}
     if (G.phase === 'listen' || G.phase === 'spin') {
       G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null });
       refresh(); startMusic();
