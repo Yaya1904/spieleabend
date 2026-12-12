@@ -418,7 +418,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     let dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (S.phase === 'splash' || S.phase === 'lobby') return;
+    if (S.phase === 'splash' || S.phase === 'lobby') { A.engine(0, 0); return; }
     if (DEBUG) debugInput();
     phaseTick(dt);
     if (game && S.phase === 'play' && !S.paused) {
@@ -443,6 +443,16 @@
         aims.push({ pts, color: p.color, strong: inputs[i].aiming });
       });
       renderer.draw(S.paused ? 0 : dt, aims);
+      // Fahrgeräusch
+      if (S.phase === 'play' && !S.paused) {
+        let lv = 0, pv = 0, np = 0;
+        for (const t of game.tanks) {
+          if (!t.alive || !t.speed) continue;
+          const m = Math.min(1, (t.moving || 0) / t.speed);
+          if (t.team === 'p') { lv += m; pv += m; np++; } else lv += m * 0.25;
+        }
+        A.engine(Math.min(1.6, lv), np ? pv / np : 0);
+      } else A.engine(0, 0);
     }
     if (now - lastPush > 250 && (S.phase === 'play' || S.phase === 'intro')) { hud(); pushState(); }
   }
