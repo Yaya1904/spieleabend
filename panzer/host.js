@@ -112,6 +112,8 @@
         if (game && S.phase === 'play' && !S.paused && i < game.players.length) game.layMine(i);
         break;
       case 'set':
+        if (m.key === 'music') { A.setMusic(!!m.val); renderAll(); break; }
+        if (m.key === 'sfx') { A.setSfx(!!m.val); renderAll(); break; }
         if (S.phase !== 'lobby') break;
         if (m.key === 'diff' && E.DIFF[m.val]) { S.diff = m.val; localStorage.setItem('bp_diff', S.diff); }
         if (m.key === 'ff') { S.ff = !!m.val; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }
@@ -402,7 +404,7 @@
       send(o.conn, {
         t: 'st', phase: S.phase, idx: i, color: E.PLAYER_COLORS[i], paused: S.paused, why: S.pauseWhy,
         level: S.level + 1, total: LEVELS.length, lname: LEVELS[S.level] ? LEVELS[S.level].name : '',
-        lives: S.lives, diff: S.diff, ff: S.ff, names: S.players.map((x) => x.name),
+        lives: S.lives, diff: S.diff, ff: S.ff, music: A.musicOn, sfx: A.sfxOn, names: S.players.map((x) => x.name),
         me: sum && sum.players[i] ? sum.players[i] : null, enemies: sum ? sum.enemies : 0, etotal: sum ? sum.total : 0,
         save: sv && sv.level > 0 ? sv.level + 1 : 0, cp: S.diff === 'leicht' ? checkpointOf(S.level) + 1 : 0, maxLives: maxLives(),
         kills: p.stats.kills, inGame: !game || i < game.players.length,

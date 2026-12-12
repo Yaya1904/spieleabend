@@ -3,17 +3,18 @@ window.TankAudio = (() => {
   let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
   let muted = localStorage.getItem('bp_muted') === '1';
   let musicOn = localStorage.getItem('bp_music') !== '0';
+  let sfxOn = localStorage.getItem('bp_sfx') !== '0';
   const n = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
   function init() {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(comp);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
     musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -249,6 +250,8 @@ window.TankAudio = (() => {
     get muted() { return muted; },
     get musicOn() { return musicOn; },
     setMuted(m) { muted = m; localStorage.setItem('bp_muted', m ? '1' : '0'); if (master) master.gain.value = m ? 0 : 0.8; },
+    get sfxOn() { return sfxOn; },
+    setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; },
     setMusic(on) { musicOn = on; localStorage.setItem('bp_music', on ? '1' : '0'); if (musBus) musBus.gain.value = on ? 0.32 : 0; },
   };
 })();
