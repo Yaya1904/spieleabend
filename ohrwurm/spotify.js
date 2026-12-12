@@ -114,6 +114,9 @@ window.Spotify = (() => {
     return s;
   }
   async function findTrack(song) {
+    // Vorab ermittelte Spotify-Songs (tracks.js): keine Suche nötig, schneller und ohne Suchlimit
+    const pre = window.MQ_TRACKS && window.MQ_TRACKS[song.id];
+    if (pre) return { uri: 'spotify:track:' + pre[0], img: pre[1] ? 'https://i.scdn.co/image/' + pre[1] : '', dur: pre[2], name: song.t, artist: song.a };
     if (cache[song.id]) return cache[song.id];
     const clean = (x) => x.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
     const queries = [`track:${clean(song.t)} artist:${clean(song.a)}`, `${clean(song.t)} ${clean(song.a)}`];
