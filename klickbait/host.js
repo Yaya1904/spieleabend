@@ -115,7 +115,7 @@
   // aber erst, wenn die meisten einmal dran waren, und nie zweimal hintereinander.
   function availRounds(all) {
     const n = G.players.length, maxPlays = G.settings.len === 'marathon' ? 2 : 1;
-    const ok = KBE.ROUNDS.filter((r) => (!r.minP || n >= r.minP) && (!r.audio || G.settings.audio));
+    const ok = KBE.ROUNDS.filter((r) => (!r.minP || n >= r.minP) && (!r.audio || (G.settings.audio && !G.noAudio)));
     if (all) return ok;
     const cnt = (id) => G.plan.played.filter((x) => x === id).length;
     const fresh = ok.filter((r) => cnt(r.id) === 0);
@@ -128,7 +128,7 @@
     G.players.forEach((p) => { p.score = 0; p.jokers = 2; p.stats = freshStats(); });
     G.plan = { total: 0, played: [], cur: null, pickOpts: [], chooser: null };
     G.plan.total = Math.min(KBE.LENGTHS[G.settings.len] || 11, availRounds(true).length * (G.settings.len === 'marathon' ? 2 : 1));
-    G.startedAt = Date.now(); G.used = [];
+    G.startedAt = Date.now(); G.used = []; G.noAudio = false;
     Sfx.stopBg();
     // erste Runde: ein leichter Einstieg
     const first = pick(['wer', 'klicks', 'echt', 'titel'].filter((id) => availRounds().some((r) => r.id === id)));
@@ -482,6 +482,7 @@
     const ctx = { used: new Set(G.used), players: G.players.map((p) => ({ name: p.name, color: p.color })), badAudio: new Set(G.badAudio) };
     let rep;
     if (audio.failStreak >= 2 || (why === 'stumm' && !audioUnlocked)) {
+      G.noAudio = true; // Musikrunde in diesem Spiel nicht nochmal anbieten
       banner('Ton klappt gerade nicht (Tipp: in der Lobby einmal auf ▶ tippen). Statt Songs gibt\'s Thumbnails.', 'info', 7000);
       rep = KBE.makeQuestions('wer', ctx)[0];
       // restliche Song-Fragen dieser Runde ebenfalls ersetzen
