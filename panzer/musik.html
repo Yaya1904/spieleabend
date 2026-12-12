@@ -20,18 +20,23 @@
 <body class="tv">
 <div class="wrap">
   <div class="row-l"><a class="back-link inline" href="host.html">←</a><h1 class="bp-logo">Soundtrack</h1></div>
-  <p class="muted">Alle Stücke und Geräusche von Blechpanzer zum Anhören – komplett im Browser erzeugt. Einfach anklicken.</p>
+  <p class="muted">Alle Stücke und Geräusche von Blechpanzer zum Anhören. Die Musik spielt eine kleine Blaskapelle aus echten Instrumenten-Aufnahmen (Piccolo, Flöte, Klarinette, Trompete, Horn, Tuba, Glockenspiel, Xylophon, Harfe, Marschtrommel) – frei verwendbar (CC0, VS Chamber Orchestra Community Edition). Jedes Stück hat drei Durchgänge: Thema, Tutti und Trio.</p>
+  <p class="muted" id="st">Instrumente werden geladen …</p>
   <div class="panel glass"><h2>Musik</h2><div id="songs" class="grid"></div><button id="stop" class="btn secondary">■ Musik stoppen</button>
     <label class="muted"><input id="intense" type="checkbox"> Trommelwirbel „letzter Gegner“</label></div>
   <div class="panel glass"><h2>Geräusche</h2><div id="sfx" class="grid"></div>
     <div class="muted">Fahrgeräusch</div><input id="eng" type="range" min="0" max="100" value="0"></div>
 </div>
+<script src="samples.js"></script>
 <script src="audio.js"></script>
 <script>
   const A = TankAudio;
   const SONGS = [['sand', 'Sandkasten'], ['rug', 'Kinderzimmer'], ['hall', 'Hörsaal'], ['pitch', 'Fußballstadion'], ['snow', 'Altstadt im Winter'], ['boss', 'Endboss'], ['menu', 'Lobby']];
   const FX = [['start', 'Trommelwirbel (Missionsstart)'], ['beep', 'Countdown'], ['go', 'Los!'], ['shot', 'Schuss'], ['rocket', 'Rakete'], ['bounce', 'Abpraller'], ['clash', 'Geschosse prallen zusammen'], ['boom', 'Panzer explodiert'], ['blast', 'Mine explodiert'], ['mine', 'Mine legen'], ['armed', 'Mine scharf'], ['wallhit', 'Wand getroffen'], ['crate', 'Karton zerstört'], ['pickup', 'Extra eingesammelt'], ['shieldbreak', 'Schild bricht'], ['revive', 'Wiederbelebt'], ['perk', 'Abzeichen'], ['extra', 'Extra-Leben'], ['bosshit', 'Boss getroffen'], ['bossdown', 'Boss besiegt'], ['won', 'Mission geschafft'], ['lost', 'Mission gescheitert'], ['gameover', 'Game Over'], ['victory', 'Sieg']];
   let cur = null;
+  const st = document.getElementById('st');
+  const poll = setInterval(() => { if (A.ready) { st.textContent = '✓ Instrumente geladen'; clearInterval(poll); } }, 300);
+  document.addEventListener('pointerdown', () => A.init(), { once: true });
   const songs = document.getElementById('songs');
   songs.innerHTML = SONGS.map(([k, n]) => `<button data-s="${k}">▶ ${n}<small>${k === 'boss' ? 'jede 5. Mission' : k === 'menu' ? 'ruhig' : 'Welt-Thema'}</small></button>`).join('');
   songs.querySelectorAll('button').forEach((b) => b.onclick = () => {

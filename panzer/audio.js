@@ -1,4 +1,4 @@
-// Blechpanzer – eigene Sounds und Musik, komplett synthetisch (Web Audio)
+// Blechpanzer – eigene Sounds (Web Audio) und Marschmusik mit echten Instrumenten-Samples (CC0, siehe samples.js)
 window.TankAudio = (() => {
   let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
   let muted = localStorage.getItem('bp_muted') === '1';
@@ -19,6 +19,14 @@ window.TankAudio = (() => {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Hall für Musik und Jingles
+    try {
+      rev = makeReverb(); const rg = ctx.createGain(); rg.gain.value = 0.9; rev.connect(rg); rg.connect(comp);
+      const ms = ctx.createGain(); ms.gain.value = 0.28; musBus.connect(ms); ms.connect(rev);
+      jBus = ctx.createGain(); jBus.gain.value = 0.55; jBus.connect(sfxBus);
+      jSend = ctx.createGain(); jSend.gain.value = sfxOn ? 0.25 : 0; jBus.connect(jSend); jSend.connect(rev);
+    } catch (e) { jBus = sfxBus; }
+    loadSamples();
   }
   function tone(freq, dur, o = {}) {
     if (!ctx) return;
@@ -193,6 +201,164 @@ window.TankAudio = (() => {
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(f); f.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.05);
   }
+  // ---------- Echte Instrumente: CC0-Samples (VS Chamber Orchestra CE), siehe samples.js ----------
+  const SM = window.TANK_SAMPLES || null;
+  const BASE = ((document.currentScript && document.currentScript.src) || location.href).replace(/[^/]*$/, '') + 'sounds/';
+  const buf = {}; let loadP = null, loaded = false, rev = null, jBus = null, jSend = null;
+  function decode(ab) { return new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+  function leadIn(b) { // Encoder-Stille am Anfang überspringen
+    const d = b.getChannelData(0); let pk = 0;
+    for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+    const th = pk * 0.01;
+    for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > th) return Math.max(0, i - 48) / b.sampleRate;
+    return 0;
+  }
+  function loadSamples() {
+    if (loadP) return loadP;
+    if (!SM || !window.fetch) { loadP = Promise.resolve(); return loadP; }
+    const names = [];
+    for (const k in SM) if (Array.isArray(SM[k])) SM[k].forEach((e) => names.push(Array.isArray(e) ? e[1] : e));
+    loadP = Promise.all(names.map((nm) => fetch(BASE + nm + '.mp3')
+      .then((r) => { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); })
+      .then(decode).then((b) => { buf[nm] = { b, off: leadIn(b) }; }).catch(() => {})))
+      .then(() => { loaded = Object.keys(buf).length >= names.length * 0.9; });
+    return loadP;
+  }
+  function makeReverb() { // kleiner Saal: generierte Impulsantwort
+    const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / ctx.sampleRate;
+        lp += (Math.random() * 2 - 1 - lp) * (0.55 - 0.35 * Math.min(1, t / 1.8));
+        d[i] = lp * Math.pow(1 - i / len, 2.2) * (t < 0.012 ? t / 0.012 : 1);
+      }
+    }
+    const cv = ctx.createConvolver(); cv.buffer = ir; return cv;
+  }
+  function pick(list, m) { let b = list[0]; for (const e of list) if (Math.abs(e[0] - m) < Math.abs(b[0] - m)) b = e; return b; }
+  const PAN = { picc: 0.25, piccs: 0.25, flute: -0.2, flutes: -0.2, clar: 0.3, clars: 0.3, tpt: -0.1, horn: 0.15, tuba: 0, glock: 0.35, xylo: -0.35, harp: -0.3 };
+  // Ein Ton: Sample mit passender Tonhöhe, abgeschnitten nach dur (außer klingende Instrumente)
+  function note(inst, m, t0, dur, vol, bus, o = {}) {
+    if (SM[inst + 's'] && dur >= 0.3) inst += 's';
+    const list = SM[inst]; if (!list) return;
+    const [sm, nm] = pick(list, m), s = buf[nm]; if (!s) return;
+    const src = ctx.createBufferSource(); src.buffer = s.b;
+    const rate = Math.pow(2, (m - sm) / 12); src.playbackRate.value = rate;
+    const g = ctx.createGain(), ring = o.ring || inst === 'glock' || inst === 'xylo' || inst === 'harp';
+    const rel = o.rel || 0.07, end = t0 + dur;
+    g.gain.setValueAtTime(vol, t0);
+    if (!ring) { g.gain.setValueAtTime(vol, end); g.gain.exponentialRampToValueAtTime(0.0001, end + rel); }
+    src.connect(g);
+    let out = g;
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan !== undefined ? o.pan : (PAN[inst] || 0); g.connect(p); out = p; }
+    out.connect(bus);
+    const stop = ring ? t0 + (s.b.duration - s.off) / rate : end + rel + 0.02;
+    src.start(t0, s.off); src.stop(stop);
+  }
+  function hit(name, t0, vol, bus, o = {}) {
+    const s = buf[name]; if (!s) return null;
+    const src = ctx.createBufferSource(); src.buffer = s.b; if (o.rate) src.playbackRate.value = o.rate;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0);
+    if (o.to) g.gain.exponentialRampToValueAtTime(o.to, t0 + o.len);
+    if (o.len) { g.gain.setValueAtTime(o.to || vol, t0 + o.len); g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.len + 0.06); }
+    src.connect(g);
+    let out = g;
+    if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); out = p; }
+    out.connect(bus);
+    src.start(t0, s.off); src.stop(o.len ? t0 + o.len + 0.1 : t0 + s.b.duration);
+    return src;
+  }
+  const rnd = (a) => (Math.random() * 2 - 1) * a;
+
+  // ---------- Harmonielehre: Tonart, Dreiklang je Takt, Terz darunter ----------
+  const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+  const KEYS = { sand: [0, 0], rug: [7, 0], hall: [5, 0], pitch: [2, 0], snow: [7, 0], boss: [2, 1], menu: [0, 0] };
+  function triad(key, minor, rootMidi) {
+    const sc = minor ? MIN : MAJ, r = ((rootMidi - key) % 12 + 12) % 12, d = sc.indexOf(r);
+    if (d < 0) return [r, r + 4, r + 7].map((x) => (x + key) % 12);
+    let th = sc[(d + 2) % 7]; const fi = sc[(d + 4) % 7];
+    if (minor && d === 4) th = (r + 4) % 12; // Dur-Dominante in Moll
+    return [r, th, fi].map((x) => (x + key) % 12);
+  }
+  function harmonize(m, key, minor, chord) {
+    const pc = (x) => ((x % 12) + 12) % 12;
+    if (chord.includes(pc(m))) { for (let h = m - 3; h >= m - 9; h--) if (chord.includes(pc(h))) return h; }
+    const sc = minor ? MIN : MAJ, idx = sc.indexOf(pc(m - key));
+    if (idx < 0) return m - 4;
+    const tpc = (sc[(idx + 5) % 7] + key) % 12;
+    for (let h = m - 1; h > m - 6; h--) if (pc(h) === tpc) return h;
+    return m - 4;
+  }
+  function voiced(chord, lo) { return chord.map((p) => { let x = lo + ((p - lo) % 12 + 12) % 12; return x; }).sort((a, b) => a - b); }
+
+  // Besetzung je Stück: Melodie, Oberstimme (2. Durchgang), Terzstimme, Glocken, Nachschlag
+  const ARR = {
+    sand: { lead: 'flute', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'glock', after: 'clar', afLo: 57 },
+    rug: { lead: 'clar', hi: 'xylo', hiUp: 12, harm: 'flute', harmUp: 12, bell: 'xylo', after: 'clar', afLo: 57, dbl: 'xylo' },
+    hall: { lead: 'flute', hi: 'clar', hiUp: 0, harm: 'clar', bell: 'harp', after: 'horn', afLo: 50 },
+    pitch: { lead: 'tpt', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'glock', after: 'tpt', afLo: 57, stadium: true },
+    snow: { lead: 'flute', hi: 'glock', hiUp: 12, harm: 'clar', bell: 'glock', after: 'clar', afLo: 57, sleigh: true },
+    boss: { lead: 'tpt', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'xylo', after: 'horn', afLo: 50, timp: true },
+    menu: { lead: 'clar', hi: 'flute', hiUp: 0, harm: 'flute', harmUp: 0, bell: 'harp', after: null, afLo: 57, soft: true },
+  };
+  // Ein Sechzehntel der Kapelle. pass 0 = Thema, 1 = Tutti mit Oberstimme, 2 = Trio (leiser)
+  function bandStep(S, A, k, notes, s, pass, t, step, g) {
+    const bar = Math.floor(s / 16) % 8, b16 = s % 16, root = S.bass[bar];
+    const chord = triad(k[0], k[1], root), soft = A.soft, last = bar === 7;
+    const T = t + rnd(0.004);
+    // --- Schlagwerk ---
+    if (!soft) {
+      const trio = pass === 2;
+      if (b16 === 0 && bar === 0 && pass < 2) hit(pass === 1 ? 'crash_2' : 'crash_1', T, 0.32, g, { pan: 0.4 });
+      if (b16 === 0 || b16 === 8 || (A.stadium && pass === 1 && b16 % 4 === 0) || (intense && b16 % 4 === 0)) hit(b16 === 0 ? 'bd_3' : 'bd_2', T, (trio ? 0.22 : 0.34) * (b16 === 0 ? 1 : 0.85), g);
+      if (last && b16 >= 8 && pass < 2) hit('sn_' + (1 + Math.min(3, (b16 - 8) >> 1)), T, 0.16 + (b16 - 8) * 0.035, g);
+      else if (last && trio && b16 === 0) hit('roll_1', T, 0.04, g, { to: 0.42, len: step * 16 - 0.02 });
+      else if (trio && !last) { if (b16 === 4 || b16 === 12) hit('sn_1', T, 0.22, g); }
+      else if (!last) {
+        const pat = pass === 1 ? { 4: 3, 6: 1, 7: 1, 12: 3, 14: 2, 15: 1 } : { 4: 3, 12: 3, 14: bar % 2 ? 1 : 0, 15: bar % 2 ? 1 : 0 };
+        const v = pat[b16]; if (v) hit('sn_' + v, T, v === 3 ? 0.42 : 0.2 + rnd(0.04), g);
+      }
+      if (intense && b16 % 2 === 1) hit('sn_1', T, 0.16 + rnd(0.03), g);
+      if (trio && b16 === 0) hit('tri_1', T, 0.18, g, { pan: 0.5 });
+      if (A.sleigh && b16 % 2 === 0) hit('sleigh_1', T, b16 % 4 === 0 ? 0.2 : 0.11, g, { pan: -0.4 });
+      if (A.timp && (b16 === 0 || b16 === 8 || (intense && b16 === 12))) {
+        let r = root - 12; while (r > 45) r -= 12; while (r < 36) r += 12;
+        hit('timp_' + (b16 === 0 ? 2 : 1), T, 0.2, g, { rate: Math.pow(2, (r - SM.timpNote) / 12) });
+      }
+    } else if (b16 === 0 && bar % 2 === 0) hit('tri_1', T, 0.1, g, { pan: 0.5 });
+    // --- Tuba (Humpta) und Nachschlag ---
+    let tr = root; while (tr > 47) tr -= 12; while (tr < 36) tr += 12;
+    if (b16 === 0) note('tuba', tr, T, step * 3.2, soft ? 0.32 : 0.62, g);
+    if (b16 === 8) note('tuba', tr + 7 <= 50 ? tr + 7 : tr - 5, T, step * 3.2, soft ? 0.28 : 0.55, g);
+    if (A.after && (b16 === 4 || b16 === 12)) voiced(chord, A.afLo).forEach((m, i) => note(A.after, m, T + i * 0.004, step * 1.4, (pass === 2 ? 0.16 : 0.22) + rnd(0.02), g));
+    // --- Melodie und Begleitstimmen ---
+    const nt = notes.get(s);
+    if (nt) {
+      const [m, len] = nt, dur = len * step * (len <= 2 ? 0.85 : 0.94), v = soft ? 0.4 : 0.55;
+      if (pass === 0) {
+        note(A.lead, m, T, dur, v, g);
+        if (A.dbl) note(A.dbl, m + 12, T, dur, 0.3, g);
+        else if (len >= 4) note(A.bell, m + (A.bell === 'harp' ? 0 : 12), T, dur, 0.34, g);
+      } else if (pass === 1) {
+        note(A.hi, m + A.hiUp, T, dur, v * 0.8, g);
+        note(A.lead, m, T, dur, v * 0.75, g);
+        note(A.harm, harmonize(m, k[0], k[1], chord) + (A.harmUp || 0), T, dur, 0.36, g);
+      } else {
+        note(A.harm, m, T, dur, v * 0.85, g);
+        if (len >= 4) note(A.lead, harmonize(m, k[0], k[1], chord) + 12, T, dur, 0.22, g);
+      }
+    }
+    // Glocken-/Harfen-Gegenstimme in Achteln (Tutti und Trio)
+    if ((pass >= 1 || soft) && b16 % 2 === 0 && !(last && b16 >= 8)) {
+      const bi = A.bell === 'harp' || pass === 2 ? 'harp' : A.bell;
+      const lo = bi === 'harp' ? 60 : 79, tones = voiced(chord, lo);
+      const seq = [0, 1, 2, 1, 0, 1, 2, 3][(b16 >> 1) % 8];
+      const m = seq === 3 ? tones[0] + 12 : tones[seq];
+      note(bi, m, T, step * 2, bi === 'harp' ? 0.42 : 0.26, g);
+    }
+  }
+
   let mus = null, intense = false;
   function music(name) {
     if (!ctx) init();
@@ -201,36 +367,41 @@ window.TankAudio = (() => {
     stopMusic();
     const S = SONGS[name]; if (!S) return;
     const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus);
-    g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 0.8);
-    // Melodie in Schritt-Tabelle umrechnen
-    const notes = new Map(); let pos = 0;
-    for (const [m, len] of S.mel) { if (m) notes.set(pos, [m, len]); pos += len; }
-    const total = Math.max(128, pos);
-    const step = 60 / S.bpm / 4;
-    let i = 0, next = ctx.currentTime + 0.12;
-    const timer = setInterval(() => {
-      while (next < ctx.currentTime + 0.3) {
-        const s = i % total, bar = Math.floor(s / 16) % 8, b16 = s % 16;
-        const root = S.bass[bar];
-        // Trommeln (fröhlicher Marsch)
-        const dv = S.soft ? 0.45 : 1;
-        if (b16 === 0 || b16 === 8) kick(next, 0.3 * dv, g);
-        if (b16 === 4 || b16 === 12) snare(next, 0.13 * dv, g);
-        if (!S.soft && b16 === 14 && bar % 2 === 1) { snare(next, 0.06, g); snare(next + step, 0.08, g); }
-        if (!S.soft && bar === 7 && b16 >= 8) { snare(next, 0.04 + (b16 - 8) * 0.012, g); snare(next + step / 2, 0.04 + (b16 - 8) * 0.012, g); }
-        if (b16 % 2 === 0) noise(0.025, { t0: next, filter: 'highpass', freq: 7000, vol: S.soft ? 0.018 : 0.03, bus: g });
-        if (S.bells && b16 % 2 === 0) { tone(n(100), 0.06, { type: 'sine', vol: 0.02, bus: g, at: next - ctx.currentTime }); noise(0.04, { t0: next, filter: 'bandpass', freq: 9000, q: 3, vol: 0.05, bus: g }); }
-        if (intense && b16 % 2 === 1) snare(next, 0.06, g);
-        // Humpta: Bass auf 1 und 3, Akkord auf 2 und 4
-        if (b16 === 0 || b16 === 8) pluck(n((b16 === 0 ? root : root + 7) - 12), next, step * 3, S.soft ? 0.16 : 0.24, g);
-        if (b16 === 4 || b16 === 12) [0, S.minor ? 3 : 4, 7].forEach((iv) => pluck(n(root + 12 + iv), next, step * 1.5, S.soft ? 0.03 : 0.045, g));
-        // Melodie
-        const nt = notes.get(s);
-        if (nt) flute(n(nt[0]), next, nt[1] * step, S.soft ? 0.07 : 0.1, g);
-        next += step; i++;
-      }
-    }, 80);
-    mus = { name, g, timer };
+    const m = { name, g, timer: null };
+    mus = m;
+    const go = () => {
+      if (mus !== m) return;
+      const band = loaded;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(band ? 0.7 : 1, ctx.currentTime + 0.6);
+      const notes = new Map(); let pos = 0;
+      for (const [mm, len] of S.mel) { if (mm) notes.set(pos, [mm, len]); pos += len; }
+      const total = Math.max(128, pos), step = 60 / S.bpm / 4;
+      const A = ARR[name] || ARR.sand, k = KEYS[name] || [0, 0];
+      let i = 0, next = ctx.currentTime + 0.12;
+      m.timer = setInterval(() => {
+        while (next < ctx.currentTime + 0.3) {
+          const s = i % total;
+          if (band) bandStep(S, A, k, notes, s, Math.floor(i / total) % 3, next, step, g);
+          else synthStep(S, notes, s, next, step, g);
+          next += step; i++;
+        }
+      }, 80);
+    };
+    (loadSamples() || Promise.resolve()).then(go, go);
+  }
+  // Ersatz, falls die Samples nicht laden (z. B. offline): einfache Synth-Kapelle
+  function synthStep(S, notes, s, next, step, g) {
+    const bar = Math.floor(s / 16) % 8, b16 = s % 16, root = S.bass[bar];
+    const dv = S.soft ? 0.45 : 1;
+    if (b16 === 0 || b16 === 8) kick(next, 0.3 * dv, g);
+    if (b16 === 4 || b16 === 12) snare(next, 0.13 * dv, g);
+    if (b16 % 2 === 0) noise(0.025, { t0: next, filter: 'highpass', freq: 7000, vol: S.soft ? 0.018 : 0.03, bus: g });
+    if (intense && b16 % 2 === 1) snare(next, 0.06, g);
+    if (b16 === 0 || b16 === 8) pluck(n((b16 === 0 ? root : root + 7) - 12), next, step * 3, S.soft ? 0.16 : 0.24, g);
+    if (b16 === 4 || b16 === 12) [0, S.minor ? 3 : 4, 7].forEach((iv) => pluck(n(root + 12 + iv), next, step * 1.5, S.soft ? 0.03 : 0.045, g));
+    const nt = notes.get(s);
+    if (nt) flute(n(nt[0]), next, nt[1] * step, S.soft ? 0.07 : 0.1, g);
   }
   function stopMusic() {
     intense = false;
@@ -242,16 +413,58 @@ window.TankAudio = (() => {
       m.g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
     } catch (e) {}
     clearInterval(m.timer);
-    setTimeout(() => m.g.disconnect(), 800);
+    setTimeout(() => m.g.disconnect(), 1400);
   }
+
+  // ---------- Jingles mit echten Instrumenten ----------
+  const J = (inst, m, at, dur, vol, o) => note(inst, m, ctx.currentTime + at, dur, vol, jBus, o);
+  const H = (name, at, vol, o) => hit(name, ctx.currentTime + at, vol, jBus, o);
+  const fxBand = {
+    beep() { J('xylo', 84, 0, 0.3, 0.5); H('sn_2', 0, 0.45); },
+    go() {
+      [[72, 0], [76, 0.08], [79, 0.16]].forEach(([m, at]) => J('tpt', m, at, 0.09, 0.6));
+      [72, 76, 79, 84].forEach((m) => J('tpt', m, 0.24, 0.5, 0.42));
+      J('tuba', 48, 0.24, 0.5, 0.7); J('picc', 96, 0.24, 0.4, 0.4);
+      H('bd_3', 0.24, 0.55); H('crash_2', 0.24, 0.5); H('sn_4', 0.24, 0.5);
+    },
+    start() {
+      H('roll_1', 0, 0.05, { to: 0.85, len: 2.34 });
+      H('bd_3', 2.36, 0.6); H('sn_4', 2.36, 0.6); H('crash_2', 2.36, 0.55);
+      [60, 64, 67, 72].forEach((m) => J('tpt', m, 2.36, 0.55, 0.38)); J('tuba', 36, 2.36, 0.6, 0.7);
+    },
+    won() {
+      [72, 76, 79, 84, 79, 84, 88].forEach((m, i) => { J('flute', m, i * 0.11, 0.1, 0.55); J('glock', m + 12, i * 0.11, 0.2, 0.25); });
+      [72, 76, 79].forEach((m) => J('tpt', m, 0.77, 0.7, 0.4)); J('tuba', 48, 0.77, 0.7, 0.7);
+      H('crash_1', 0.77, 0.4); H('bd_2', 0.77, 0.6);
+    },
+    lost() { [67, 66, 65, 64].forEach((m, i) => { J('clar', m, i * 0.3, i === 3 ? 0.8 : 0.26, 0.3); J('tuba', m - 24, i * 0.3, i === 3 ? 0.7 : 0.26, 0.3); }); H('timp_1', 0.9, 0.25); },
+    gameover() {
+      [67, 66, 65, 64].forEach((m, i) => { J('clar', m - 12, i * 0.34, 0.3, 0.3); J('tuba', m - 24, i * 0.34, 0.3, 0.32); });
+      J('tuba', 36, 1.4, 1.2, 0.45); J('clar', 48, 1.4, 1.4, 0.25); H('timp_2', 1.4, 0.3); H('crash_1', 1.4, 0.25);
+    },
+    victory() {
+      const mel = [[72, 0], [72, .15], [72, .3], [76, .45], [79, .75], [76, 1.05], [79, 1.2], [84, 1.5]];
+      mel.forEach(([m, at]) => { J('tpt', m, at, 0.14, 0.6); J('picc', m + 12, at, 0.14, 0.35); H(at < 1.5 ? 'sn_2' : 'sn_4', at, 0.35); });
+      [60, 64, 67, 72].forEach((m) => J('tpt', m, 1.5, 1.4, 0.35)); J('tuba', 36, 1.5, 1.2, 0.8);
+      H('bd_3', 1.5, 0.6); H('crash_2', 1.5, 0.6); J('glock', 96, 1.5, 1, 0.3);
+    },
+    join() { [72, 79].forEach((m, i) => J('xylo', m + 12, i * 0.08, 0.3, 0.5)); },
+    respawn() { [67, 71, 74, 79].forEach((m, i) => J('harp', m, i * 0.06, 0.5, 0.55)); },
+    pickup() { [79, 84, 88].forEach((m, i) => J('glock', m + 12, i * 0.05, 0.4, 0.45)); },
+    revive() { [60, 64, 67, 72, 76, 79].forEach((m, i) => J('harp', m + 12, i * 0.06, 0.5, 0.6)); },
+    perk() { [72, 76, 79, 84].forEach((m, i) => { J('glock', m + 12, i * 0.09, 0.6, 0.4); J('harp', m, i * 0.09, 0.6, 0.45); }); },
+    extra() { [76, 79, 84, 88, 91].forEach((m, i) => J('xylo', m + 12, i * 0.07, 0.3, 0.5)); },
+  };
   return {
     init, music, stopMusic, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
-    play(name) { try { if (!ctx) return; fx[name] && fx[name](); } catch (e) {} },
+    play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
+    get ready() { return loaded; },
+    testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
     get muted() { return muted; },
     get musicOn() { return musicOn; },
     setMuted(m) { muted = m; localStorage.setItem('bp_muted', m ? '1' : '0'); if (master) master.gain.value = m ? 0 : 0.8; },
     get sfxOn() { return sfxOn; },
-    setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; },
+    setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; if (jSend) jSend.gain.value = on ? 0.25 : 0; },
     setMusic(on) { musicOn = on; localStorage.setItem('bp_music', on ? '1' : '0'); if (musBus) musBus.gain.value = on ? 0.32 : 0; },
   };
 })();
