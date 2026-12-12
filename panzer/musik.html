@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blechpanzer – Soundtrack</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="host.css">
+<style>
+  body.tv { overflow: auto; padding: 24px; height: auto; min-height: 100vh; background-attachment: fixed; }
+  .wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .grid button { padding: 14px; border-radius: 14px; background: var(--glass2); border: 1px solid var(--line); font-weight: 700; text-align: left; }
+  .grid button.on { background: linear-gradient(135deg, #f2a93b, #d9622b); border-color: transparent; }
+  .grid button small { display: block; color: var(--muted); font-weight: 500; }
+  .grid button.on small { color: #fff2d8; }
+  input[type=range] { width: 100%; }
+</style>
+</head>
+<body class="tv">
+<div class="wrap">
+  <div class="row-l"><a class="back-link inline" href="host.html">←</a><h1 class="bp-logo">Soundtrack</h1></div>
+  <p class="muted">Alle Stücke und Geräusche von Blechpanzer zum Anhören – komplett im Browser erzeugt. Einfach anklicken.</p>
+  <div class="panel glass"><h2>Musik</h2><div id="songs" class="grid"></div><button id="stop" class="btn secondary">■ Musik stoppen</button>
+    <label class="muted"><input id="intense" type="checkbox"> Trommelwirbel „letzter Gegner“</label></div>
+  <div class="panel glass"><h2>Geräusche</h2><div id="sfx" class="grid"></div>
+    <div class="muted">Fahrgeräusch</div><input id="eng" type="range" min="0" max="100" value="0"></div>
+</div>
+<script src="audio.js"></script>
+<script>
+  const A = TankAudio;
+  const SONGS = [['sand', 'Sandkasten'], ['rug', 'Kinderzimmer'], ['hall', 'Hörsaal'], ['pitch', 'Fußballstadion'], ['snow', 'Altstadt im Winter'], ['boss', 'Endboss'], ['menu', 'Lobby']];
+  const FX = [['start', 'Trommelwirbel (Missionsstart)'], ['beep', 'Countdown'], ['go', 'Los!'], ['shot', 'Schuss'], ['rocket', 'Rakete'], ['bounce', 'Abpraller'], ['clash', 'Geschosse prallen zusammen'], ['boom', 'Panzer explodiert'], ['blast', 'Mine explodiert'], ['mine', 'Mine legen'], ['armed', 'Mine scharf'], ['wallhit', 'Wand getroffen'], ['crate', 'Karton zerstört'], ['pickup', 'Extra eingesammelt'], ['shieldbreak', 'Schild bricht'], ['revive', 'Wiederbelebt'], ['perk', 'Abzeichen'], ['extra', 'Extra-Leben'], ['bosshit', 'Boss getroffen'], ['bossdown', 'Boss besiegt'], ['won', 'Mission geschafft'], ['lost', 'Mission gescheitert'], ['gameover', 'Game Over'], ['victory', 'Sieg']];
+  let cur = null;
+  const songs = document.getElementById('songs');
+  songs.innerHTML = SONGS.map(([k, n]) => `<button data-s="${k}">▶ ${n}<small>${k === 'boss' ? 'jede 5. Mission' : k === 'menu' ? 'ruhig' : 'Welt-Thema'}</small></button>`).join('');
+  songs.querySelectorAll('button').forEach((b) => b.onclick = () => {
+    A.init(); A.setMusic(true);
+    A.stopMusic(); cur = b.dataset.s; setTimeout(() => A.music(cur), 50);
+    songs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  });
+  document.getElementById('stop').onclick = () => { A.stopMusic(); songs.querySelectorAll('button').forEach((x) => x.classList.remove('on')); };
+  document.getElementById('intense').onchange = (e) => A.setIntense(e.target.checked);
+  const sfx = document.getElementById('sfx');
+  sfx.innerHTML = FX.map(([k, n]) => `<button data-f="${k}">🔊 ${n}</button>`).join('');
+  sfx.querySelectorAll('button').forEach((b) => b.onclick = () => { A.init(); A.setSfx(true); A.play(b.dataset.f); });
+  document.getElementById('eng').oninput = (e) => { A.init(); A.setSfx(true); const v = e.target.value / 100; A.engine(v * 1.2, v); };
+</script>
+</body>
+</html>
