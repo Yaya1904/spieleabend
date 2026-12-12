@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0820">
+<title>Ohrwurm – TV</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="host.css">
+</head>
+<body class="tv">
+<div id="banner" class="banner hidden"></div>
+
+<!-- Startbildschirm: nötig, damit iOS Ton erlaubt -->
+<section id="splash" class="screen">
+  <div class="splash-inner">
+    <div class="vinyl big"><div class="label"></div></div>
+    <h1 class="logo">Ohrwurm</h1>
+    <p class="muted">Das Musik-Duell fürs Wohnzimmer</p>
+    <div id="splashButtons" class="row center">
+      <button id="btnEnter" class="btn">Los geht's</button>
+    </div>
+  </div>
+</section>
+
+<!-- Lobby -->
+<section id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="logo h2">Ohrwurm</div>
+    <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
+  </header>
+  <div class="lobby-grid">
+    <div class="glass panel join">
+      <h2>Mitspielen</h2>
+      <p class="muted">Mit der Handy-Kamera scannen</p>
+      <div id="qr" class="qr"></div>
+      <div class="code-line">Code <b id="roomCode">····</b></div>
+      <div id="joinUrl" class="muted small-url"></div>
+      <h3>Spieler</h3>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+    </div>
+    <div class="col">
+      <div class="glass panel">
+        <h2>Einstellungen</h2>
+        <div class="setting"><span>Karten zum Sieg</span>
+          <div class="seg" id="segTarget"><button data-v="5">5</button><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
+        <div class="setting"><span>Song startet</span>
+          <div class="seg" id="segStart"><button data-v="0">am Anfang</button><button data-v="30">ab 0:30</button><button data-v="rand">zufällig</button></div></div>
+        <div class="setting"><span>Songs</span>
+          <div class="seg" id="segLang"><button data-v="all">alle</button><button data-v="de">deutsch</button><button data-v="int">international</button></div></div>
+        <div class="setting col-set"><span>Jahrzehnte</span>
+          <div class="chips" id="chipsDecades"></div></div>
+        <div class="muted small" id="songCount"></div>
+      </div>
+      <div class="glass panel">
+        <h2>Spotify <span id="spStatus" class="pill"><span class="dot"></span>nicht verbunden</span></h2>
+        <div id="spSetup">
+          <p class="muted small">Einmalig: Client-ID aus deiner Spotify-Entwickler-App eintragen. Redirect-URI dort: <code id="redirUri"></code></p>
+          <div class="row"><input id="inpClient" placeholder="Client-ID" class="inp"><button id="btnSpLogin" class="btn small">Verbinden</button></div>
+        </div>
+        <div id="spReady" class="hidden">
+          <div class="row"><select id="selDevice" class="inp"></select><button id="btnDevRefresh" class="btn small secondary">↻</button><button id="btnSpTest" class="btn small secondary">Test ▶</button></div>
+          <p class="muted small">Musik läuft über die Spotify-App auf dem gewählten Gerät (z. B. diesem iPad). App einmal öffnen, dann hierher zurück.</p>
+          <button id="btnSpLogout" class="btn small secondary">Spotify trennen</button>
+        </div>
+        <label class="row demo"><input type="checkbox" id="chkDemo"> Ohne Musik testen (Demo)</label>
+      </div>
+      <button id="btnStart" class="btn start-btn" disabled>Spiel starten</button>
+    </div>
+  </div>
+</section>
+
+<!-- Spiel -->
+<section id="game" class="screen hidden">
+  <header class="topbar">
+    <div class="logo h2">Ohrwurm</div>
+    <div id="scores" class="scores"></div>
+    <div class="row">
+      <span class="pill">Code <b id="roomCode2"></b></span>
+      <button id="btnMute" class="btn small secondary">🔊</button>
+      <button id="btnMenu" class="btn small secondary">☰</button>
+    </div>
+  </header>
+  <div id="stage" class="stage"></div>
+  <div id="timelines" class="timelines"></div>
+</section>
+
+<div id="menu" class="overlay hidden">
+  <div class="glass panel menu-panel">
+    <h2>Menü</h2>
+    <button id="btnSkipSong" class="btn secondary">Anderen Song spielen</button>
+    <button id="btnEndGame" class="btn bad">Spiel beenden</button>
+    <button id="btnCloseMenu" class="btn">Zurück</button>
+  </div>
+</div>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="songs.js"></script>
+<script src="common.js"></script>
+<script src="spotify.js"></script>
+<script src="host.js"></script>
+</body>
+</html>
