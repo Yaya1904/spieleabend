@@ -16,11 +16,17 @@
   const online = new Map(); // pid -> {conn, seen}
   const inputs = [{ s: -1, aiming: false }, { s: -1, aiming: false }];
   function save() {
-    localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, at: Date.now() }));
+    localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks })) }));
   }
   function loadSave() { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } }
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
+  const maxLives = () => Math.max(5, E.DIFF[S.diff].lives);
+  const hearts = (n) => '<span class="heart">' + '♥'.repeat(Math.max(0, n)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, maxLives() - n)) + '</span>';
+  function addLife(why) {
+    if (S.lives >= maxLives()) { toast('♥ ' + why + ' – Leben sind schon voll!'); return; }
+    S.lives++; toast('♥ <b>+1 Leben</b> – ' + why, 'perk'); A.play('extra');
+  }
 
   // ---------- Banner ----------
   let bannerT = null;
@@ -73,7 +79,7 @@
       const name = String(m.name || 'Spieler').slice(0, 16);
       if (i < 0) {
         if (S.players.length >= 2) return send(conn, { t: 'reject', msg: 'Es sind schon zwei Panzer besetzt.' });
-        S.players.push({ pid: m.pid, name, stats: newStats() });
+        S.players.push({ pid: m.pid, name, stats: newStats(), perks: [] });
         i = S.players.length - 1;
         A.play('join');
       } else S.players[i].name = name;
@@ -112,10 +118,17 @@
         renderAll();
         break;
       case 'start':
-        if (S.phase === 'lobby' || S.phase === 'over' || S.phase === 'victory') startCampaign(m.from === 'save' ? (loadSave() || {}).level || 0 : 0);
+        if (S.phase === 'lobby' || S.phase === 'over' || S.phase === 'victory') {
+          if (m.from === 'save') {
+            const sv = loadSave() || {};
+            (sv.players || []).forEach((sp, k) => { const p = S.players[k]; if (p && sp) { p.stats = Object.assign(newStats(), sp.stats || {}); p.perks = sp.perks || []; } });
+            if (sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
+            startCampaign(sv.level || 0, true, sv.lives);
+          } else startCampaign(0);
+        }
         break;
-      case 'continue': // nach Game Over ab Checkpoint
-        if (S.phase === 'over') startCampaign(checkpointOf(S.level), true);
+      case 'continue': // nach Game Over ab Checkpoint – nur auf Leicht
+        if (S.phase === 'over' && S.diff === 'leicht') startCampaign(checkpointOf(S.level), true);
         break;
       case 'pause':
         if (['play', 'intro'].includes(S.phase)) { S.paused = !S.paused; S.pauseWhy = ''; if (S.paused) A.play('beep'); renderAll(); }
@@ -128,7 +141,7 @@
         break;
     }
   }
-  function newStats() { return { shots: 0, kills: 0, team: 0, deaths: 0, mines: 0, byType: {} }; }
+  function newStats() { return E.newStats(); }
 
   // ---------- Spielablauf ----------
   function toLobby() {
@@ -138,19 +151,19 @@
     S.players = S.players.filter((p) => online.has(p.pid));
     showScreen('lobby'); renderAll();
   }
-  function startCampaign(from, keepStats) {
+  function startCampaign(from, keepStats, lives) {
     if (!S.players.length) return;
     from = Math.max(0, Math.min(LEVELS.length - 1, from | 0));
-    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); });
+    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); p.perks = []; });
     S.campaign = keepStats && S.campaign ? S.campaign : { start: from, t0: Date.now(), lostLives: 0 };
-    S.lives = E.DIFF[S.diff].lives;
+    S.lives = lives > 0 ? lives : E.DIFF[S.diff].lives;
     showScreen('game');
     startLevel(from);
   }
   function startLevel(lv) {
     S.level = lv; S.paused = false;
     const L = LEVELS[lv];
-    game = new E.Game({ difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p) => ({ name: p.name, stats: p.stats })) });
+    game = new E.Game({ difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks })) });
     game.load(L);
     layout();
     renderer.setGame(game, WORLDS[worldOf(lv)].theme);
@@ -170,7 +183,7 @@
       if (c !== S.count) {
         S.count = c;
         if (c > 0 && c < 4) A.play('beep');
-        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; A.play('go'); A.music(WORLDS[worldOf(S.level)].theme); }
+        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; A.play('go'); A.music(LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme); }
         renderAll();
       }
     } else if (S.phase === 'play') {
@@ -189,22 +202,38 @@
       }
     }
   }
+  function streaks(won) {
+    if (!game) return;
+    game.players.forEach((gp, i) => {
+      const st = S.players[i] && S.players[i].stats; if (!st) return;
+      if (gp.hitThisLevel) st.streak = 0; else if (won) st.streak++;
+      st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
+    });
+    checkPerks();
+  }
   function levelWon() {
+    streaks(true);
     A.stopMusic(); A.play('won');
     S.phase = 'clear'; S.phaseT = 0;
     S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
-    if (S.extra) { S.lives = Math.min(9, S.lives + 1); setTimeout(() => A.play('extra'), 1200); }
+    if (S.extra) setTimeout(() => addLife('Welt geschafft!'), 1200);
+    // Team-Serie: Missionen ohne Verlust
+    const perfect = game && game.players.every((gp) => !gp.hitThisLevel);
+    S.teamStreak = perfect ? (S.teamStreak || 0) + 1 : 0;
+    if (S.teamStreak >= 3) { S.teamStreak = 0; setTimeout(() => addLife('3 Missionen ohne Verlust!'), 2200); }
     if (S.level + 1 < LEVELS.length) { S.level++; save(); S.level--; }
     renderAll();
   }
   function levelLost() {
+    streaks(false);
     A.stopMusic(); A.play('lost');
-    S.lives--; S.campaign.lostLives++;
+    S.lives--; S.campaign.lostLives++; S.teamStreak = 0;
     S.phase = 'fail'; S.phaseT = 0;
     renderAll();
   }
   function gameOver() {
     S.phase = 'over'; game = null; A.play('gameover');
+    if (S.diff !== 'leicht') localStorage.removeItem('bp_save'); // Neustart von vorn
     showScreen('game'); renderAll();
   }
   function victory() {
@@ -212,6 +241,28 @@
     localStorage.removeItem('bp_save');
     setTimeout(() => { if (S.phase === 'victory') A.music('menu'); }, 3500);
     renderAll();
+  }
+
+  // ---------- Abzeichen / Fähigkeiten ----------
+  function checkPerks() {
+    S.players.forEach((p, i) => {
+      for (const k in E.PERKS) {
+        if (p.perks.includes(k) || !E.PERKS[k].need(p.stats)) continue;
+        p.perks.push(k);
+        const P = E.PERKS[k];
+        toast(`${P.icon} <b style="color:${E.PLAYER_COLORS[i]}">${esc(p.name)}</b> hat <b>${esc(P.name)}</b> freigeschaltet: ${esc(P.desc)}`, 'perk');
+        A.play('perk');
+        const o = online.get(p.pid); if (o) send(o.conn, { t: 'ev', k: 'perk', name: P.name, desc: P.desc, icon: P.icon });
+        if (game && game.players[i]) { game.players[i].mods = E.modsFor(p.perks); game.applyMods(game.players[i]); }
+      }
+    });
+  }
+  function toast(html, cls) {
+    const box = $('toasts'); if (!box) return;
+    const el = document.createElement('div'); el.className = 'toast ' + (cls || ''); el.innerHTML = html;
+    box.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 4200);
+    setTimeout(() => el.remove(), 4800);
   }
 
   // ---------- Darstellung ----------
@@ -229,7 +280,7 @@
   }
   window.addEventListener('resize', () => { if (S.phase !== 'lobby' && S.phase !== 'splash') layout(); });
 
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'phantom', 'kommandant'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -246,13 +297,13 @@
       const alive = {}; game.tanks.forEach((t) => { if (t.team === 'e' && t.alive) alive[t.type] = (alive[t.type] || 0) + 1; });
       enemies = all.map((ty) => { const on = alive[ty] > 0; if (on) alive[ty]--; return `<span class="eic ${on ? '' : 'dead'}">${tankIcon(E.TYPES[ty].color, E.TYPES[ty].accent, 28)}</span>`; }).join('');
     }
-    const key = [S.level, S.lives, enemies, JSON.stringify(sum && sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid)).join()].join('|');
+    const key = [S.level, S.lives, enemies, JSON.stringify(sum && sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + p.perks.join()).join()].join('|');
     if (key === lastHud) return;
     lastHud = key;
     $('hMission').textContent = 'Mission ' + (S.level + 1) + ' / ' + LEVELS.length;
     $('hName').textContent = L.name + ' · ' + WORLDS[worldOf(S.level)].name;
     $('hEnemies').innerHTML = enemies;
-    $('hLives').innerHTML = '<span class="heart">♥</span> × ' + S.lives;
+    $('hLives').innerHTML = hearts(S.lives);
     [0, 1].forEach((i) => {
       const el = $('side' + i), p = S.players[i];
       if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
@@ -263,7 +314,8 @@
       el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${E.PLAYER_COLORS[i]}">
         ${tankIcon(E.PLAYER_COLORS[i], null, 44)}
         <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span><span class="pkills">${p.stats.kills} ✕</span></div>
-        <div class="prow">${pips(ps ? ps.bullets : 5, 5, 'bul')}${pips(ps ? ps.mines : 2, 2, 'min')}<span class="pstate">${!online.has(p.pid) ? '📵 getrennt' : dead ? (ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
+        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${pips(ps ? ps.mines : 2, ps ? ps.maxM : 2, 'min')}<span class="pstate">${!online.has(p.pid) ? '📵 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
+        <div class="pperks">${ps && ps.shield ? '<span class="buff">🛡️</span>' : ''}${(ps ? ps.buffs : []).map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${p.perks.map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
       </div>`;
     });
   }
@@ -278,7 +330,13 @@
       const cnt = {};
       for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t) => `<div class="foe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
-      if (S.count >= 4) h = `<div class="card-ov intro"><div class="world">${esc(w.name)} · Mission ${S.level + 1}</div><h1>${esc(L.name)}</h1><div class="foes">${list}</div><div class="lives-big"><span class="heart">♥</span> × ${S.lives}</div></div>`;
+      if (S.count >= 4 && L.boss) {
+        const bt = TYPE_ORDER.concat(Object.keys(E.TYPES)).find((t) => E.TYPES[t].boss && cnt[t]);
+        const B = E.TYPES[bt];
+        h = `<div class="card-ov intro boss"><div class="world">${esc(w.name)} · Mission ${S.level + 1} · Endboss</div><h1>${esc(L.name)}</h1>
+          <div class="boss-pic">${tankIcon(B.color, B.accent, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${Math.round(B.hp * (S.diff === 'leicht' ? 0.75 : S.diff === 'schwer' ? 1.25 : 1))} Treffer</p>
+          <div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div></div>`;
+      } else if (S.count >= 4) h = `<div class="card-ov intro"><div class="world">${esc(w.name)} · Mission ${S.level + 1}</div><h1>${esc(L.name)}</h1><div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div></div>`;
       else h = `<div class="count" key="${S.count}">${S.count}</div>`;
     } else if (S.phase === 'clear') {
       const rows = S.players.map((p, i) => `<div class="res" style="--pc:${E.PLAYER_COLORS[i]}"><b>${esc(p.name)}</b><span>+${p.stats.kills - (S.levelStart[i] || 0)} Abschüsse</span></div>`).join('');
@@ -287,7 +345,7 @@
     } else if (S.phase === 'fail') {
       h = `<div class="card-ov fail"><h1>Mission gescheitert</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> ' + (S.lives === 1 ? 'Leben' : 'Leben') + ' – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
     } else if (S.phase === 'over') {
-      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}</p>${statsTable()}<p class="muted">Am Handy: „Ab Mission ${checkpointOf(S.level) + 1} weiter“ oder neues Spiel.</p></div>`;
+      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}</p>${statsTable()}<p class="muted">${S.diff === 'leicht' ? 'Am Handy: „Ab Mission ' + (checkpointOf(S.level) + 1) + ' weiter“ oder neues Spiel.' : 'Alle Leben verbraucht – zurück auf Mission 1. Am Handy neu starten.'}</p></div>`;
     } else if (S.phase === 'victory') {
       const mins = Math.round((Date.now() - S.campaign.t0) / 60000);
       h = `<div class="card-ov win big"><h1>Alle 20 Missionen geschafft! 🏆</h1><p>Spielzeit ${mins} Min · verlorene Leben: ${S.campaign.lostLives}</p>${statsTable()}<p class="muted">Am Handy: neues Spiel starten.</p></div>`;
@@ -311,7 +369,7 @@
       awards = `<div class="awards">${aw.join('')}</div>`;
     }
     return `<table class="stats"><tr><th></th>${S.players.map((p, i) => `<th style="color:${E.PLAYER_COLORS[i]}">${esc(p.name)}</th>`).join('')}</tr>
-      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Minen gelegt', (s) => s.mines)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Lieblingsgegner', fav)}</table>${awards}`;
+      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Minen gelegt', (s) => s.mines)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Wiederbelebt', (s) => s.revives || 0)}${row('Extras gesammelt', (s) => s.pickups || 0)}${row('Abzeichen', (s) => { const p = S.players[st.indexOf(s)]; return p.perks.length ? p.perks.map((k) => E.PERKS[k].icon).join(' ') : '–'; })}${row('Lieblingsgegner', fav)}</table>${awards}`;
   }
   function renderLobby() {
     $('lDiff').textContent = BP.DIFF_NAMES[S.diff];
@@ -320,6 +378,10 @@
       const p = S.players[i];
       return `<div class="slot ${p ? 'on' : ''}" style="--pc:${E.PLAYER_COLORS[i]}">${tankIcon(p ? E.PLAYER_COLORS[i] : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? 'bereit' : 'getrennt') : 'wartet auf Handy …'}</span></div></div>`;
     }).join('');
+    const got = new Set(); S.players.forEach((p) => p.perks.forEach((k) => got.add(k)));
+    $('perkList').innerHTML = Object.entries(E.PERKS).map(([k, P]) => got.has(k)
+      ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>`
+      : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('');
     const sv = loadSave();
     $('saveInfo').textContent = sv && sv.level > 0 ? 'Gespeicherter Fortschritt: Mission ' + (sv.level + 1) + ' (am Handy „Weiterspielen“)' : '';
   }
@@ -342,8 +404,10 @@
         level: S.level + 1, total: LEVELS.length, lname: LEVELS[S.level] ? LEVELS[S.level].name : '',
         lives: S.lives, diff: S.diff, ff: S.ff, names: S.players.map((x) => x.name),
         me: sum && sum.players[i] ? sum.players[i] : null, enemies: sum ? sum.enemies : 0, etotal: sum ? sum.total : 0,
-        save: sv && sv.level > 0 ? sv.level + 1 : 0, cp: checkpointOf(S.level) + 1,
+        save: sv && sv.level > 0 ? sv.level + 1 : 0, cp: S.diff === 'leicht' ? checkpointOf(S.level) + 1 : 0, maxLives: maxLives(),
         kills: p.stats.kills, inGame: !game || i < game.players.length,
+        mate: sum && sum.players[1 - i] ? { down: sum.players[1 - i].down, revive: sum.players[1 - i].revive, name: S.players[1 - i] ? S.players[1 - i].name : '' } : null,
+        perks: p.perks.map((k) => E.PERKS[k].icon),
       });
     });
   }
@@ -384,6 +448,7 @@
   }
   requestAnimationFrame(frame);
 
+  let perkCheckSoon = false;
   function handleEvents(evs) {
     if (!evs.length) return;
     renderer.onEvents(evs);
@@ -394,13 +459,34 @@
         case 'bounce': A.play('bounce'); break;
         case 'fizzle': A.play('fizzle'); break;
         case 'clash': A.play('clash'); break;
-        case 'boom': A.play('boom'); hudDirty = true; break;
+        case 'boom': A.play(ev.boss ? 'bossdown' : 'boom'); hudDirty = true; if (ev.team === 'e') perkCheckSoon = true; break;
         case 'blast': A.play('blast'); hudDirty = true; break;
         case 'mine': A.play('mine'); hudDirty = true; break;
         case 'armed': A.play('armed'); break;
         case 'crate': A.play('crate'); break;
         case 'empty': A.play('empty'); break;
         case 'respawn': A.play('respawn'); hudDirty = true; break;
+        case 'drop': A.play('drop'); break;
+        case 'hurt': A.play(ev.boss ? 'bosshit' : 'hurt'); break;
+        case 'wallhit': A.play('wallhit'); break;
+        case 'wallbreak': A.play('crate'); break;
+        case 'ring': A.play('ring'); break;
+        case 'shield': A.play('shieldbreak'); break;
+        case 'buffend': hudDirty = true; break;
+        case 'pickup': {
+          const P = E.PICKUPS[ev.kind], p = S.players[ev.p];
+          if (ev.kind !== 'life') A.play('pickup');
+          if (ev.kind === 'life') addLife('Extra gefunden!');
+          if (p) toast(`${P.icon} <b style="color:${E.PLAYER_COLORS[ev.p]}">${esc(p.name)}</b>: ${esc(P.name)} – ${esc(P.desc)}`);
+          checkPerks(); hudDirty = true; break;
+        }
+        case 'revive': {
+          A.play('revive');
+          const a = S.players[ev.by], b = S.players[ev.p];
+          if (a && b) toast(`⛑️ <b style="color:${E.PLAYER_COLORS[ev.by]}">${esc(a.name)}</b> hat <b style="color:${E.PLAYER_COLORS[ev.p]}">${esc(b.name)}</b> wiederbelebt!`);
+          const o = b && online.get(b.pid); if (o) send(o.conn, { t: 'ev', k: 'revived' });
+          checkPerks(); hudDirty = true; break;
+        }
         case 'pdead': {
           A.play('pdead');
           const p = S.players[ev.p], o = p && online.get(p.pid);
@@ -409,6 +495,8 @@
         }
       }
     }
+    if (perkCheckSoon) { perkCheckSoon = false; checkPerks(); }
+    if (game && S.phase === 'play') { const left = game.tanks.filter((t) => t.alive && t.team === 'e').length; A.setIntense(left === 1 && game.enemyCount > 1); }
     if (hudDirty) { hud(); }
   }
 
@@ -445,7 +533,7 @@
     c.restore();
   }
   drawSplashTank();
-  $('roster').innerHTML = TYPE_ORDER.map((t) => `<div class="rfoe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('');
+  $('roster').innerHTML = TYPE_ORDER.filter((t) => !E.TYPES[t].boss).map((t) => `<div class="rfoe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('') + '<div class="rfoe"><span style="font-size:28px">👑</span><div><b>5 Endbosse</b><span>am Ende jeder Welt</span></div></div>';
   $('btnEnter').onclick = () => {
     A.init(); BP.keepAwake();
     try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}

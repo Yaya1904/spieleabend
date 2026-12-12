@@ -6,6 +6,30 @@
   const MINE_BLAST = 1.6, MINE_FUSE = 10, MINE_TRIGGER = 1.05, MINE_ARM = 0.6;
   const SPD_N = 4.3, SPD_F = 8.0;
   const P_SPEED = 2.2, P_TURN = 9, P_MAXB = 5, P_MINES = 2, P_CD = 0.14;
+  const REVIVE_R = 1.2, BUFF_TIME = 15, PICK_R = 0.6;
+  // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
+  const PICKUPS = {
+    shield: { name: 'Schutzschild', desc: 'hält einen Treffer aus', icon: '🛡️', w: 3 },
+    rapid: { name: 'Schnellfeuer', desc: 'schnellere Schüsse, +2 Munition', icon: '⚡', w: 3 },
+    rubber: { name: 'Gummigeschosse', desc: 'Schüsse prallen 1× öfter ab', icon: '🟢', w: 3 },
+    turbo: { name: 'Turbo', desc: 'fährt schneller', icon: '💨', w: 2 },
+    life: { name: 'Extra-Leben', desc: '+1 Leben fürs Team', icon: '❤️', w: 0.7 },
+  };
+  // Freispielbare Fähigkeiten (Abzeichen), Fortschritt über die ganze Kampagne
+  const PERKS = {
+    banden: { name: 'Bandenkönig', desc: 'Schüsse prallen 2× ab', icon: '🎱', hint: '5 Abschüsse mit Abprallern', need: (s) => s.bounceKills >= 5 },
+    minen: { name: 'Minenmeister', desc: '3 Minen gleichzeitig', icon: '💣', hint: '3 Gegner mit Minen erwischen', need: (s) => s.mineKills >= 3 },
+    sani: { name: 'Sanitäter', desc: 'Wiederbeleben doppelt so schnell', icon: '⛑️', hint: 'Partner 2× wiederbeleben', need: (s) => s.revives >= 2 },
+    knacker: { name: 'Panzerknacker', desc: '7 Schüsse gleichzeitig', icon: '🎯', hint: '20 Abschüsse', need: (s) => s.kills >= 20 },
+    flitzer: { name: 'Flitzer', desc: '15 % schneller', icon: '🏎️', hint: '4 Extras einsammeln', need: (s) => s.pickups >= 4 },
+    eisern: { name: 'Eiserner Panzer', desc: 'startet jede Mission mit Schild', icon: '🔰', hint: '3 Missionen am Stück ohne Treffer', need: (s) => s.bestStreak >= 3 },
+  };
+  function modsFor(perks) {
+    const has = (k) => perks && perks.includes(k);
+    return { bounces: has('banden') ? 2 : 1, maxB: has('knacker') ? 7 : P_MAXB, mines: has('minen') ? 3 : P_MINES, speed: P_SPEED * (has('flitzer') ? 1.15 : 1), revive: has('sani') ? 1.25 : 2.5, shieldStart: has('eisern') };
+  }
+  function fillStats(st) { st = st || {}; const d = newStats(); for (const k in d) if (st[k] === undefined) st[k] = d[k]; return st; }
+  function newStats() { return { shots: 0, kills: 0, team: 0, deaths: 0, mines: 0, byType: {}, bounceKills: 0, mineKills: 0, revives: 0, pickups: 0, streak: 0, bestStreak: 0 }; }
 
   // Gegnertypen (eigene Namen und Farben)
   const TYPES = {
@@ -16,14 +40,23 @@
     hornisse: { name: 'Hornisse', desc: 'Feuert Dreier-Salven', color: '#e0503a', speed: 1.3, turretSpeed: 3.0, maxB: 3, burst: 3, burstGap: 0.16, bounces: 1, bSpeed: SPD_N * 1.08, cd: [2.2, 3.2], aim: 'direct', jitter: 0.05, bankTries: 4, mines: 0, dodge: 0.55, wander: 'hunt' },
     quer: { name: 'Querschläger', desc: 'Trifft über Banden', color: '#78a83a', speed: 0, turretSpeed: 2.0, maxB: 2, bounces: 2, bSpeed: SPD_N * 1.3, cd: [1.3, 2.2], aim: 'bank', jitter: 0, mines: 0, dodge: 0 },
     phantom: { name: 'Phantom', desc: 'Unsichtbar – achtet auf Spuren', color: '#a77be0', speed: 1.4, turretSpeed: 2.6, maxB: 3, bounces: 1, bSpeed: SPD_N * 1.1, cd: [1.3, 2.2], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.12, invisible: true, dodge: 0.7, wander: 'roam' },
+    brummer: { name: 'Brummer', desc: 'Gepanzert – braucht 2 Treffer', color: '#5f6b45', accent: '#c8c27a', hp: 2, r: 0.42, speed: 0.8, turretSpeed: 1.8, maxB: 2, bounces: 1, bSpeed: SPD_N, cd: [1.6, 2.6], aim: 'direct', jitter: 0.08, bankTries: 3, mines: 0, dodge: 0.2, wander: 'hunt' },
     kommandant: { name: 'Kommandant', desc: 'Schnell, weicht aus, Raketen', color: '#2b2d36', accent: '#f2c14e', speed: 2.3, turretSpeed: 3.4, maxB: 2, bounces: 0, bSpeed: SPD_F, rocket: true, cd: [0.8, 1.5], aim: 'lead', jitter: 0.02, mines: 2, mineRate: 0.15, dodge: 0.95, wander: 'hunt' },
   };
-  const LETTER = { a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant' };
+  // Endbosse: mehr Leben, größer, Spezialangriffe
+  Object.assign(TYPES, {
+    sandbaron: { boss: true, name: 'Sandbaron', desc: 'Endboss · Fächerschüsse', color: '#c9a24a', accent: '#7a4a1c', hp: 8, r: 0.62, speed: 0.75, turretSpeed: 1.6, maxB: 9, bounces: 1, bSpeed: SPD_N, cd: [1.5, 2.3], aim: 'direct', jitter: 0.05, bankTries: 4, mines: 0, dodge: 0.15, wander: 'hunt', special: { kind: 'spread', n: 3, every: 2 } },
+    kuschel: { boss: true, name: 'Kuschelkoloss', desc: 'Endboss · Salven & Minen', color: '#d98bb3', accent: '#ffffff', hp: 10, r: 0.62, speed: 1.0, turretSpeed: 2.2, maxB: 8, bounces: 1, bSpeed: SPD_N, cd: [1.8, 2.6], aim: 'direct', jitter: 0.05, bankTries: 4, burst: 4, burstGap: 0.14, mines: 4, mineRate: 0.6, dodge: 0.3, wander: 'roam' },
+    professor: { boss: true, name: 'Professor Panzer', desc: 'Endboss · berechnet Doppel-Banden', color: '#56688f', accent: '#f2c14e', hp: 12, r: 0.62, speed: 0.9, turretSpeed: 2.2, maxB: 10, bounces: 2, bSpeed: SPD_N * 1.2, cd: [1.3, 2.0], aim: 'bank', jitter: 0, mines: 0, dodge: 0.35, wander: 'roam', special: { kind: 'spread', n: 5, every: 3 } },
+    titan: { boss: true, name: 'Torwart-Titan', desc: 'Endboss · Raketen & Rundumschlag', color: '#2d6cdf', accent: '#ffffff', hp: 14, r: 0.62, speed: 1.5, turretSpeed: 2.8, maxB: 12, bounces: 0, bSpeed: SPD_F * 0.85, rocket: true, cd: [1.2, 1.9], aim: 'lead', jitter: 0.03, mines: 2, mineRate: 0.2, dodge: 0.5, wander: 'hunt', special: { kind: 'ring', n: 8, every: 3, bounces: 1, speed: SPD_N } },
+    koenig: { boss: true, name: 'Blechkönig', desc: 'Endboss · alles auf einmal', color: '#9aa0aa', accent: '#f2c14e', crown: true, hp: 20, r: 0.66, speed: 1.3, turretSpeed: 3.0, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.25, cd: [1.0, 1.6], aim: 'bank', jitter: 0.02, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 10, every: 3, bounces: 1, speed: SPD_N }, special2: { kind: 'spread', n: 3, every: 2 } },
+  });
+  const LETTER = { a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
-    leicht: { cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8 },
-    normal: { cd: 1.0, bs: 1.0, jit: 0.0, dodge: 1.0, speed: 1.0, lives: 3, respawn: 0 },
-    schwer: { cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0 },
+    leicht: { cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
+    normal: { cd: 1.0, bs: 1.0, jit: 0.0, dodge: 1.0, speed: 1.0, lives: 3, respawn: 0, bossHp: 1 },
+    schwer: { cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0, bossHp: 1.25 },
   };
   const PLAYER_COLORS = ['#2f6fe4', '#ef4f9a'];
 
@@ -50,7 +83,7 @@
       this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
         name: p.name, idx: i, color: PLAYER_COLORS[i % 2],
         input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
-        stats: p.stats || { shots: 0, kills: 0, team: 0, deaths: 0, mines: 0, byType: {} },
+        stats: fillStats(p.stats), mods: modsFor(p.perks), buffs: {}, down: null, reviveP: 0,
       }));
     }
     r(a, b) { return a + (b - a) * this.rand(); }
@@ -59,7 +92,7 @@
       this.level = level;
       const rows = level.map;
       this.grid = [];
-      this.tanks = []; this.bullets = []; this.mines = []; this.wrecks = [];
+      this.tanks = []; this.bullets = []; this.mines = []; this.wrecks = []; this.pickups = []; this.hidden = new Map(); this.whp = new Map();
       this.time = 0; this.state = 'play'; this.endT = 0;
       this.spawns = [];
       for (let y = 0; y < H; y++) {
@@ -67,35 +100,69 @@
           let c = (rows[y] || '')[x] || '.';
           if (c === '1' || c === '2') { this.spawns[+c - 1] = { x: x + 0.5, y: y + 0.5 }; c = '.'; }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = '.'; }
-          this.grid.push(c === '#' || c === 'b' || c === '~' ? c : '.');
+          this.grid.push(c === '#' || c === 'b' || c === '~' || c === 'w' ? c : '.');
         }
       }
       if (!this.spawns[0]) this.spawns[0] = { x: 2.5, y: H - 2.5 };
       if (!this.spawns[1]) this.spawns[1] = { x: this.spawns[0].x + 1.5, y: this.spawns[0].y };
       this.players.forEach((p, i) => {
-        p.tank = null; p.respawnT = 0;
-        this.spawnPlayer(i);
+        p.tank = null; p.respawnT = 0; p.down = null; p.reviveP = 0; p.buffs = {};
+        const t = this.spawnPlayer(i);
+        t.shield = !!p.mods.shieldStart;
       });
       this.enemyCount = this.tanks.filter((t) => t.team === 'e').length;
+      // Extras in zufälligen Kartons verstecken
+      const crates = [];
+      this.grid.forEach((c, i) => { if (c === 'b') crates.push(i); });
+      const nHide = Math.min(crates.length, crates.length > 6 ? 2 + (this.rand() < 0.5 ? 1 : 0) : crates.length ? 1 : 0);
+      for (let k = 0; k < nHide; k++) {
+        const j = Math.floor(this.rand() * crates.length);
+        this.hidden.set(crates.splice(j, 1)[0], this.rollPickup(true));
+      }
+      this.lifeDropped = false;
     }
-    spawnPlayer(i) {
-      const p = this.players[i], s = this.spawns[i];
+    rollPickup(allowLife) {
+      const ks = Object.keys(PICKUPS).filter((k) => k !== 'life' || allowLife);
+      let tot = ks.reduce((a, k) => a + PICKUPS[k].w, 0), r = this.rand() * tot;
+      for (const k of ks) { r -= PICKUPS[k].w; if (r <= 0) return k; }
+      return ks[0];
+    }
+    dropPickup(kind, x, y, life) {
+      if (kind === 'life') { if (this.lifeDropped) kind = 'shield'; else this.lifeDropped = true; }
+      this.pickups.push({ id: this.nid++, kind, x, y, t: 0, life: life || 14 });
+      this.events.push({ e: 'drop', x, y, kind });
+    }
+    applyMods(p) {
+      const t = p.tank; if (!t) return;
+      const b = p.buffs, M = p.mods;
+      t.speed = M.speed * (b.turbo > 0 ? 1.35 : 1);
+      t.maxB = M.maxB + (b.rapid > 0 ? 2 : 0);
+      t.bounces = M.bounces + (b.rubber > 0 ? 1 : 0);
+      t.bSpeed = SPD_N * (b.rapid > 0 ? 1.45 : 1);
+      t.mineMax = M.mines;
+      t.cdMax = P_CD * (b.rapid > 0 ? 0.5 : 1);
+    }
+    spawnPlayer(i, pos) {
+      const p = this.players[i], s = pos || this.spawns[i];
       const t = this.makeTank('p', s.x, s.y, p.color);
-      t.pIdx = i; t.speed = P_SPEED; t.maxB = P_MAXB; t.bounces = 1; t.bSpeed = SPD_N; t.mineMax = P_MINES;
+      t.pIdx = i;
+      p.tank = t; this.applyMods(p);
+      this.collideWalls(t);
       const e = this.tanks.find((o) => o.team === 'e');
       t.a = t.ta = e ? Math.atan2(e.y - t.y, e.x - t.x) : -Math.PI / 2;
       t.a = Math.round(t.a / (Math.PI / 2)) * (Math.PI / 2);
-      p.aim = t.ta; p.tank = t; p.input = { mx: 0, my: 0 };
+      if (pos) { t.a = pos.a || 0; t.ta = p.aim; }
+      p.aim = t.ta; p.input = { mx: 0, my: 0 };
       this.tanks.push(t);
       return t;
     }
     makeTank(team, x, y, color) {
-      return { id: this.nid++, team, x, y, a: 0, ta: 0, vx: 0, vy: 0, alive: true, color, cd: 0, odo: 0, spin: 0, moving: 0 };
+      return { id: this.nid++, team, x, y, a: 0, ta: 0, vx: 0, vy: 0, alive: true, color, cd: 0, odo: 0, spin: 0, moving: 0, r: TANK_R, hp: 1 };
     }
     addEnemy(type, x, y) {
       const T = TYPES[type], D = this.D;
       const t = this.makeTank('e', x, y, T.color);
-      t.type = type; t.T = T;
+      t.type = type; t.T = T; t.r = T.r || TANK_R; t.hp = t.maxHp = T.boss ? Math.round(T.hp * (D.bossHp || 1)) : (T.hp || 1); t.shots = 0;
       t.speed = T.speed * D.speed; t.maxB = T.maxB; t.bounces = T.bounces; t.bSpeed = T.bSpeed * D.bs; t.mineMax = T.mines;
       t.a = t.ta = this.r(0, TAU);
       t.cd = this.r(1.2, 2.6) * D.cd; // Startverzögerung
@@ -106,7 +173,16 @@
     // ---------- Gitter ----------
     cell(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H ? '#' : this.grid[ty * W + tx]; }
     solidT(tx, ty) { const c = this.cell(tx, ty); return c !== '.'; }
-    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b'; }
+    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w'; }
+    hitWall(x, y) {
+      // Zerbrechliche Wand an Stelle (x,y)? -> Schaden
+      const tx = Math.floor(x), ty = Math.floor(y);
+      if (this.cell(tx, ty) !== 'w') return false;
+      const i = ty * W + tx, hp = (this.whp.get(i) ?? 2) - 1;
+      if (hp <= 0) { this.grid[i] = '.'; this.whp.delete(i); this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
+      else { this.whp.set(i, hp); this.events.push({ e: 'wallhit', x: tx + 0.5, y: ty + 0.5 }); }
+      return true;
+    }
     solidBAt(x, y) { return this.solidB(Math.floor(x), Math.floor(y)); }
 
     // ---------- Eingaben ----------
@@ -125,7 +201,7 @@
       if (this.bullets.filter((b) => b.owner === t.id).length >= t.maxB) { this.events.push({ e: 'empty', p: i }); return false; }
       const ok = this.shoot(t, t.ta);
       if (ok) p.stats.shots++;
-      t.cd = P_CD;
+      t.cd = t.cdMax || P_CD;
       return ok;
     }
     layMine(i) {
@@ -136,15 +212,16 @@
       return ok;
     }
 
-    shoot(t, ang) {
-      const tx = t.x + Math.cos(ang) * BARREL, ty = t.y + Math.sin(ang) * BARREL;
+    shoot(t, ang, quiet) {
+      const br = BARREL * (t.r / TANK_R);
+      const tx = t.x + Math.cos(ang) * br, ty = t.y + Math.sin(ang) * br;
       // Rohr steckt in der Wand -> verpufft
-      const mx = t.x + Math.cos(ang) * BARREL * 0.5, my = t.y + Math.sin(ang) * BARREL * 0.5;
-      if (this.solidBAt(tx, ty) || this.solidBAt(mx, my)) { this.events.push({ e: 'fizzle', x: tx, y: ty }); return false; }
-      const b = { id: this.nid++, x: tx, y: ty, vx: Math.cos(ang) * t.bSpeed, vy: Math.sin(ang) * t.bSpeed, b: t.bounces, owner: t.id, team: t.team, rocket: !!(t.T && t.T.rocket), dist: 0, age: 0, fast: t.bSpeed > 6 };
+      const mx = t.x + Math.cos(ang) * br * 0.5, my = t.y + Math.sin(ang) * br * 0.5;
+      if (this.solidBAt(tx, ty) || this.solidBAt(mx, my)) { if (!quiet) this.events.push({ e: 'fizzle', x: tx, y: ty }); return false; }
+      const b = { id: this.nid++, x: tx, y: ty, vx: Math.cos(ang) * t.bSpeed, vy: Math.sin(ang) * t.bSpeed, b: t.bounces, owner: t.id, team: t.team, rocket: !!(t.T && t.T.rocket), dist: 0, age: 0, fast: t.bSpeed > 6, rubber: t.bounces > 1 && t.team === 'p' };
       this.bullets.push(b);
       t.recoil = 1;
-      this.events.push({ e: 'shot', x: tx, y: ty, a: ang, rocket: b.rocket, team: t.team });
+      if (!quiet) this.events.push({ e: 'shot', x: tx, y: ty, a: ang, rocket: b.rocket, team: t.team });
       return true;
     }
     placeMine(t) {
@@ -176,7 +253,7 @@
       t.vx = (t.x - ox) / dt; t.vy = (t.y - oy) / dt;
     }
     collideWalls(t) {
-      const r = TANK_R;
+      const r = t.r || TANK_R;
       for (let it = 0; it < 2; it++) {
         const x0 = Math.floor(t.x - r), x1 = Math.floor(t.x + r), y0 = Math.floor(t.y - r), y1 = Math.floor(t.y + r);
         for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -203,7 +280,7 @@
         const a = ts[i]; if (!a.alive) continue;
         for (let j = i + 1; j < ts.length; j++) {
           const b = ts[j]; if (!b.alive) continue;
-          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = TANK_R * 2;
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
           if (d >= min || d < 1e-6) continue;
           const push = (min - d);
           const am = a.speed ? 1 : 0, bm = b.speed ? 1 : 0, s = am + bm || 1;
@@ -221,12 +298,13 @@
       const nx = b.x + ux * dist, ny = b.y + uy * dist;
       const sx = Math.sign(ux), sy = Math.sign(uy);
       let bx = false, by = false;
-      if (sx && this.solidBAt(nx + sx * BULLET_R, b.y)) bx = true;
-      if (sy && this.solidBAt(b.x, ny + sy * BULLET_R)) by = true;
-      if (!bx && !by && sx && sy && this.solidBAt(nx + sx * BULLET_R, ny + sy * BULLET_R)) { bx = by = true; }
+      b.hit = null;
+      if (sx && this.solidBAt(nx + sx * BULLET_R, b.y)) { bx = true; b.hit = [nx + sx * BULLET_R, b.y]; }
+      if (sy && this.solidBAt(b.x, ny + sy * BULLET_R)) { by = true; b.hit = b.hit || [b.x, ny + sy * BULLET_R]; }
+      if (!bx && !by && sx && sy && this.solidBAt(nx + sx * BULLET_R, ny + sy * BULLET_R)) { bx = by = true; b.hit = [nx + sx * BULLET_R, ny + sy * BULLET_R]; }
       b.dist += dist;
       if (bx || by) {
-        if (b.b <= 0) return 'dead';
+        if (b.b <= 0 || (b.hit && this.cell(Math.floor(b.hit[0]), Math.floor(b.hit[1])) === 'w')) return 'dead';
         b.b--;
         if (bx) b.vx = -b.vx; else b.x = nx;
         if (by) b.vy = -b.vy; else b.y = ny;
@@ -246,12 +324,13 @@
       while (b.dist < maxLen) {
         const r = this.stepBullet(b, step);
         if (r === 'dead') { pts.push([b.x, b.y]); break; }
+        if (r === 'bounce' && b.hit && this.cell(Math.floor(b.hit[0]), Math.floor(b.hit[1])) === 'w') { pts.push([b.x, b.y]); break; }
         if (r === 'bounce') pts.push([b.x, b.y]);
         for (let i = 0; i < tanks.length; i++) {
           const t = tanks[i]; if (!t.alive) continue;
           if (t.id === shooterId && b.dist < 0.7 && !b.bounced) continue;
           const dx = t.x - b.x, dy = t.y - b.y;
-          if (dx * dx + dy * dy < (TANK_R + BULLET_R + 0.04) ** 2) { hit = t; break; }
+          if (dx * dx + dy * dy < (t.r + BULLET_R + 0.04) ** 2) { hit = t; break; }
         }
         if (hit) break;
       }
@@ -259,24 +338,37 @@
       return { hit, pts, len: b.dist, end: [b.x, b.y] };
     }
 
-    kill(t, by) {
-      if (!t.alive) return;
+    kill(t, by, via) {
+      if (!t.alive) return false;
+      if (t.shield) { t.shield = false; t.shieldHit = 1; this.events.push({ e: 'shield', x: t.x, y: t.y, p: t.pIdx }); return false; }
+      if (t.hp > 1) {
+        t.hp -= via === 'mine' ? 3 : 1;
+        if (t.hp > 0) { t.hurt = 1; this.events.push({ e: 'hurt', x: t.x, y: t.y, boss: !!(t.T && t.T.boss), hp: t.hp, max: t.maxHp }); return false; }
+      }
       t.alive = false;
       this.wrecks.push({ x: t.x, y: t.y, a: t.a, color: t.color, team: t.team, type: t.type });
-      this.events.push({ e: 'boom', x: t.x, y: t.y, color: t.color, team: t.team, p: t.pIdx });
+      this.events.push({ e: 'boom', x: t.x, y: t.y, color: t.color, team: t.team, p: t.pIdx, boss: !!(t.T && t.T.boss) });
       const killer = by && this.tanks.find((o) => o.id === by);
       if (t.team === 'e') {
         if (killer && killer.team === 'p') {
           const st = this.players[killer.pIdx].stats;
           st.kills++; st.byType[t.type] = (st.byType[t.type] || 0) + 1;
+          if (via === 'bounce') st.bounceKills++;
+          if (via === 'mine') st.mineKills++;
         }
+        // Extras fallen lassen
+        const ch = t.T.boss ? 1 : t.type === 'kommandant' || t.type === 'brummer' ? 0.5 : t.type === 'phantom' ? 0.3 : 0.12;
+        if (this.rand() < ch) this.dropPickup(this.rollPickup(this.rand() < 0.3), t.x, t.y);
       } else {
         const p = this.players[t.pIdx];
-        p.stats.deaths++;
+        p.stats.deaths++; p.hitThisLevel = true;
+        p.buffs = {};
+        p.down = { x: t.x, y: t.y, a: t.a }; p.reviveP = 0;
         if (this.D.respawn) p.respawnT = this.D.respawn;
         if (killer && killer.team === 'p' && killer.pIdx !== t.pIdx) this.players[killer.pIdx].stats.team++;
         this.events.push({ e: 'pdead', p: t.pIdx, by: killer ? (killer.team === 'p' ? (killer.pIdx === t.pIdx ? 'self' : 'mate') : 'enemy') : 'mine' });
       }
+      return true;
     }
     canHurt(b, t) {
       if (this.opts.friendlyFire) return true;
@@ -287,18 +379,21 @@
       m.gone = true;
       this.events.push({ e: 'blast', x: m.x, y: m.y, r: MINE_BLAST });
       for (const t of this.tanks) {
-        if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < MINE_BLAST + TANK_R * 0.4) {
+        if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < MINE_BLAST + t.r * 0.4) {
           const own = this.tanks.find((o) => o.id === m.owner);
           if (!this.opts.friendlyFire && t.team === 'p' && own && own.team === 'p') continue;
-          this.kill(t, m.owner);
+          this.kill(t, m.owner, 'mine');
         }
       }
       for (const b of this.bullets) if (Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
       const r = Math.ceil(MINE_BLAST);
       for (let ty = Math.floor(m.y) - r; ty <= Math.floor(m.y) + r; ty++) for (let tx = Math.floor(m.x) - r; tx <= Math.floor(m.x) + r; tx++) {
+        if (this.cell(tx, ty) === 'w' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) { this.grid[ty * W + tx] = '.'; this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (this.cell(tx, ty) === 'b' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) {
           this.grid[ty * W + tx] = '.';
           this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+          const hk = this.hidden.get(ty * W + tx);
+          if (hk) { this.hidden.delete(ty * W + tx); this.dropPickup(hk, tx + 0.5, ty + 0.5, 20); }
         }
       }
       for (const o of this.mines) if (!o.gone && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST + 0.3) { o.trig = 0.12; }
@@ -311,6 +406,8 @@
       // Spieler
       for (const p of this.players) {
         const t = p.tank;
+        for (const k in p.buffs) { if (p.buffs[k] > 0) { p.buffs[k] -= dt; if (p.buffs[k] <= 0) { delete p.buffs[k]; this.applyMods(p); this.events.push({ e: 'buffend', p: p.idx, kind: k }); } } }
+        if (t && t.shieldHit) t.shieldHit = Math.max(0, t.shieldHit - dt * 2);
         if (t && t.alive) {
           t.cd = Math.max(0, t.cd - dt);
           this.drive(t, p.input.mx, p.input.my, t.speed, dt);
@@ -320,13 +417,44 @@
           if (p.respawnT <= 0 && this.players.some((o) => o.tank && o.tank.alive)) {
             const s = this.spawns[p.idx];
             const free = !this.tanks.some((o) => o.alive && Math.hypot(o.x - s.x, o.y - s.y) < 1.2);
-            if (free) { this.spawnPlayer(p.idx); this.events.push({ e: 'respawn', p: p.idx }); } else p.respawnT = 0.5;
+            if (free) { this.spawnPlayer(p.idx); p.down = null; this.events.push({ e: 'respawn', p: p.idx }); } else p.respawnT = 0.5;
+          }
+        }
+        // Wiederbeleben: Partner steht neben dem Wrack
+        if ((!t || !t.alive) && p.down) {
+          const helper = this.players.find((o) => o !== p && o.tank && o.tank.alive && Math.hypot(o.tank.x - p.down.x, o.tank.y - p.down.y) < REVIVE_R);
+          if (helper) {
+            p.reviveP += dt / helper.mods.revive; p.reviver = helper.idx;
+            if (p.reviveP >= 1) {
+              const nt = this.spawnPlayer(p.idx, p.down);
+              nt.shield = false; nt.spawnFx = 1;
+              p.down = null; p.reviveP = 0; p.respawnT = 0;
+              helper.stats.revives++;
+              this.events.push({ e: 'revive', p: p.idx, by: helper.idx, x: nt.x, y: nt.y });
+            }
+          } else p.reviveP = Math.max(0, p.reviveP - dt * 0.6);
+        }
+        if (t && t.spawnFx) t.spawnFx = Math.max(0, t.spawnFx - dt);
+      }
+      // Extras einsammeln
+      for (const k of this.pickups) {
+        k.t += dt;
+        if (k.t > k.life) { k.gone = true; continue; }
+        for (const p of this.players) {
+          const t = p.tank; if (!t || !t.alive || k.gone) continue;
+          if (Math.hypot(t.x - k.x, t.y - k.y) < PICK_R) {
+            k.gone = true; p.stats.pickups++;
+            if (k.kind === 'shield') t.shield = true;
+            else if (k.kind !== 'life') { p.buffs[k.kind] = BUFF_TIME; this.applyMods(p); }
+            this.events.push({ e: 'pickup', p: p.idx, kind: k.kind, x: k.x, y: k.y });
           }
         }
       }
+      this.pickups = this.pickups.filter((k) => !k.gone);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') this.ai(t, dt);
       for (const t of this.tanks) if (t.recoil) t.recoil = Math.max(0, t.recoil - dt * 6);
+      for (const t of this.tanks) if (t.hurt) t.hurt = Math.max(0, t.hurt - dt * 4);
       this.collideTanks();
       this.updateBullets(dt);
       this.updateMines(dt);
@@ -346,15 +474,15 @@
         while (left > 0 && !b.dead) {
           const st = Math.min(0.05, left); left -= st;
           const r = this.stepBullet(b, st);
-          if (r === 'dead') { b.dead = true; this.events.push({ e: 'fizzle', x: b.x, y: b.y, wall: true }); break; }
+          if (r === 'dead') { b.dead = true; if (!(b.hit && this.hitWall(b.hit[0], b.hit[1]))) this.events.push({ e: 'fizzle', x: b.x, y: b.y, wall: true }); break; }
           if (r === 'bounce') this.events.push({ e: 'bounce', x: b.x, y: b.y });
           // Panzer
           for (const t of this.tanks) {
             if (!t.alive) continue;
             if (t.id === b.owner && b.dist < 0.7 && !b.bounced) continue;
-            if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < (TANK_R + BULLET_R) ** 2) {
+            if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < (t.r + BULLET_R) ** 2) {
               if (!this.canHurt(b, t)) continue;
-              b.dead = true; this.kill(t, b.owner); break;
+              b.dead = true; this.kill(t, b.owner, b.bounced ? 'bounce' : 'bullet'); break;
             }
           }
           if (b.dead) break;
@@ -387,7 +515,7 @@
         if (m.t >= MINE_FUSE) { this.explodeMine(m); continue; }
         if (m.t > MINE_ARM) {
           for (const t of this.tanks) {
-            if (t.alive && t.team !== m.team && Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER + TANK_R) { m.trig = 0.18; this.events.push({ e: 'armed', x: m.x, y: m.y }); break; }
+            if (t.alive && t.team !== m.team && Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER + t.r) { m.trig = 0.18; this.events.push({ e: 'armed', x: m.x, y: m.y }); break; }
           }
         }
       }
@@ -474,7 +602,8 @@
     }
     // Prüft, ob eine Flugbahn einen Spieler trifft (und keinen Verbündeten / sich selbst)
     goodShot(t, ang, bounces) {
-      const sx = t.x + Math.cos(ang) * BARREL, sy = t.y + Math.sin(ang) * BARREL;
+      const br = BARREL * (t.r / TANK_R);
+      const sx = t.x + Math.cos(ang) * br, sy = t.y + Math.sin(ang) * br;
       if (this.solidBAt(sx, sy)) return null;
       const res = this.trace(sx, sy, ang, bounces, 26, t.id);
       if (res.hit && res.hit.team === 'p') return res;
@@ -574,13 +703,16 @@
       }
       if (ai.desired !== null && ai.desired !== undefined && t.cd <= 0 && myB < t.maxB && Math.abs(adiff(ai.desired, t.ta)) < 0.06) {
         // letzte Kontrolle mit tatsächlichem Winkel: nicht sich selbst oder Verbündete treffen
-        const sx = t.x + Math.cos(t.ta) * BARREL, sy = t.y + Math.sin(t.ta) * BARREL;
+        const br = BARREL * (t.r / TANK_R);
+        const sx = t.x + Math.cos(t.ta) * br, sy = t.y + Math.sin(t.ta) * br;
         const res = this.trace(sx, sy, t.ta, t.bounces, 26, t.id);
         const bad = res.hit && (res.hit.team === 'e');
         const good = res.hit && res.hit.team === 'p';
         if (!bad && (good || T.blind || this.rand() < 0.25)) {
           if (this.shoot(t, t.ta)) {
             if (T.burst) { ai.burst = T.burst - 1; ai.burstT = T.burstGap; }
+            t.shots++;
+            for (const sp of [T.special, T.special2]) if (sp && t.shots % sp.every === 0) this.special(t, sp);
           }
           t.cd = this.r(T.cd[0], T.cd[1]) * D.cd;
           ai.jit = this.r(-1, 1);
@@ -589,22 +721,40 @@
       }
     }
 
+    special(t, sp) {
+      const ob = t.bounces, os = t.bSpeed;
+      if (sp.bounces !== undefined) t.bounces = sp.bounces;
+      if (sp.speed) t.bSpeed = sp.speed * this.D.bs;
+      if (sp.kind === 'spread') {
+        for (let k = 0; k < sp.n; k++) { const off = (k - (sp.n - 1) / 2) * 0.28; if (off) this.shoot(t, t.ta + off); }
+      } else if (sp.kind === 'ring') {
+        const r0 = t.ta + Math.PI / sp.n;
+        for (let k = 0; k < sp.n; k++) this.shoot(t, r0 + k * TAU / sp.n, true);
+        this.events.push({ e: 'ring', x: t.x, y: t.y });
+      }
+      t.bounces = ob; t.bSpeed = os;
+    }
     // Für die Handys / HUD
     summary() {
       return {
         enemies: this.tanks.filter((t) => t.team === 'e' && t.alive).length,
+        boss: (() => { const b = this.tanks.find((t) => t.alive && t.T && t.T.boss); return b ? { name: b.T.name, hp: b.hp, max: b.maxHp } : null; })(),
         total: this.enemyCount,
         players: this.players.map((p) => ({
           alive: !!(p.tank && p.tank.alive),
-          bullets: p.tank ? P_MAXB - this.bullets.filter((b) => b.owner === p.tank.id).length : 0,
-          mines: p.tank ? P_MINES - this.mines.filter((m) => m.owner === p.tank.id).length : 0,
+          bullets: p.tank ? p.tank.maxB - this.bullets.filter((b) => b.owner === p.tank.id).length : 0,
+          mines: p.tank ? p.mods.mines - this.mines.filter((m) => m.owner === p.tank.id).length : 0,
           respawn: p.respawnT > 0 ? Math.ceil(p.respawnT) : 0,
+          maxB: p.tank ? p.tank.maxB : P_MAXB, maxM: p.mods.mines,
+          down: !!p.down, revive: Math.round(p.reviveP * 100),
+          shield: !!(p.tank && p.tank.alive && p.tank.shield),
+          buffs: Object.keys(p.buffs).filter((k) => p.buffs[k] > 0).map((k) => [k, Math.ceil(p.buffs[k])]),
         })),
       };
     }
   }
 
-  const API = { Game, TYPES, LETTER, DIFF, W, H, TANK_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, adiff };
+  const API = { Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, W, H, TANK_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, adiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.TankEngine = API;
 })(typeof window !== 'undefined' ? window : globalThis);

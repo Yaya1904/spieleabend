@@ -97,3 +97,21 @@ body.tv {
 .roster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rfoe { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.05); border-radius: 12px; padding: 6px 8px; }
 .rfoe b { display: block; font-size: .95em; } .rfoe span { color: var(--muted); font-size: .78em; line-height: 1.15; display: block; }
+
+.perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pk { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.15); }
+.pk.on { border: 1px solid #f2c14e; background: rgba(242,193,78,.12); }
+.pk > span { font-size: 1.5em; } .pk b { display: block; font-size: .95em; } .pk small { color: var(--muted); font-size: .78em; line-height: 1.15; display: block; }
+.pperks { grid-column: 2; display: flex; gap: 4px; min-height: 0; font-size: .95em; }
+.pperks:empty { display: none; }
+.buff { background: rgba(255,255,255,.12); border-radius: 8px; padding: 0 5px; } .buff small { font-size: .7em; margin-left: 2px; color: #ffe9a8; }
+.toasts { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 6; pointer-events: none; }
+.toast { background: rgba(22,16,10,.9); border: 1px solid rgba(242,193,78,.5); padding: 10px 18px; border-radius: 14px; font-size: 1.15em; animation: pop .4s both; transition: opacity .5s, transform .5s; white-space: nowrap; }
+.toast.perk { border: 2px solid #f2c14e; font-size: 1.3em; box-shadow: 0 0 40px rgba(242,193,78,.35); }
+.toast.out { opacity: 0; transform: translateY(10px); }
+
+.heart.off { color: rgba(255,255,255,.18); }
+.lives { letter-spacing: 2px; }
+.boss-pic { display: flex; justify-content: center; margin: 6px 0; animation: floaty 2s ease-in-out infinite; }
+.boss-name { font-size: 2em; font-weight: 900; color: #ff8a5c; }
+.card-ov.boss { border-color: #ff8a5c; box-shadow: 0 0 80px rgba(255,90,60,.35); }

@@ -61,3 +61,13 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); fo
   .pad-info { font-size: 13px; top: calc(62px + env(safe-area-inset-top)); }
   .zone-label.r { font-size: 11px; }
 }
+
+.heart.off { color: rgba(255,255,255,.2); }
+.buffs { position: absolute; bottom: calc(72px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; font-size: 20px; }
+.buffs span { background: rgba(255,255,255,.1); border-radius: 10px; padding: 2px 6px; }
+.buffs small { font-size: 11px; color: #ffe9a8; margin-left: 2px; }
+.buffs .pk { background: rgba(242,193,78,.18); }
+.hit { flex-direction: column; text-align: center; }
+.hit small { font-size: 15px; font-weight: 600; margin-top: 6px; opacity: .9; }
+.hit.perk { background: rgba(242, 169, 59, .6); }
+.hit.good { background: rgba(16, 185, 129, .55); }
