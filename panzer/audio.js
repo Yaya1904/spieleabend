@@ -98,20 +98,60 @@ window.TankAudio = (() => {
       mel.forEach(([m, at]) => { tone(n(m), 0.32, { type: 'square', vol: 0.07, at }); tone(n(m), 0.4, { type: 'triangle', vol: 0.16, at }); });
       [48, 55, 60].forEach((m) => tone(n(m), 1.6, { type: 'triangle', vol: 0.12, at: 1.5 }));
     },
+    pickup() { [79, 84, 88].forEach((m, i) => tone(n(m), 0.14, { type: 'triangle', vol: 0.16, at: i * 0.05 })); tone(n(96), 0.3, { vol: 0.05, at: 0.15 }); },
+    drop() { tone(n(84), 0.1, { type: 'sine', vol: 0.12 }); tone(n(91), 0.16, { type: 'sine', vol: 0.1, at: 0.07 }); },
+    revive() { [60, 64, 67, 72, 76, 79].forEach((m, i) => tone(n(m + 12), 0.22, { type: 'triangle', vol: 0.15, at: i * 0.06 })); },
+    perk() { [72, 76, 79, 84].forEach((m, i) => { tone(n(m), 0.5, { type: 'triangle', vol: 0.16, at: i * 0.09 }); tone(n(m + 12), 0.4, { type: 'sine', vol: 0.06, at: i * 0.09 }); }); },
+    shieldbreak() { tone(2600, 0.25, { to: 900, type: 'triangle', vol: 0.14 }); noise(0.2, { filter: 'highpass', freq: 3000, vol: 0.12 }); },
+    hurt() { tone(300, 0.1, { to: 180, type: 'square', vol: 0.1 }); noise(0.08, { filter: 'bandpass', freq: 1200, vol: 0.2 }); },
+    bosshit() { tone(160, 0.22, { to: 70, type: 'square', vol: 0.16 }); noise(0.15, { filter: 'bandpass', freq: 900, vol: 0.3 }); tone(1200, 0.05, { type: 'triangle', vol: 0.08 }); },
+    bossdown() { fx.blast(); setTimeout(() => fx.blast(), 250); setTimeout(() => fx.won(), 700); },
+    wallhit() { noise(0.1, { filter: 'bandpass', freq: 700, q: 2, vol: 0.25 }); tone(180, 0.06, { type: 'triangle', vol: 0.12 }); },
+    ring() { tone(600, 0.3, { to: 1500, type: 'sawtooth', vol: 0.05 }); },
     extra() { [76, 79, 84, 88, 91].forEach((m, i) => tone(n(m), 0.2, { type: 'triangle', vol: 0.16, at: i * 0.07 })); },
   };
 
-  // ---------- Musik: eigene kleine Marsch-Loops pro Welt ----------
-  const R = null;
+  // ---------- Musik: eigene Marsch-Stücke mit Trommel und Flöte ----------
+  // Melodie: [Midi-Note (0 = Pause), Länge in 16teln]; 8 Takte à 16 Schritte. Bass: Grundton pro Takt.
   const SONGS = {
-    // Akkorde (Grundton), Melodie in Achteln (32 Schritte = 4 Takte)
-    sand: { bpm: 126, chords: [48, 53, 55, 48], mel: [72, R, 76, 79, 77, 76, 74, R, 72, R, 77, 81, 79, 77, 76, R, 74, R, 76, 77, 79, R, 74, 71, 72, 76, 79, 84, 79, R, 72, R], lead: 'square' },
-    rug: { bpm: 118, chords: [45, 41, 48, 43], mel: [69, 72, 76, R, 74, 72, 71, R, 69, 72, 77, R, 76, 74, 72, R, 72, 76, 79, R, 77, 76, 74, 72, 71, 74, 79, 77, 76, R, 74, R], lead: 'triangle' },
-    table: { bpm: 132, chords: [53, 50, 46, 48], mel: [77, R, 81, R, 84, 81, 77, R, 74, 77, 81, 77, 74, R, 70, R, 70, 74, 77, 81, 82, 81, 79, 77, 76, 79, 84, 79, 76, 72, 74, 76], lead: 'square' },
-    snow: { bpm: 112, chords: [50, 46, 43, 45], mel: [74, R, 77, 81, 79, 77, 76, 74, 70, R, 74, 77, 76, 74, 72, 70, 67, 70, 74, 79, 77, 76, 74, 72, 73, 76, 79, 81, 79, 76, 73, R], lead: 'sine' },
-    menu: { bpm: 100, chords: [48, 45, 41, 43], mel: [R, 79, R, 76, R, 72, R, 76, R, 81, R, 77, R, 72, R, 77, R, 77, R, 72, R, 69, R, 72, R, 79, R, 74, R, 71, R, 74], lead: 'triangle', soft: true },
+    sand: { bpm: 112, bass: [48, 48, 48, 43, 48, 53, 43, 48], mel: [[67, 4], [72, 2], [74, 2], [76, 4], [72, 4], [74, 2], [76, 2], [77, 4], [76, 4], [74, 4], [76, 4], [79, 2], [77, 2], [76, 4], [72, 4], [74, 6], [71, 2], [67, 8], [72, 2], [72, 2], [76, 4], [79, 4], [76, 4], [77, 4], [81, 4], [79, 4], [77, 4], [76, 2], [77, 2], [79, 4], [74, 4], [71, 4], [72, 12], [0, 4]] },
+    rug: { bpm: 104, bass: [43, 48, 45, 50, 43, 50, 50, 43], mel: [[74, 4], [71, 2], [67, 2], [71, 4], [74, 4], [76, 4], [74, 2], [72, 2], [71, 8], [72, 4], [76, 2], [74, 2], [72, 4], [69, 4], [71, 4], [67, 4], [69, 8], [74, 2], [74, 2], [79, 4], [78, 4], [76, 4], [74, 4], [72, 2], [71, 2], [69, 8], [71, 4], [74, 4], [72, 2], [69, 2], [66, 4], [67, 12], [0, 4]] },
+    hall: { bpm: 116, bass: [41, 43, 48, 41, 50, 46, 48, 41], mel: [[77, 2], [81, 2], [84, 4], [81, 4], [77, 4], [79, 2], [82, 2], [86, 4], [82, 4], [79, 4], [81, 4], [79, 2], [77, 2], [76, 4], [72, 4], [77, 8], [72, 4], [0, 4], [74, 2], [76, 2], [77, 4], [79, 4], [81, 4], [82, 4], [81, 2], [79, 2], [81, 8], [79, 2], [77, 2], [76, 4], [79, 4], [72, 4], [77, 12], [0, 4]] },
+    pitch: { bpm: 126, bass: [50, 45, 50, 45, 43, 43, 45, 50], mel: [[69, 2], [69, 2], [74, 4], [78, 4], [74, 4], [76, 2], [78, 2], [79, 4], [78, 4], [76, 4], [78, 2], [78, 2], [81, 4], [79, 4], [78, 4], [76, 8], [69, 8], [71, 2], [73, 2], [74, 4], [76, 4], [78, 4], [79, 4], [78, 2], [76, 2], [74, 4], [71, 4], [69, 4], [74, 4], [76, 2], [78, 2], [76, 4], [74, 12], [0, 4]] },
+    snow: { bpm: 100, bass: [45, 50, 52, 45, 45, 41, 52, 45], mel: [[76, 4], [81, 4], [79, 2], [77, 2], [76, 4], [74, 4], [77, 4], [76, 2], [74, 2], [72, 4], [71, 4], [72, 2], [74, 2], [76, 4], [68, 4], [69, 12], [0, 4], [72, 2], [76, 2], [81, 4], [83, 4], [84, 4], [83, 4], [81, 2], [79, 2], [77, 8], [76, 4], [74, 2], [72, 2], [71, 4], [76, 4], [69, 12], [0, 4]] },
+    boss: { bpm: 140, bass: [50, 45, 50, 45, 50, 43, 46, 45], mel: [[74, 2], [74, 2], [77, 2], [74, 2], [81, 4], [79, 4], [77, 2], [76, 2], [74, 2], [73, 2], [74, 8], [74, 2], [74, 2], [77, 2], [74, 2], [84, 4], [82, 4], [81, 2], [79, 2], [77, 2], [76, 2], [81, 8], [74, 2], [74, 2], [77, 2], [74, 2], [81, 4], [79, 4], [82, 2], [81, 2], [79, 2], [77, 2], [76, 8], [74, 2], [74, 2], [77, 2], [74, 2], [84, 4], [82, 4], [81, 4], [85, 4], [86, 8]], minor: true },
+    menu: { bpm: 92, soft: true, bass: [48, 45, 41, 43, 48, 45, 41, 43], mel: [[0, 4], [79, 4], [76, 4], [72, 4], [74, 6], [76, 2], [72, 8], [0, 4], [77, 4], [76, 4], [74, 4], [72, 8], [71, 8], [0, 4], [79, 4], [81, 4], [79, 4], [77, 6], [76, 2], [74, 8], [0, 4], [74, 4], [76, 4], [71, 4], [72, 16]] },
   };
-  let mus = null;
+  // Flöte: Sinus mit Vibrato, leiser Oberton und ein Hauch Atemgeräusch
+  function flute(freq, t0, dur, vol, bus) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; o2.type = 'triangle'; o2.frequency.value = freq * 2;
+    lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(freq * 0.007, t0 + Math.min(0.25, dur * 0.6));
+    lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+    const end = t0 + dur;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.035); g.gain.setValueAtTime(vol * 0.85, Math.max(t0 + 0.04, end - 0.07)); g.gain.linearRampToValueAtTime(0.0001, end);
+    g2.gain.value = 0.1;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(bus);
+    o.start(t0); o2.start(t0); lfo.start(t0); o.stop(end + 0.05); o2.stop(end + 0.05); lfo.stop(end + 0.05);
+    noise(0.05, { t0, filter: 'bandpass', freq: freq * 2.5, q: 2, vol: vol * 0.35, bus });
+  }
+  function snare(t0, vol, bus) {
+    noise(0.13, { t0, filter: 'bandpass', freq: 1900, q: 0.7, vol, bus });
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(200, t0); o.frequency.exponentialRampToValueAtTime(120, t0 + 0.06);
+    g.gain.setValueAtTime(vol * 0.6, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07); o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + 0.1);
+  }
+  function kick(t0, vol, bus) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(115, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.16);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + 0.25);
+  }
+  function pluck(freq, t0, dur, vol, bus) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(f); f.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  let mus = null, intense = false;
   function music(name) {
     if (!ctx) init();
     if (!ctx) return;
@@ -119,36 +159,41 @@ window.TankAudio = (() => {
     stopMusic();
     const S = SONGS[name]; if (!S) return;
     const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus);
-    g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1);
-    const step = 60 / S.bpm / 2;
-    let i = 0, next = ctx.currentTime + 0.15;
+    g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 0.8);
+    // Melodie in Schritt-Tabelle umrechnen
+    const notes = new Map(); let pos = 0;
+    for (const [m, len] of S.mel) { if (m) notes.set(pos, [m, len]); pos += len; }
+    const total = Math.max(128, pos);
+    const step = 60 / S.bpm / 4;
+    let i = 0, next = ctx.currentTime + 0.12;
     const timer = setInterval(() => {
-      while (next < ctx.currentTime + 0.35) {
-        const s = i % 32, bar = Math.floor(s / 8), ch = S.chords[bar];
-        const o = { bus: g, at: next - ctx.currentTime };
-        // Bass (Grundton / Quinte im Marsch-Rhythmus)
-        if (s % 2 === 0) tone(n((s % 4 === 0 ? ch : ch + 7) - 12), step * 1.6, { ...o, type: 'triangle', vol: S.soft ? 0.16 : 0.24 });
-        // Trommel
-        if (!S.soft) {
-          if (s % 4 === 0) tone(120, 0.12, { ...o, to: 45, vol: 0.32 });
-          if (s % 4 === 2) noise(0.09, { t0: next, filter: 'highpass', freq: 1500, vol: 0.12, bus: g });
-          if (s % 8 === 7 && bar === 3) { noise(0.05, { t0: next, filter: 'highpass', freq: 1800, vol: 0.08, bus: g }); noise(0.05, { t0: next + step / 2, filter: 'highpass', freq: 1800, vol: 0.1, bus: g }); }
-          if (s % 2 === 1) noise(0.03, { t0: next, filter: 'highpass', freq: 6000, vol: 0.035, bus: g });
-        }
-        // Begleitakkord
-        if (s % 8 === 0) [0, 4, 7].forEach((iv) => tone(n(ch + 12 + iv), step * 7.5, { ...o, type: 'sine', vol: 0.03, attack: 0.08 }));
-        // Melodie (Glockenspiel-artig)
-        const m = S.mel[s];
-        if (m) {
-          tone(n(m), step * 1.4, { ...o, type: S.lead, vol: S.lead === 'square' ? 0.035 : 0.08 });
-          tone(n(m + 12), step * 0.8, { ...o, type: 'sine', vol: 0.025 });
-        }
+      while (next < ctx.currentTime + 0.3) {
+        const s = i % total, bar = Math.floor(s / 16) % 8, b16 = s % 16;
+        const root = S.bass[bar];
+        // Trommeln (Marsch)
+        const dv = S.soft ? 0.5 : 1;
+        if (b16 === 0 || b16 === 8) kick(next, 0.32 * dv, g);
+        if (b16 === 4 || b16 === 12) snare(next, 0.16 * dv, g);
+        if (!S.soft && (b16 === 14 || b16 === 15) && bar % 2 === 1) snare(next, 0.06, g);
+        if (!S.soft && bar === 7 && b16 >= 8) { snare(next, 0.05 + (b16 - 8) * 0.012, g); snare(next + step / 2, 0.05 + (b16 - 8) * 0.012, g); }
+        if (intense && b16 % 2 === 0) snare(next, 0.07, g);
+        if (intense && b16 % 4 === 2) noise(0.03, { t0: next, filter: 'highpass', freq: 6000, vol: 0.05, bus: g });
+        // Bass (Zupfbass im Marschtakt)
+        if (b16 % 4 === 0) pluck(n((b16 % 8 === 0 ? root : root + 7) - 12), next, step * 3, S.soft ? 0.14 : 0.22, g);
+        // leise Begleitung
+        if (b16 === 0) [0, S.minor ? 3 : 4, 7].forEach((iv) => tone(n(root + 12 + iv), step * 15, { type: 'sine', vol: 0.022, attack: 0.1, bus: g, at: next - ctx.currentTime }));
+        // Flöte
+        const nt = notes.get(s);
+        if (nt) flute(n(nt[0]), next, nt[1] * step * 0.95, S.soft ? 0.09 : 0.12, g);
+        // Glockenspiel-Tupfer auf Taktanfang
+        if (b16 === 0 && bar % 2 === 0 && !S.soft) tone(n(root + 36), 0.4, { type: 'sine', vol: 0.03, bus: g, at: next - ctx.currentTime });
         next += step; i++;
       }
-    }, 90);
+    }, 80);
     mus = { name, g, timer };
   }
   function stopMusic() {
+    intense = false;
     if (!mus || !ctx) return;
     const m = mus; mus = null;
     try {
@@ -160,7 +205,7 @@ window.TankAudio = (() => {
     setTimeout(() => m.g.disconnect(), 800);
   }
   return {
-    init, music, stopMusic,
+    init, music, stopMusic, setIntense(v) { intense = !!v; },
     play(name) { try { if (!ctx) return; fx[name] && fx[name](); } catch (e) {} },
     get muted() { return muted; },
     get musicOn() { return musicOn; },

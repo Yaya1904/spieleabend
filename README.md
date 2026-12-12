@@ -21,7 +21,12 @@ Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per P
 Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
 
 ## Blechpanzer – Koop-Panzerschlacht
-Zwei Spielzeugpanzer gegen 8 KI-Gegnertypen in 20 Missionen (4 Welten: Sandkasten, Kinderzimmer, Küchentisch, Wintergarten). Schüsse prallen einmal ab, Minen sprengen Kartons und Panzer. 3 Leben (+1 nach jeder Welt), nach Game Over geht es ab Beginn der Welt weiter.
+Zwei Spielzeugpanzer gegen 9 KI-Gegnertypen und 5 Endbosse in 25 Missionen (5 Welten: Sandkasten, Kinderzimmer, Hörsaal, Fußballstadion, Altstadt im Winter – jede 5. Mission ist ein Endboss). Schüsse prallen ab, Minen sprengen Kartons, Holzlatten-Wände lassen sich zerschießen.
+
+- **Leben**: 3 von 5 (Leicht: 5). +1 nach jeder Welt, für 3 Missionen am Stück ohne Verlust und als seltenes Extra. Bei 0 Leben geht es zurück auf Mission 1 (nur auf Leicht ab Weltbeginn).
+- **Koop**: zerstörten Partner am Wrack wiederbeleben (kurz daneben stehen bleiben).
+- **Extras**: in Kartons versteckt (mit Minen sprengen) oder von Gegnern fallen gelassen: Schutzschild, Schnellfeuer, Gummigeschosse, Turbo, Extra-Leben.
+- **Geheime Abzeichen**: dauerhafte Fähigkeiten für die ganze Kampagne (z. B. Bandenkönig: Schüsse prallen 2× ab).
 
 1. iPad: Spieleabend → Blechpanzer → „Am Fernseher starten“, per AirPlay auf den TV.
 2. Handys: QR-Code scannen, Namen eingeben. Am Handy Schwierigkeit/Eigenbeschuss wählen und starten.

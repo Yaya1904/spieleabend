@@ -55,14 +55,19 @@
     if (m.t === 'reject') { wantConn = false; banner(m.msg, 8000); show('join'); return; }
     if (m.t === 'hello') { me = { idx: m.idx, color: m.color }; document.body.style.setProperty('--me', m.color); setStatus(true); return; }
     if (m.t === 'st') { S = m; setStatus(true); render(); return; }
+    if (m.t === 'ev' && m.k === 'perk') { flash(`${m.icon} Abzeichen: ${m.name}<small>${m.desc}</small>`, 'perk'); try { navigator.vibrate && navigator.vibrate([30, 30, 30]); } catch (e) {} return; }
+    if (m.t === 'ev' && m.k === 'revived') { flash('⛑️ Wiederbelebt!', 'good'); return; }
     if (m.t === 'ev' && m.k === 'dead') {
       const txt = m.by === 'mate' ? 'Vom Partner erwischt! 😅' : m.by === 'self' ? 'Eigener Abpraller … 🙈' : m.by === 'mine' ? 'Auf eine Mine gefahren!' : 'Abgeschossen!';
-      const h = $('hit'); h.textContent = txt; h.classList.remove('hidden'); h.classList.remove('go'); void h.offsetWidth; h.classList.add('go');
-      setTimeout(() => h.classList.add('hidden'), 1800);
+      flash(txt + (S && S.mate && !S.mate.down ? '<small>Dein Partner kann dich am Wrack wiederbeleben</small>' : ''));
       try { navigator.vibrate && navigator.vibrate([80, 40, 120]); } catch (e) {}
     }
   }
 
+  function flash(html, cls) {
+    const h = $('hit'); h.innerHTML = html; h.className = 'hit ' + (cls || ''); void h.offsetWidth; h.classList.add('go');
+    clearTimeout(flash.t); flash.t = setTimeout(() => h.classList.add('hidden'), 2200);
+  }
   // ---------- Ansichten ----------
   function show(v) {
     $('join').classList.toggle('hidden', v !== 'join');
@@ -99,7 +104,7 @@
       </div>`;
     } else if (S.phase === 'over') {
       h += `<div class="glass panel"><h2>Game Over</h2><p class="muted">Erreicht: Mission ${S.level}</p>
-        <button class="btn bp-btn wide" data-a="continue">▶ Ab Mission ${S.cp} weiter</button>
+        ${S.cp ? `<button class="btn bp-btn wide" data-a="continue">▶ Ab Mission ${S.cp} weiter</button>` : '<p class="muted">Alle Leben weg – es geht von vorn los!</p>'}
         <button class="btn secondary wide" data-a="start">Neues Spiel ab Mission 1</button>
         <button class="btn secondary wide" data-a="lobby">Zur Lobby</button></div>`;
     } else if (S.phase === 'victory') {
@@ -122,19 +127,24 @@
   function renderPadInfo() {
     if (!S) return;
     const m = S.me || { bullets: 5, mines: 2, alive: true };
-    const info = `<span class="me-tag">P${me.idx + 1}</span> Mission ${S.level}/${S.total} <span class="sep">·</span> <span class="heart">♥</span>${S.lives} <span class="sep">·</span> Gegner ${S.enemies}/${S.etotal} <span class="sep">·</span> ${S.kills} ✕${online ? '' : ' <span class="off">· getrennt</span>'}`;
+    const hearts = '<span class="heart">' + '♥'.repeat(Math.max(0, S.lives)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, (S.maxLives || 5) - S.lives)) + '</span>';
+    const info = `<span class="me-tag">P${me.idx + 1}</span> Mission ${S.level}/${S.total} <span class="sep">·</span> ${hearts} <span class="sep">·</span> Gegner ${S.enemies}/${S.etotal} <span class="sep">·</span> ${S.kills} ✕${online ? '' : ' <span class="off">· getrennt</span>'}`;
     let msg = '';
     if (S.phase === 'intro') msg = 'Gleich geht’s los …';
     else if (S.phase === 'clear') msg = 'Mission geschafft! 🎉';
     else if (S.phase === 'fail') msg = 'Mission gescheitert';
     else if (S.inGame === false) msg = 'Du steigst in der nächsten Mission ein';
-    else if (S.phase === 'play' && !m.alive) msg = m.respawn ? 'Zerstört – zurück in ' + m.respawn + ' s' : 'Zerstört – dein Partner muss es schaffen!';
-    const ammo = Array.from({ length: 5 }, (_, k) => `<i class="${k < m.bullets ? 'on' : ''}"></i>`).join('');
-    const key = info + msg + ammo + m.mines;
+    else if (S.phase === 'play' && !m.alive) msg = m.revive ? '⛑️ Wiederbelebung ' + m.revive + ' %' : m.respawn ? 'Zerstört – zurück in ' + m.respawn + ' s' : 'Zerstört – dein Partner kann dich am Wrack wiederbeleben';
+    else if (S.phase === 'play' && S.mate && S.mate.down) msg = '⛑️ ' + esc(S.mate.name) + ' wiederbeleben: zum Wrack fahren!' + (S.mate.revive ? ' ' + S.mate.revive + ' %' : '');
+    const ammo = Array.from({ length: m.maxB || 5 }, (_, k) => `<i class="${k < m.bullets ? 'on' : ''}"></i>`).join('');
+    const ICON = { shield: '🛡️', rapid: '⚡', rubber: '🟢', turbo: '💨' };
+    const buffs = (m.shield ? '<span>🛡️</span>' : '') + (m.buffs || []).map(([k, t]) => `<span>${ICON[k] || ''}<small>${t}</small></span>`).join('') + (S.perks || []).map((ic) => `<span class="pk">${ic}</span>`).join('');
+    const key = info + msg + ammo + m.mines + buffs;
     if (key === lastInfo) return;
     lastInfo = key;
     $('padInfo').innerHTML = info;
     $('ammo').innerHTML = ammo;
+    $('buffs').innerHTML = buffs;
     $('mineN').textContent = m.mines;
     $('btnMine').classList.toggle('empty', !m.mines);
     const pm = $('padMsg'); pm.textContent = msg; pm.classList.toggle('hidden', !msg);
