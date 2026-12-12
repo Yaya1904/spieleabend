@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0820">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Klickbait – Handy</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="play.css">
+</head>
+<body class="phone">
+<div id="banner" class="banner hidden"></div>
+<header class="ph-top">
+  <div class="row-l"><a class="back-link inline" href="../">←</a><div class="logo kb">Klickbait</div></div>
+  <div class="row-l"><div id="conn" class="pill"><span class="dot"></span><span id="connTxt">offline</span></div><button id="btnMenu" class="menu-btn hidden">☰</button></div>
+</header>
+<div id="ptimer" class="ptimer hidden"><i></i></div>
+
+<section id="join" class="view">
+  <div class="glass panel">
+    <h2>Mitspielen</h2>
+    <label>Raum-Code<input id="inpCode" class="inp code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></label>
+    <label>Dein Name<input id="inpName" class="inp" maxlength="16" autocomplete="off" placeholder="z. B. Carina"></label>
+    <button id="btnJoin" class="btn wide">Beitreten</button>
+  </div>
+</section>
+
+<section id="main" class="view hidden"></section>
+<div id="sheet"></div>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="common.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
