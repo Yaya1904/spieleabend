@@ -19,3 +19,12 @@ Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per P
 
 ### Technik
 Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
+
+## Blechpanzer – Koop-Panzerschlacht
+Zwei Spielzeugpanzer gegen 8 KI-Gegnertypen in 20 Missionen (4 Welten: Sandkasten, Kinderzimmer, Küchentisch, Wintergarten). Schüsse prallen einmal ab, Minen sprengen Kartons und Panzer. 3 Leben (+1 nach jeder Welt), nach Game Over geht es ab Beginn der Welt weiter.
+
+1. iPad: Spieleabend → Blechpanzer → „Am Fernseher starten“, per AirPlay auf den TV.
+2. Handys: QR-Code scannen, Namen eingeben. Am Handy Schwierigkeit/Eigenbeschuss wählen und starten.
+3. Steuerung (Handy quer): linker Daumen fährt, rechter Daumen zielt – loslassen oder kurz tippen schießt, Daumen zurück zur Mitte bricht ab. Gelber Knopf = Mine, ❚❚ = Pause.
+
+Technik: `panzer/engine.js` (Spiellogik + KI, läuft auch in Node), `levels.js` (Karten als Text), `render.js` (Canvas), `audio.js` (eigene Sounds/Musik, synthetisch). Testmodus am Rechner: `host.html?debug` (WASD + Maus).

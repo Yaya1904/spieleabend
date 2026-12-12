@@ -1,0 +1,610 @@
+// Blechpanzer – Spiellogik (ohne DOM, läuft auch in Node für Tests)
+(function (root) {
+  'use strict';
+  const W = 22, H = 15;
+  const TANK_R = 0.36, BULLET_R = 0.09, MINE_R = 0.24, BARREL = 0.62;
+  const MINE_BLAST = 1.6, MINE_FUSE = 10, MINE_TRIGGER = 1.05, MINE_ARM = 0.6;
+  const SPD_N = 4.3, SPD_F = 8.0;
+  const P_SPEED = 2.2, P_TURN = 9, P_MAXB = 5, P_MINES = 2, P_CD = 0.14;
+
+  // Gegnertypen (eigene Namen und Farben)
+  const TYPES = {
+    rost: { name: 'Rosti', desc: 'Steht still, zielt ungenau', color: '#b8683f', speed: 0, turretSpeed: 1.5, maxB: 1, bounces: 1, bSpeed: SPD_N, cd: [2.4, 4.0], aim: 'direct', jitter: 0.22, blind: 0.35, mines: 0, dodge: 0 },
+    kiesel: { name: 'Kiesel', desc: 'Fährt langsam umher', color: '#8d939c', speed: 1.0, turretSpeed: 2.2, maxB: 1, bounces: 1, bSpeed: SPD_N, cd: [1.6, 2.8], aim: 'direct', jitter: 0.1, bankTries: 4, mines: 0, dodge: 0.35, wander: 'random' },
+    blitz: { name: 'Blitz', desc: 'Raketen, sehr schnell', color: '#17b3c4', speed: 0, turretSpeed: 2.4, maxB: 1, bounces: 0, bSpeed: SPD_F, rocket: true, cd: [2.0, 3.0], aim: 'direct', jitter: 0.03, mines: 0, dodge: 0 },
+    maulwurf: { name: 'Maulwurf', desc: 'Legt Minen', color: '#d6ab2e', speed: 1.7, turretSpeed: 2.4, maxB: 1, bounces: 1, bSpeed: SPD_N, cd: [1.8, 3.2], aim: 'direct', jitter: 0.12, bankTries: 3, mines: 3, mineRate: 0.3, dodge: 0.5, wander: 'roam' },
+    hornisse: { name: 'Hornisse', desc: 'Feuert Dreier-Salven', color: '#e0503a', speed: 1.3, turretSpeed: 3.0, maxB: 3, burst: 3, burstGap: 0.16, bounces: 1, bSpeed: SPD_N * 1.08, cd: [2.2, 3.2], aim: 'direct', jitter: 0.05, bankTries: 4, mines: 0, dodge: 0.55, wander: 'hunt' },
+    quer: { name: 'Querschläger', desc: 'Trifft über Banden', color: '#78a83a', speed: 0, turretSpeed: 2.0, maxB: 2, bounces: 2, bSpeed: SPD_N * 1.3, cd: [1.3, 2.2], aim: 'bank', jitter: 0, mines: 0, dodge: 0 },
+    phantom: { name: 'Phantom', desc: 'Unsichtbar – achtet auf Spuren', color: '#a77be0', speed: 1.4, turretSpeed: 2.6, maxB: 3, bounces: 1, bSpeed: SPD_N * 1.1, cd: [1.3, 2.2], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.12, invisible: true, dodge: 0.7, wander: 'roam' },
+    kommandant: { name: 'Kommandant', desc: 'Schnell, weicht aus, Raketen', color: '#2b2d36', accent: '#f2c14e', speed: 2.3, turretSpeed: 3.4, maxB: 2, bounces: 0, bSpeed: SPD_F, rocket: true, cd: [0.8, 1.5], aim: 'lead', jitter: 0.02, mines: 2, mineRate: 0.15, dodge: 0.95, wander: 'hunt' },
+  };
+  const LETTER = { a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant' };
+
+  const DIFF = {
+    leicht: { cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8 },
+    normal: { cd: 1.0, bs: 1.0, jit: 0.0, dodge: 1.0, speed: 1.0, lives: 3, respawn: 0 },
+    schwer: { cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0 },
+  };
+  const PLAYER_COLORS = ['#2f6fe4', '#ef4f9a'];
+
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const TAU = Math.PI * 2;
+  function adiff(a, b) { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  class Game {
+    constructor(opts) {
+      this.opts = Object.assign({ difficulty: 'normal', friendlyFire: true, seed: (Math.random() * 1e9) | 0 }, opts || {});
+      this.D = DIFF[this.opts.difficulty] || DIFF.normal;
+      this.rand = mulberry(this.opts.seed);
+      this.events = [];
+      this.nid = 1;
+      this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
+        name: p.name, idx: i, color: PLAYER_COLORS[i % 2],
+        input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
+        stats: p.stats || { shots: 0, kills: 0, team: 0, deaths: 0, mines: 0, byType: {} },
+      }));
+    }
+    r(a, b) { return a + (b - a) * this.rand(); }
+
+    load(level) {
+      this.level = level;
+      const rows = level.map;
+      this.grid = [];
+      this.tanks = []; this.bullets = []; this.mines = []; this.wrecks = [];
+      this.time = 0; this.state = 'play'; this.endT = 0;
+      this.spawns = [];
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let c = (rows[y] || '')[x] || '.';
+          if (c === '1' || c === '2') { this.spawns[+c - 1] = { x: x + 0.5, y: y + 0.5 }; c = '.'; }
+          else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = '.'; }
+          this.grid.push(c === '#' || c === 'b' || c === '~' ? c : '.');
+        }
+      }
+      if (!this.spawns[0]) this.spawns[0] = { x: 2.5, y: H - 2.5 };
+      if (!this.spawns[1]) this.spawns[1] = { x: this.spawns[0].x + 1.5, y: this.spawns[0].y };
+      this.players.forEach((p, i) => {
+        p.tank = null; p.respawnT = 0;
+        this.spawnPlayer(i);
+      });
+      this.enemyCount = this.tanks.filter((t) => t.team === 'e').length;
+    }
+    spawnPlayer(i) {
+      const p = this.players[i], s = this.spawns[i];
+      const t = this.makeTank('p', s.x, s.y, p.color);
+      t.pIdx = i; t.speed = P_SPEED; t.maxB = P_MAXB; t.bounces = 1; t.bSpeed = SPD_N; t.mineMax = P_MINES;
+      const e = this.tanks.find((o) => o.team === 'e');
+      t.a = t.ta = e ? Math.atan2(e.y - t.y, e.x - t.x) : -Math.PI / 2;
+      t.a = Math.round(t.a / (Math.PI / 2)) * (Math.PI / 2);
+      p.aim = t.ta; p.tank = t; p.input = { mx: 0, my: 0 };
+      this.tanks.push(t);
+      return t;
+    }
+    makeTank(team, x, y, color) {
+      return { id: this.nid++, team, x, y, a: 0, ta: 0, vx: 0, vy: 0, alive: true, color, cd: 0, odo: 0, spin: 0, moving: 0 };
+    }
+    addEnemy(type, x, y) {
+      const T = TYPES[type], D = this.D;
+      const t = this.makeTank('e', x, y, T.color);
+      t.type = type; t.T = T;
+      t.speed = T.speed * D.speed; t.maxB = T.maxB; t.bounces = T.bounces; t.bSpeed = T.bSpeed * D.bs; t.mineMax = T.mines;
+      t.a = t.ta = this.r(0, TAU);
+      t.cd = this.r(1.2, 2.6) * D.cd; // Startverzögerung
+      t.ai = { think: this.r(0, 0.3), goal: null, path: null, repath: 0, desired: null, jit: 0, burst: 0, burstT: 0, mineT: this.r(2, 5), idle: this.r(0, TAU), stuckT: 0, lastX: x, lastY: y, dodgeT: 0, dodgeOn: false, scan: this.r(0, TAU) };
+      this.tanks.push(t);
+    }
+
+    // ---------- Gitter ----------
+    cell(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H ? '#' : this.grid[ty * W + tx]; }
+    solidT(tx, ty) { const c = this.cell(tx, ty); return c !== '.'; }
+    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b'; }
+    solidBAt(x, y) { return this.solidB(Math.floor(x), Math.floor(y)); }
+
+    // ---------- Eingaben ----------
+    setInput(i, mx, my, aim) {
+      const p = this.players[i]; if (!p) return;
+      const m = Math.hypot(mx, my);
+      if (m > 1) { mx /= m; my /= m; }
+      p.input.mx = mx || 0; p.input.my = my || 0;
+      if (typeof aim === 'number' && isFinite(aim)) { p.aim = aim; if (p.tank) p.tank.ta = aim; }
+    }
+    fire(i, aim) {
+      const p = this.players[i]; if (!p || this.state !== 'play') return false;
+      const t = p.tank; if (!t || !t.alive) return false;
+      if (typeof aim === 'number' && isFinite(aim)) { p.aim = aim; t.ta = aim; }
+      if (t.cd > 0) return false;
+      if (this.bullets.filter((b) => b.owner === t.id).length >= t.maxB) { this.events.push({ e: 'empty', p: i }); return false; }
+      const ok = this.shoot(t, t.ta);
+      if (ok) p.stats.shots++;
+      t.cd = P_CD;
+      return ok;
+    }
+    layMine(i) {
+      const p = this.players[i]; if (!p || this.state !== 'play') return false;
+      const t = p.tank; if (!t || !t.alive) return false;
+      const ok = this.placeMine(t);
+      if (ok) p.stats.mines++;
+      return ok;
+    }
+
+    shoot(t, ang) {
+      const tx = t.x + Math.cos(ang) * BARREL, ty = t.y + Math.sin(ang) * BARREL;
+      // Rohr steckt in der Wand -> verpufft
+      const mx = t.x + Math.cos(ang) * BARREL * 0.5, my = t.y + Math.sin(ang) * BARREL * 0.5;
+      if (this.solidBAt(tx, ty) || this.solidBAt(mx, my)) { this.events.push({ e: 'fizzle', x: tx, y: ty }); return false; }
+      const b = { id: this.nid++, x: tx, y: ty, vx: Math.cos(ang) * t.bSpeed, vy: Math.sin(ang) * t.bSpeed, b: t.bounces, owner: t.id, team: t.team, rocket: !!(t.T && t.T.rocket), dist: 0, age: 0, fast: t.bSpeed > 6 };
+      this.bullets.push(b);
+      t.recoil = 1;
+      this.events.push({ e: 'shot', x: tx, y: ty, a: ang, rocket: b.rocket, team: t.team });
+      return true;
+    }
+    placeMine(t) {
+      if (this.mines.filter((m) => m.owner === t.id).length >= (t.mineMax || 0)) return false;
+      if (this.mines.some((m) => Math.hypot(m.x - t.x, m.y - t.y) < 0.6)) return false;
+      this.mines.push({ id: this.nid++, x: t.x, y: t.y, owner: t.id, team: t.team, t: 0, trig: -1 });
+      this.events.push({ e: 'mine', x: t.x, y: t.y });
+      return true;
+    }
+
+    // ---------- Bewegung ----------
+    drive(t, mx, my, speed, dt) {
+      const m = Math.hypot(mx, my);
+      t.moving = 0; t.vx = 0; t.vy = 0;
+      if (m < 0.15) return;
+      const target = Math.atan2(my, mx);
+      let d = adiff(target, t.a), dir = 1;
+      if (Math.abs(d) > Math.PI / 2 + 0.15) { d = adiff(target + Math.PI, t.a); dir = -1; }
+      const turn = (t.team === 'p' ? P_TURN : 6) * dt;
+      t.a += clamp(d, -turn, turn);
+      const rem = Math.abs(adiff(dir > 0 ? target : target + Math.PI, t.a));
+      const f = rem < 0.3 ? 1 : Math.max(0, (Math.cos(rem) - 0.2) / 0.8);
+      const s = speed * Math.min(1, m) * f * dir;
+      const ox = t.x, oy = t.y;
+      t.x += Math.cos(t.a) * s * dt; t.y += Math.sin(t.a) * s * dt;
+      this.collideWalls(t);
+      const moved = Math.hypot(t.x - ox, t.y - oy);
+      t.odo += moved; t.moving = moved / dt;
+      t.vx = (t.x - ox) / dt; t.vy = (t.y - oy) / dt;
+    }
+    collideWalls(t) {
+      const r = TANK_R;
+      for (let it = 0; it < 2; it++) {
+        const x0 = Math.floor(t.x - r), x1 = Math.floor(t.x + r), y0 = Math.floor(t.y - r), y1 = Math.floor(t.y + r);
+        for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+          if (!this.solidT(tx, ty)) continue;
+          const cx = clamp(t.x, tx, tx + 1), cy = clamp(t.y, ty, ty + 1);
+          let dx = t.x - cx, dy = t.y - cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= r * r) continue;
+          if (d2 < 1e-9) {
+            // Mittelpunkt in der Kachel: kürzester Weg raus
+            const l = t.x - tx, rr = tx + 1 - t.x, u = t.y - ty, dn = ty + 1 - t.y;
+            const mn = Math.min(l, rr, u, dn);
+            if (mn === l) t.x = tx - r; else if (mn === rr) t.x = tx + 1 + r; else if (mn === u) t.y = ty - r; else t.y = ty + 1 + r;
+          } else {
+            const d = Math.sqrt(d2), push = r - d;
+            t.x += dx / d * push; t.y += dy / d * push;
+          }
+        }
+      }
+    }
+    collideTanks() {
+      const ts = this.tanks;
+      for (let i = 0; i < ts.length; i++) {
+        const a = ts[i]; if (!a.alive) continue;
+        for (let j = i + 1; j < ts.length; j++) {
+          const b = ts[j]; if (!b.alive) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = TANK_R * 2;
+          if (d >= min || d < 1e-6) continue;
+          const push = (min - d);
+          const am = a.speed ? 1 : 0, bm = b.speed ? 1 : 0, s = am + bm || 1;
+          a.x -= dx / d * push * (am / s); a.y -= dy / d * push * (am / s);
+          b.x += dx / d * push * (bm / s); b.y += dy / d * push * (bm / s);
+          this.collideWalls(a); this.collideWalls(b);
+        }
+      }
+    }
+
+    // ---------- Geschosse ----------
+    stepBullet(b, dist) {
+      // gibt 'bounce' | 'dead' | null zurück
+      const sp = Math.hypot(b.vx, b.vy), ux = b.vx / sp, uy = b.vy / sp;
+      const nx = b.x + ux * dist, ny = b.y + uy * dist;
+      const sx = Math.sign(ux), sy = Math.sign(uy);
+      let bx = false, by = false;
+      if (sx && this.solidBAt(nx + sx * BULLET_R, b.y)) bx = true;
+      if (sy && this.solidBAt(b.x, ny + sy * BULLET_R)) by = true;
+      if (!bx && !by && sx && sy && this.solidBAt(nx + sx * BULLET_R, ny + sy * BULLET_R)) { bx = by = true; }
+      b.dist += dist;
+      if (bx || by) {
+        if (b.b <= 0) return 'dead';
+        b.b--;
+        if (bx) b.vx = -b.vx; else b.x = nx;
+        if (by) b.vy = -b.vy; else b.y = ny;
+        b.bounced = true;
+        return 'bounce';
+      }
+      b.x = nx; b.y = ny;
+      return null;
+    }
+    // Flugbahn vorausberechnen (für KI und Ziellinie)
+    trace(x, y, ang, bounces, maxLen, shooterId, opts) {
+      const b = { x, y, vx: Math.cos(ang), vy: Math.sin(ang), b: bounces, dist: 0 };
+      const pts = [[x, y]];
+      const step = 0.1;
+      const tanks = opts && opts.noTanks ? [] : this.tanks;
+      let hit = null;
+      while (b.dist < maxLen) {
+        const r = this.stepBullet(b, step);
+        if (r === 'dead') { pts.push([b.x, b.y]); break; }
+        if (r === 'bounce') pts.push([b.x, b.y]);
+        for (let i = 0; i < tanks.length; i++) {
+          const t = tanks[i]; if (!t.alive) continue;
+          if (t.id === shooterId && b.dist < 0.7 && !b.bounced) continue;
+          const dx = t.x - b.x, dy = t.y - b.y;
+          if (dx * dx + dy * dy < (TANK_R + BULLET_R + 0.04) ** 2) { hit = t; break; }
+        }
+        if (hit) break;
+      }
+      if (pts[pts.length - 1][0] !== b.x) pts.push([b.x, b.y]);
+      return { hit, pts, len: b.dist, end: [b.x, b.y] };
+    }
+
+    kill(t, by) {
+      if (!t.alive) return;
+      t.alive = false;
+      this.wrecks.push({ x: t.x, y: t.y, a: t.a, color: t.color, team: t.team, type: t.type });
+      this.events.push({ e: 'boom', x: t.x, y: t.y, color: t.color, team: t.team, p: t.pIdx });
+      const killer = by && this.tanks.find((o) => o.id === by);
+      if (t.team === 'e') {
+        if (killer && killer.team === 'p') {
+          const st = this.players[killer.pIdx].stats;
+          st.kills++; st.byType[t.type] = (st.byType[t.type] || 0) + 1;
+        }
+      } else {
+        const p = this.players[t.pIdx];
+        p.stats.deaths++;
+        if (this.D.respawn) p.respawnT = this.D.respawn;
+        if (killer && killer.team === 'p' && killer.pIdx !== t.pIdx) this.players[killer.pIdx].stats.team++;
+        this.events.push({ e: 'pdead', p: t.pIdx, by: killer ? (killer.team === 'p' ? (killer.pIdx === t.pIdx ? 'self' : 'mate') : 'enemy') : 'mine' });
+      }
+    }
+    canHurt(b, t) {
+      if (this.opts.friendlyFire) return true;
+      return !(b.team === 'p' && t.team === 'p');
+    }
+    explodeMine(m) {
+      if (m.gone) return;
+      m.gone = true;
+      this.events.push({ e: 'blast', x: m.x, y: m.y, r: MINE_BLAST });
+      for (const t of this.tanks) {
+        if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < MINE_BLAST + TANK_R * 0.4) {
+          const own = this.tanks.find((o) => o.id === m.owner);
+          if (!this.opts.friendlyFire && t.team === 'p' && own && own.team === 'p') continue;
+          this.kill(t, m.owner);
+        }
+      }
+      for (const b of this.bullets) if (Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
+      const r = Math.ceil(MINE_BLAST);
+      for (let ty = Math.floor(m.y) - r; ty <= Math.floor(m.y) + r; ty++) for (let tx = Math.floor(m.x) - r; tx <= Math.floor(m.x) + r; tx++) {
+        if (this.cell(tx, ty) === 'b' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) {
+          this.grid[ty * W + tx] = '.';
+          this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+        }
+      }
+      for (const o of this.mines) if (!o.gone && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST + 0.3) { o.trig = 0.12; }
+    }
+
+    // ---------- Hauptschleife ----------
+    update(dt) {
+      if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.time += dt; return; }
+      this.time += dt;
+      // Spieler
+      for (const p of this.players) {
+        const t = p.tank;
+        if (t && t.alive) {
+          t.cd = Math.max(0, t.cd - dt);
+          this.drive(t, p.input.mx, p.input.my, t.speed, dt);
+          t.ta = p.aim;
+        } else if (p.respawnT > 0) {
+          p.respawnT -= dt;
+          if (p.respawnT <= 0 && this.players.some((o) => o.tank && o.tank.alive)) {
+            const s = this.spawns[p.idx];
+            const free = !this.tanks.some((o) => o.alive && Math.hypot(o.x - s.x, o.y - s.y) < 1.2);
+            if (free) { this.spawnPlayer(p.idx); this.events.push({ e: 'respawn', p: p.idx }); } else p.respawnT = 0.5;
+          }
+        }
+      }
+      // Gegner
+      for (const t of this.tanks) if (t.alive && t.team === 'e') this.ai(t, dt);
+      for (const t of this.tanks) if (t.recoil) t.recoil = Math.max(0, t.recoil - dt * 6);
+      this.collideTanks();
+      this.updateBullets(dt);
+      this.updateMines(dt);
+      this.tanks = this.tanks.filter((t) => t.alive);
+      // Ende?
+      const enemies = this.tanks.some((t) => t.alive && t.team === 'e');
+      const players = this.players.some((p) => p.tank && p.tank.alive) || this.players.some((p) => p.respawnT > 0 && this.players.some((o) => o.tank && o.tank.alive));
+      if (!enemies) { this.state = 'won'; this.events.push({ e: 'won' }); }
+      else if (!players) { this.state = 'lost'; this.events.push({ e: 'lost' }); }
+    }
+    updateBullets(dt) {
+      for (const b of this.bullets) {
+        if (b.dead) continue;
+        b.age += dt;
+        const sp = Math.hypot(b.vx, b.vy);
+        let left = sp * dt;
+        while (left > 0 && !b.dead) {
+          const st = Math.min(0.05, left); left -= st;
+          const r = this.stepBullet(b, st);
+          if (r === 'dead') { b.dead = true; this.events.push({ e: 'fizzle', x: b.x, y: b.y, wall: true }); break; }
+          if (r === 'bounce') this.events.push({ e: 'bounce', x: b.x, y: b.y });
+          // Panzer
+          for (const t of this.tanks) {
+            if (!t.alive) continue;
+            if (t.id === b.owner && b.dist < 0.7 && !b.bounced) continue;
+            if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < (TANK_R + BULLET_R) ** 2) {
+              if (!this.canHurt(b, t)) continue;
+              b.dead = true; this.kill(t, b.owner); break;
+            }
+          }
+          if (b.dead) break;
+          // Minen
+          for (const m of this.mines) {
+            if (!m.gone && (m.x - b.x) ** 2 + (m.y - b.y) ** 2 < (MINE_R + BULLET_R) ** 2) { b.dead = true; this.explodeMine(m); break; }
+          }
+        }
+      }
+      // Geschoss gegen Geschoss
+      const bs = this.bullets;
+      for (let i = 0; i < bs.length; i++) {
+        const a = bs[i]; if (a.dead) continue;
+        for (let j = i + 1; j < bs.length; j++) {
+          const c = bs[j]; if (c.dead) continue;
+          if ((a.x - c.x) ** 2 + (a.y - c.y) ** 2 < (BULLET_R * 2 + 0.07) ** 2) {
+            a.dead = c.dead = true;
+            this.events.push({ e: 'clash', x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
+            break;
+          }
+        }
+      }
+      this.bullets = bs.filter((b) => !b.dead);
+    }
+    updateMines(dt) {
+      for (const m of this.mines) {
+        if (m.gone) continue;
+        m.t += dt;
+        if (m.trig >= 0) { m.trig -= dt; if (m.trig <= 0) this.explodeMine(m); continue; }
+        if (m.t >= MINE_FUSE) { this.explodeMine(m); continue; }
+        if (m.t > MINE_ARM) {
+          for (const t of this.tanks) {
+            if (t.alive && t.team !== m.team && Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER + TANK_R) { m.trig = 0.18; this.events.push({ e: 'armed', x: m.x, y: m.y }); break; }
+          }
+        }
+      }
+      this.mines = this.mines.filter((m) => !m.gone);
+    }
+
+    // ---------- KI ----------
+    visiblePlayers() { return this.players.map((p) => p.tank).filter((t) => t && t.alive); }
+    nearestPlayer(t) {
+      let best = null, bd = 1e9;
+      for (const p of this.visiblePlayers()) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd) { bd = d; best = p; } }
+      return best;
+    }
+    walkable(tx, ty) { return !this.solidT(tx, ty); }
+    bfs(sx, sy, goalFn, maxNodes) {
+      const start = sy * W + sx;
+      const prev = new Int32Array(W * H).fill(-1);
+      const q = [start]; prev[start] = start;
+      const avoid = this.mines.map((m) => [m.x, m.y]);
+      let head = 0, n = 0;
+      while (head < q.length) {
+        const cur = q[head++]; n++;
+        const cx = cur % W, cy = (cur / W) | 0;
+        if (cur !== start && goalFn(cx, cy)) {
+          const path = []; let c = cur;
+          while (c !== start) { path.push([c % W + 0.5, ((c / W) | 0) + 0.5]); c = prev[c]; }
+          return path.reverse();
+        }
+        if (maxNodes && n > maxNodes) break;
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (let k = 0; k < 4; k++) {
+          const i = (k + ((cx + cy) & 3)) & 3;
+          const nx = cx + nb[i][0], ny = cy + nb[i][1];
+          if (!this.walkable(nx, ny)) continue;
+          const ni = ny * W + nx; if (prev[ni] !== -1) continue;
+          if (avoid.some(([mx, my]) => Math.hypot(nx + 0.5 - mx, ny + 0.5 - my) < MINE_BLAST + 0.3)) continue;
+          prev[ni] = cur; q.push(ni);
+        }
+      }
+      return null;
+    }
+    pickGoal(t) {
+      const T = t.T, ai = t.ai;
+      const tx = Math.floor(t.x), ty = Math.floor(t.y);
+      const pl = this.nearestPlayer(t);
+      let fn;
+      if (T.wander === 'hunt' && pl) {
+        const want = this.r(3.5, 6.5);
+        fn = (x, y) => { const d = Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y); return Math.abs(d - want) < 0.8 && this.rand() < 0.3; };
+      } else if (T.wander === 'roam') {
+        const gx = Math.floor(this.r(0, W)), gy = Math.floor(this.r(0, H));
+        const near = pl && this.rand() < 0.5;
+        fn = near ? (x, y) => Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y) < this.r(3, 6) && this.rand() < 0.25
+          : (x, y) => Math.abs(x - gx) + Math.abs(y - gy) < 3 && this.rand() < 0.4;
+      } else {
+        const want = this.r(2, 6);
+        fn = (x, y) => Math.hypot(x - tx, y - ty) > want && this.rand() < 0.15;
+      }
+      ai.path = this.bfs(tx, ty, fn, 400) || this.bfs(tx, ty, (x, y) => this.rand() < 0.1, 60);
+      ai.repath = this.r(2.5, 4.5);
+    }
+    danger(t) {
+      // Ausweichrichtung vor Geschossen und Minen
+      let vx = 0, vy = 0, any = false;
+      for (const b of this.bullets) {
+        if (b.owner === t.id && b.dist < 1) continue;
+        const rx = t.x - b.x, ry = t.y - b.y;
+        if (rx * rx + ry * ry > 25) continue;
+        const v2 = b.vx * b.vx + b.vy * b.vy;
+        const tc = (rx * b.vx + ry * b.vy) / v2;
+        if (tc < 0 || tc > 1.1) continue;
+        const px = b.x + b.vx * tc, py = b.y + b.vy * tc;
+        let dx = t.x - px, dy = t.y - py, d = Math.hypot(dx, dy);
+        if (d > 0.95) continue;
+        if (d < 0.05) { dx = -b.vy; dy = b.vx; d = Math.hypot(dx, dy); }
+        const w = (1.2 - tc) * 2;
+        vx += dx / d * w; vy += dy / d * w; any = true;
+      }
+      for (const m of this.mines) {
+        const dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy);
+        if (d < MINE_BLAST + 0.7 && (m.owner !== t.id || m.t > 0.3)) { vx += dx / (d + 0.01) * 1.5; vy += dy / (d + 0.01) * 1.5; any = true; }
+      }
+      return any ? [vx, vy] : null;
+    }
+    // Prüft, ob eine Flugbahn einen Spieler trifft (und keinen Verbündeten / sich selbst)
+    goodShot(t, ang, bounces) {
+      const sx = t.x + Math.cos(ang) * BARREL, sy = t.y + Math.sin(ang) * BARREL;
+      if (this.solidBAt(sx, sy)) return null;
+      const res = this.trace(sx, sy, ang, bounces, 26, t.id);
+      if (res.hit && res.hit.team === 'p') return res;
+      return null;
+    }
+    ai(t, dt) {
+      const T = t.T, ai = t.ai, D = this.D;
+      t.cd -= dt;
+      // ---- Fahren
+      if (t.speed > 0) {
+        ai.repath -= dt;
+        let mx = 0, my = 0;
+        ai.dodgeT -= dt;
+        if (ai.dodgeT <= 0) { ai.dodgeT = 0.25; ai.dodgeOn = this.rand() < T.dodge * D.dodge; }
+        const dg = this.danger(t);
+        if (dg && ai.dodgeOn) {
+          [mx, my] = dg;
+          ai.path = null; ai.repath = Math.min(ai.repath, 0.4);
+        } else {
+          if (!ai.path || !ai.path.length || ai.repath <= 0) this.pickGoal(t);
+          const path = ai.path;
+          if (path && path.length) {
+            const [wx, wy] = path[0];
+            mx = wx - t.x; my = wy - t.y;
+            if (Math.hypot(mx, my) < 0.22) path.shift();
+          }
+          if (dg) { mx += dg[0] * 0.5; my += dg[1] * 0.5; }
+        }
+        // Minen legen
+        if (T.mines) {
+          ai.mineT -= dt;
+          const pl = this.nearestPlayer(t);
+          if (ai.mineT <= 0) {
+            ai.mineT = this.r(1.5, 4);
+            const allyNear = this.tanks.some((o) => o !== t && o.alive && o.team === 'e' && Math.hypot(o.x - t.x, o.y - t.y) < MINE_BLAST + 0.8);
+            if (!allyNear && pl && Math.hypot(pl.x - t.x, pl.y - t.y) < 9 && this.rand() < T.mineRate * 3) {
+              if (this.placeMine(t)) { ai.path = null; ai.repath = 0; }
+            }
+          }
+        }
+        const len = Math.hypot(mx, my);
+        if (len > 0.01) { mx /= len; my /= len; }
+        this.drive(t, mx, my, t.speed, dt);
+        // festgefahren?
+        ai.stuckT += dt;
+        if (ai.stuckT > 1.2) {
+          if (Math.hypot(t.x - ai.lastX, t.y - ai.lastY) < 0.15 && len > 0.01) { ai.path = null; ai.repath = 0; }
+          ai.stuckT = 0; ai.lastX = t.x; ai.lastY = t.y;
+        }
+      }
+      // ---- Zielen
+      ai.think -= dt;
+      const pl = this.nearestPlayer(t);
+      if (ai.think <= 0) {
+        ai.think = 0.12 + this.rand() * 0.1;
+        ai.desired = null;
+        if (pl) {
+          let ang = Math.atan2(pl.y - t.y, pl.x - t.x);
+          if (T.aim === 'lead') {
+            const d = Math.hypot(pl.x - t.x, pl.y - t.y), tt = d / t.bSpeed;
+            ang = Math.atan2(pl.y + pl.vy * tt - t.y, pl.x + pl.vx * tt - t.x);
+          }
+          const jit = (T.jitter + D.jit) * ai.jit;
+          if (this.goodShot(t, ang, 0)) ai.desired = ang + jit;
+          else {
+            // Bandenschüsse suchen
+            const tries = T.aim === 'bank' ? 20 : (T.bankTries || 0);
+            if (tries && t.bounces > 0) {
+              let best = null, bd = 9;
+              if (ai.bank && this.goodShot(t, ai.bank, t.bounces)) { best = ai.bank; bd = 0; }
+              for (let k = 0; k < tries && bd > 0; k++) {
+                ai.scan += TAU / 61 * 7;
+                const a = ai.scan + this.r(-0.05, 0.05);
+                if (this.goodShot(t, a, t.bounces)) {
+                  const dd = Math.abs(adiff(a, t.ta));
+                  if (dd < bd) { bd = dd; best = a; }
+                }
+              }
+              ai.bank = best;
+              if (best !== null) ai.desired = best + jit * 0.3;
+            }
+            if (ai.desired === null && T.blind && this.rand() < 0.08) ai.desired = ang + jit; // Rosti ballert manchmal blind
+          }
+          if (ai.desired === null) ai.track = ang;
+        }
+      }
+      // Turm drehen
+      const goal = ai.desired !== null && ai.desired !== undefined ? ai.desired : (ai.track !== undefined ? ai.track + Math.sin(this.time * 0.7 + t.id) * 0.6 : ai.idle);
+      const d = adiff(goal, t.ta), ts = T.turretSpeed * dt;
+      t.ta += clamp(d, -ts, ts);
+      // Schießen
+      const myB = this.bullets.filter((b) => b.owner === t.id).length;
+      if (ai.burst > 0) {
+        ai.burstT -= dt;
+        if (ai.burstT <= 0 && myB < t.maxB) { this.shoot(t, t.ta + this.r(-0.03, 0.03)); ai.burst--; ai.burstT = T.burstGap; }
+        return;
+      }
+      if (ai.desired !== null && ai.desired !== undefined && t.cd <= 0 && myB < t.maxB && Math.abs(adiff(ai.desired, t.ta)) < 0.06) {
+        // letzte Kontrolle mit tatsächlichem Winkel: nicht sich selbst oder Verbündete treffen
+        const sx = t.x + Math.cos(t.ta) * BARREL, sy = t.y + Math.sin(t.ta) * BARREL;
+        const res = this.trace(sx, sy, t.ta, t.bounces, 26, t.id);
+        const bad = res.hit && (res.hit.team === 'e');
+        const good = res.hit && res.hit.team === 'p';
+        if (!bad && (good || T.blind || this.rand() < 0.25)) {
+          if (this.shoot(t, t.ta)) {
+            if (T.burst) { ai.burst = T.burst - 1; ai.burstT = T.burstGap; }
+          }
+          t.cd = this.r(T.cd[0], T.cd[1]) * D.cd;
+          ai.jit = this.r(-1, 1);
+          ai.desired = null; ai.think = 0.15;
+        }
+      }
+    }
+
+    // Für die Handys / HUD
+    summary() {
+      return {
+        enemies: this.tanks.filter((t) => t.team === 'e' && t.alive).length,
+        total: this.enemyCount,
+        players: this.players.map((p) => ({
+          alive: !!(p.tank && p.tank.alive),
+          bullets: p.tank ? P_MAXB - this.bullets.filter((b) => b.owner === p.tank.id).length : 0,
+          mines: p.tank ? P_MINES - this.mines.filter((m) => m.owner === p.tank.id).length : 0,
+          respawn: p.respawnT > 0 ? Math.ceil(p.respawnT) : 0,
+        })),
+      };
+    }
+  }
+
+  const API = { Game, TYPES, LETTER, DIFF, W, H, TANK_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, adiff };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.TankEngine = API;
+})(typeof window !== 'undefined' ? window : globalThis);

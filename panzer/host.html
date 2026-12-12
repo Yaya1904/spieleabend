@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#16110c">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Blechpanzer – TV</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="host.css">
+</head>
+<body class="tv">
+<div id="banner" class="banner hidden"></div>
+
+<section id="splash" class="screen">
+  <a class="back-link" href="../">← Spieleauswahl</a>
+  <div class="splash-inner">
+    <div class="splash-tank"><canvas id="splashTank" width="320" height="220"></canvas></div>
+    <h1 class="bp-logo">Blechpanzer</h1>
+    <p class="muted">Koop-Panzerschlacht im Spielzimmer – 20 Missionen</p>
+    <button id="btnEnter" class="btn bp-btn">Los geht's</button>
+    <p class="muted small">Danach steuert ihr alles mit den Handys.</p>
+  </div>
+</section>
+
+<section id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="bp-logo h2">Blechpanzer</div></div>
+    <div class="row"><span class="pill">Schwierigkeit: <b id="lDiff">Normal</b></span><span class="pill">Eigenbeschuss: <b id="lFF">an</b></span></div>
+  </header>
+  <div class="lobby-grid">
+    <div class="panel glass join">
+      <h2>Handys verbinden</h2>
+      <div id="qr" class="qr"></div>
+      <div class="code-line">Code <b id="roomCode">----</b></div>
+      <div id="joinUrl" class="muted small url"></div>
+    </div>
+    <div class="panel glass crew">
+      <h2>Besatzung</h2>
+      <div id="slots" class="slots"></div>
+      <div id="saveInfo" class="muted save"></div>
+      <div class="howto">
+        <div><span class="key">Linker Daumen</span> fahren</div>
+        <div><span class="key">Rechter Daumen</span> zielen – loslassen oder tippen = Schuss</div>
+        <div><span class="key">Minen-Knopf</span> Mine legen</div>
+        <div><span class="key">Schüsse</span> prallen einmal von Wänden ab – Vorsicht, auch für euch!</div>
+      </div>
+      <h3 class="foes-h">Die Gegner</h3>
+      <div id="roster" class="roster"></div>
+      <p class="hint">Gestartet wird am Handy.</p>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <header class="hud">
+    <div id="side0" class="side"></div>
+    <div class="hud-c">
+      <div class="hud-t"><span id="hMission" class="mission">Mission 1</span><span id="hName" class="mname"></span><span id="hLives" class="lives"></span></div>
+      <div id="hEnemies" class="enemies"></div>
+    </div>
+    <div id="side1" class="side right"></div>
+  </header>
+  <div class="arena"><canvas id="cv"></canvas></div>
+  <div id="overlay" class="overlay hidden"></div>
+</section>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="render.js"></script>
+<script src="audio.js"></script>
+<script src="net.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

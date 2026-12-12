@@ -22,7 +22,7 @@
   .art { height: 170px; display: flex; align-items: center; justify-content: center; font-size: 4.5em; position: relative; overflow: hidden; }
   .art.music { background: radial-gradient(circle at 30% 30%, #ff3d8b, transparent 60%), radial-gradient(circle at 80% 70%, #22d3ee, transparent 55%), #2a1160; }
   .art.quiz { background: radial-gradient(circle at 70% 30%, #fbbf24, transparent 55%), radial-gradient(circle at 20% 80%, #a855f7, transparent 60%), #1d1140; }
-  .art.tank { background: radial-gradient(circle at 50% 40%, #34d399, transparent 60%), #0f2b2a; }
+  .art.tank { background: radial-gradient(circle at 50% 40%, #f2c14e, transparent 60%), radial-gradient(circle at 80% 80%, #d9622b, transparent 55%), #2b1d10; }
   .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
   .body h2 { margin: 0; font-size: 1.5em; }
   .body p { margin: 0 0 6px; color: var(--muted); line-height: 1.4; }
@@ -52,9 +52,16 @@
       <div class="art quiz">💞<span class="pill tag">bald</span></div>
       <div class="body"><h2>Partner-Quiz</h2><p>Wie gut kennt ihr euch? Antworten auf dem Handy, Auflösung am Fernseher.</p></div>
     </div>
-    <div class="glass game soon">
-      <div class="art tank">🛡️<span class="pill tag">bald</span></div>
-      <div class="body"><h2>Panzer-Koop</h2><p>Gemeinsam gegen gegnerische Panzer – mit abprallenden Schüssen und Minen.</p></div>
+    <div class="glass game">
+      <div class="art tank">🛡️</div>
+      <div class="body">
+        <h2>Blechpanzer</h2>
+        <p>Koop zu zweit: Spielzeugpanzer gegen 8 Gegnertypen in 20 Missionen – abprallende Schüsse, Minen, zerstörbare Kartons.</p>
+        <div class="actions">
+          <a class="btn" href="panzer/host.html">📺 Am Fernseher starten (iPad)</a>
+          <a class="btn secondary" href="panzer/play.html">📱 Mit dem Handy mitspielen</a>
+        </div>
+      </div>
     </div>
   </div>
 </div>
