@@ -77,7 +77,7 @@
 
   // ---------- Darstellung ----------
   let lastKey = '';
-  const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+  const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
   function segRow(key, val, opts) {
     return `<div class="seg">${opts.map(([v, l]) => `<button class="${String(val) === v ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
   }

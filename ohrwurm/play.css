@@ -77,3 +77,4 @@ h2 { margin: .2em 0; }
 .sc-head .big { font-size: 1.3em; font-weight: 800; }
 .sc-grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: .88em; color: var(--muted); }
 .sc-grid b { color: var(--text); text-align: right; }
+@media (display-mode: standalone) { body.phone { padding-top: 0; } }

@@ -4,9 +4,10 @@
   const { CATS, COLORS, Sfx, esc } = MQ;
   const $ = (id) => document.getElementById(id);
   const SAVE_KEY = 'mq_game';
-  const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+  const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
 
   // ---------- Zustand ----------
+  function fixSettings(st) { st = { ...defaultSettings(), ...st }; st.decades = (st.decades || []).filter((d) => DECADES.includes(d)); if (!st.decades.length) st.decades = DECADES.slice(); return st; }
   const defaultSettings = () => ({ target: 10, start: '0', lang: 'all', decades: DECADES.slice(), demo: false });
   const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, fastest: null });
   let G = null;
@@ -16,7 +17,7 @@
     return {
       v: 2, phase: 'lobby',
       players: keepPlayers && old ? old.players.map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })) : [],
-      settings: (old && old.settings) || JSON.parse(localStorage.getItem('mq_settings') || 'null') || defaultSettings(),
+      settings: fixSettings((old && old.settings) || JSON.parse(localStorage.getItem('mq_settings') || 'null') || defaultSettings()),
       deck: [], cur: null, winner: null, round: 0, startedAt: null,
     };
   }
@@ -546,6 +547,7 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
     if (saved && saved.v === 2) { G = saved; G.settings = { ...defaultSettings(), ...G.settings }; }
+    G.settings.decades = (G.settings.decades || []).filter((d) => DECADES.includes(d)); if (!G.settings.decades.length) G.settings.decades = DECADES.slice();
     else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
     if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';
     $('btnEnter').onclick = enter;

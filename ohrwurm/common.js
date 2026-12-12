@@ -33,7 +33,7 @@ window.MQ = (() => {
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  function kindText(k) { return k === 'B' ? 'Band / Gruppe' : 'Solo-Künstler/in'; }
+  function kindText(k) { return k === 'B' ? 'Band / Gruppe / Duo' : 'Solo-Künstler/in'; }
   function catAnswer(cat, s) {
     switch (cat) {
       case 'title': return '„' + s.t + '“';

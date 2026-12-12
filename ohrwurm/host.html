@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0820">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Ohrwurm – TV</title>
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="host.css">
@@ -14,6 +19,7 @@
 
 <!-- Startbildschirm: nötig, damit iOS Ton erlaubt -->
 <section id="splash" class="screen">
+  <a class="back-link" href="../">← Spieleauswahl</a>
   <div class="splash-inner">
     <div class="vinyl big"><div class="label"></div></div>
     <h1 class="logo">Ohrwurm</h1>
@@ -27,7 +33,7 @@
 <!-- Lobby -->
 <section id="lobby" class="screen hidden">
   <header class="topbar">
-    <div class="logo h2">Ohrwurm</div>
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo h2">Ohrwurm</div></div>
     <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
   </header>
   <div class="lobby-grid">
