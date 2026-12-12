@@ -118,3 +118,17 @@ select.inp { -webkit-appearance: none; appearance: none; }
 .menu-panel { display: flex; flex-direction: column; gap: 12px; min-width: 20em; }
 
 @media (max-aspect-ratio: 4/3) { .lobby-grid { grid-template-columns: 1fr; } }
+
+/* Klau-Joker, Statistik */
+.joker { font-size: .85em; margin-left: 4px; }
+.joker.gone { filter: grayscale(1); opacity: .25; text-decoration: line-through; }
+.steal-badge { padding: 8px 18px; border-radius: 999px; font-weight: 800; font-size: 1.2em; background: linear-gradient(135deg, #f59e0b, #ef4444); box-shadow: 0 0 30px rgba(245,158,11,.5); }
+.won { display: flex; flex-direction: column; align-items: center; gap: 1.2em; width: 100%; }
+.won-head { text-align: center; }
+.won-head .trophy { font-size: 4em; }
+.stats { border-collapse: separate; border-spacing: 0; width: min(95%, 60em); overflow: hidden; font-size: 1em; }
+.stats th { text-align: left; font-size: .75em; color: var(--muted); font-weight: 600; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.stats td { padding: 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.stats tr:last-child td { border-bottom: 0; }
+.stats td.big { font-size: 1.6em; font-weight: 800; }
+.gap { display: flex; align-items: center; justify-content: center; }

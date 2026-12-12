@@ -1,7 +1,7 @@
 // Spotify-Anbindung: Login per PKCE (ohne geheimen Schlüssel), Tokens nur in localStorage dieses Geräts.
 window.Spotify = (() => {
   const SCOPES = 'user-read-playback-state user-modify-playback-state';
-  const LS = { cid: 'mq_sp_client', tok: 'mq_sp_token', ver: 'mq_sp_verifier', dev: 'mq_sp_device', cache: 'mq_sp_cache' };
+  const LS = { cid: 'mq_sp_client', tok: 'mq_sp_token', ver: 'mq_sp_verifier', dev: 'mq_sp_device', devId: 'mq_sp_device_id', cache: 'mq_sp_cache' };
   const redirectUri = () => location.origin + location.pathname;
   let tok = JSON.parse(localStorage.getItem(LS.tok) || 'null');
   const cache = JSON.parse(localStorage.getItem(LS.cache) || '{}');
@@ -83,12 +83,14 @@ window.Spotify = (() => {
   async function pickDevice() {
     const list = await devices();
     const want = savedDevice();
-    const d = (want && list.find((x) => x.name === want)) || list.find((x) => x.is_active) || list[0];
-    if (!d) {
-      const e = new Error('Kein Spotify-Gerät gefunden. Öffne die Spotify-App auf dem iPad und spiel kurz einen Song an.');
-      e.noDevice = true; throw e;
-    }
-    return d;
+    const d = (want && list.find((x) => x.name === want)) || list.find((x) => x.is_active)
+      || list.find((x) => /tablet/i.test(x.type)) || list[0];
+    if (d) { localStorage.setItem(LS.devId, d.id); return d; }
+    // iOS legt die Spotify-App manchmal schlafen und sie fehlt in der Liste -> letzte bekannte ID versuchen
+    const last = localStorage.getItem(LS.devId);
+    if (last) return { id: last, name: want || 'letztes Gerät', guessed: true };
+    const e = new Error('Kein Spotify-Gerät gefunden. Spotify-App auf dem iPad einmal öffnen und kurz einen Song anspielen.');
+    e.noDevice = true; throw e;
   }
 
   // ---- Songsuche ----
@@ -126,26 +128,40 @@ window.Spotify = (() => {
   }
 
   // ---- Wiedergabe ----
-  let lastDeviceId = null;
+  // Die Spotify-App auf iPad/iPhone verschwindet nach kurzer Pause aus der Geräteliste (iOS legt sie schlafen).
+  // Deshalb wird nie pausiert, sondern ein stiller Track in Dauerschleife gespielt.
+  const SILENT = ['spotify:track:6gWSdJ0JS8hPUrKDUrgEwj', 'spotify:track:3mkOlbSv5RYadx0JsjTrKq'];
+  let deviceId = null, repeatSet = false;
+  async function playOn(id, uri, positionMs) {
+    await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), { uris: [uri], position_ms: Math.max(0, Math.floor(positionMs || 0)) });
+  }
   async function play(uri, positionMs = 0) {
-    const d = await pickDevice();
-    lastDeviceId = d.id;
+    let d = deviceId ? { id: deviceId } : await pickDevice();
     try {
-      await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(d.id), { uris: [uri], position_ms: positionMs });
+      await playOn(d.id, uri, positionMs);
     } catch (e) {
-      if (e.status === 404 || e.status === 403 || e.status === 502) {
-        await api('PUT', '/me/player', { device_ids: [d.id], play: false });
-        await new Promise((r) => setTimeout(r, 700));
-        await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(d.id), { uris: [uri], position_ms: positionMs });
-      } else throw e;
+      // Gerät neu bestimmen und ggf. Wiedergabe dorthin übertragen
+      d = await pickDevice();
+      try { await api('PUT', '/me/player', { device_ids: [d.id], play: false }); } catch (e2) {}
+      await new Promise((r) => setTimeout(r, 800));
+      try { await playOn(d.id, uri, positionMs); } catch (e3) {
+        if (e3.status === 404) { const err = new Error('Die Spotify-App auf dem iPad schläft. Bitte einmal kurz öffnen – danach geht es automatisch weiter.'); err.noDevice = true; throw err; }
+        throw e3;
+      }
     }
+    deviceId = d.id;
+    localStorage.setItem(LS.devId, d.id);
+    if (!repeatSet) { repeatSet = true; api('PUT', '/me/player/repeat?state=track&device_id=' + encodeURIComponent(d.id)).catch(() => { repeatSet = false; }); }
   }
-  async function pause() {
-    try { await api('PUT', '/me/player/pause' + (lastDeviceId ? '?device_id=' + encodeURIComponent(lastDeviceId) : '')); } catch (e) { /* bereits pausiert */ }
+  // Stille statt Pause: hält die Spotify-App wach
+  async function hold() {
+    for (const uri of SILENT) {
+      try { await play(uri, 0); return; } catch (e) { if (e.noDevice) throw e; }
+    }
+    try { await api('PUT', '/me/player/pause'); } catch (e) {}
   }
-  async function resume() {
-    try { await api('PUT', '/me/player/play' + (lastDeviceId ? '?device_id=' + encodeURIComponent(lastDeviceId) : '')); } catch (e) {}
-  }
+  function forgetDevice() { deviceId = null; }
+  async function pause() { try { await api('PUT', '/me/player/pause'); } catch (e) {} }
 
-  return { clientId, setClientId, connected, login, logout, handleRedirect, redirectUri, devices, savedDevice, setDevice, findTrack, play, pause, resume };
+  return { clientId, setClientId, connected, login, logout, handleRedirect, redirectUri, devices, savedDevice, setDevice: (n) => { setDevice(n); deviceId = null; }, findTrack, play, hold, pause, forgetDevice };
 })();

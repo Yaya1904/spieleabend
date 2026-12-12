@@ -1,4 +1,5 @@
-// TV-/Spielleiter-Ansicht (läuft auf dem iPad, per AirPlay auf den Fernseher gespiegelt)
+// TV-Ansicht (läuft auf dem iPad, per AirPlay auf den Fernseher gespiegelt).
+// Bedient wird alles über die Handys – am iPad muss nur einmal „Los geht's“ getippt werden.
 (() => {
   const { CATS, COLORS, Sfx, esc } = MQ;
   const $ = (id) => document.getElementById(id);
@@ -7,15 +8,16 @@
 
   // ---------- Zustand ----------
   const defaultSettings = () => ({ target: 10, start: '0', lang: 'all', decades: DECADES.slice(), demo: false });
+  const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, fastest: null });
   let G = null;
   G = newGame();
   function newGame(keepPlayers) {
     const old = G;
     return {
-      v: 1, phase: 'lobby',
-      players: keepPlayers && old ? old.players.map((p) => ({ ...p, cards: [] })) : [],
+      v: 2, phase: 'lobby',
+      players: keepPlayers && old ? old.players.map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })) : [],
       settings: (old && old.settings) || JSON.parse(localStorage.getItem('mq_settings') || 'null') || defaultSettings(),
-      deck: [], cur: null, winner: null, round: 0,
+      deck: [], cur: null, winner: null, round: 0, startedAt: null,
     };
   }
   const online = new Map(); // pid -> {conn, seen}
@@ -23,6 +25,7 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); localStorage.setItem('mq_settings', JSON.stringify(G.settings)); } catch (e) {}
   }
   const song = (id) => MQ.byId.get(id);
+  const solo = () => G.players.length === 1;
 
   // ---------- Banner ----------
   let bannerT = null;
@@ -47,7 +50,6 @@
     peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500));
     peer.on('error', (e) => {
       if (e.type === 'unavailable-id') {
-        // Alte Sitzung blockiert die ID noch kurz -> erneut versuchen, sonst neuer Code
         peer.destroy();
         if (++idTries > 4) { roomCode = MQ.randomCode(); idTries = 0; }
         setTimeout(openRoom, 2500);
@@ -63,7 +65,7 @@
     });
   }
   function send(conn, m) { try { if (conn && conn.open) conn.send(m); } catch (e) {} }
-  setInterval(() => { // Offline-Erkennung
+  setInterval(() => {
     let ch = false;
     for (const [pid, o] of online) if (Date.now() - o.seen > 9000) { online.delete(pid); ch = true; }
     if (ch) refresh(false);
@@ -75,7 +77,6 @@
     if (m.t === 'join') {
       let i = playerIdx(m.pid);
       if (i < 0 && G.phase !== 'lobby') {
-        // Neues Handy für einen bestehenden Spieler (gleicher Name)?
         i = G.players.findIndex((p) => p.name.toLowerCase() === String(m.name || '').trim().toLowerCase());
         if (i >= 0) G.players[i].pid = m.pid;
       }
@@ -83,7 +84,7 @@
         if (G.phase !== 'lobby') return send(conn, { t: 'reject', msg: 'Das Spiel läuft schon. Tritt mit demselben Namen bei, um weiterzuspielen.' });
         if (G.players.length >= 4) return send(conn, { t: 'reject', msg: 'Es sind schon 4 Spieler da.' });
         const used = G.players.map((p) => p.color);
-        G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').slice(0, 16), color: COLORS.find((c) => !used.includes(c)) || COLORS[0], cards: [] });
+        G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').slice(0, 16), color: COLORS.find((c) => !used.includes(c)) || COLORS[0], cards: [], joker: true, stats: freshStats() });
         Sfx.play('join');
       } else if (m.name && G.phase === 'lobby') G.players[i].name = String(m.name).slice(0, 16);
       online.set(m.pid, { conn, seen: Date.now() });
@@ -94,18 +95,37 @@
     online.get(pid).seen = Date.now();
     const me = playerIdx(pid);
     if (me < 0) return;
+    const c = G.cur;
+    const canJudge = () => G.phase === 'answer' && (me !== c.answerer || solo());
     switch (m.t) {
       case 'ping': return;
       case 'start': if (G.phase === 'lobby') startGame(); return;
+      case 'set': if (G.phase === 'lobby') setSetting(m.key, m.val); return;
+      case 'leave': if (G.phase === 'lobby') { G.players.splice(me, 1); online.delete(pid); refresh(); } return;
       case 'buzz': return buzz(me);
-      case 'judge': if (G.phase === 'answer' && me !== G.cur.buzzer) judge(!!m.ok); return;
-      case 'orig': if (G.phase === 'answer' && me !== G.cur.buzzer) toggleOriginal(); return;
-      case 'sel': if (G.phase === 'place' && me === G.cur.buzzer) { G.cur.sel = m.g | 0; refresh(); } return;
-      case 'place': if (G.phase === 'place' && me === G.cur.buzzer) place(m.g | 0); return;
-      case 'giveup': if (G.phase === 'listen') reveal(null); return;
+      case 'peek': if (canJudge()) { if (!c.peeked.includes(me)) c.peeked.push(me); refresh(); } return;
+      case 'orig': if (canJudge()) toggleOriginal(me); return;
+      case 'judge': if (canJudge()) judge(!!m.ok, me); return;
+      case 'steal': if (G.phase === 'stealOffer' && c.offer === me) steal(me); return;
+      case 'nosteal': if (G.phase === 'stealOffer' && c.offer === me) reveal(); return;
+      case 'sel': if (G.phase === 'place' && me === c.answerer) { c.sel = m.g | 0; refresh(); } return;
+      case 'place': if (G.phase === 'place' && me === c.answerer) place(m.g | 0); return;
+      case 'giveup': if (G.phase === 'listen') { c.giveup = true; reveal(); } return;
+      case 'retry': if (G.phase === 'listen' && c.status === 'error') startMusic(); return;
       case 'next': if (G.phase === 'reveal') nextRound(); return;
+      case 'skip': if (['listen', 'spin', 'answer', 'stealOffer', 'place', 'reveal'].includes(G.phase)) nextRound(); return;
       case 'again': if (G.phase === 'won') { G = newGame(true); startGame(); } return;
+      case 'end': endGame(); return;
     }
+  }
+  function setSetting(key, val) {
+    const st = G.settings;
+    if (key === 'target' && [5, 10, 15, 20].includes(+val)) st.target = +val;
+    else if (key === 'start' && ['0', '30', 'rand'].includes(val)) st.start = val;
+    else if (key === 'lang' && ['all', 'de', 'int'].includes(val)) st.lang = val;
+    else if (key === 'decade' && DECADES.includes(+val)) st.decades = st.decades.includes(+val) ? st.decades.filter((x) => x !== +val) : [...st.decades, +val].sort();
+    else return;
+    refresh();
   }
 
   // ---------- Status an Handys ----------
@@ -113,12 +133,21 @@
     const c = G.cur, s = c && song(c.sid);
     const v = {
       t: 'state', me: i, phase: G.phase, target: G.settings.target,
-      players: G.players.map((p, k) => ({ name: p.name, color: p.color, count: p.cards.length, online: online.has(p.pid) || k === i })),
-      buzzer: c ? c.buzzer : null, cat: c ? c.cat : null, winner: G.winner, demo: isDemo(),
+      players: G.players.map((p, k) => ({ name: p.name, color: p.color, count: p.cards.length, joker: p.joker, online: online.has(p.pid) || k === i })),
+      buzzer: c ? c.buzzer : null, answerer: c ? c.answerer : null, cat: c ? c.cat : null, winner: G.winner, demo: isDemo(),
+      stolen: c ? c.stealers.length > 0 : false, offer: c ? c.offer : null,
     };
-    if (G.phase === 'answer' && i !== c.buzzer) v.judge = { answer: MQ.catAnswer(c.cat, s), orig: !!c.orig };
-    if (G.phase === 'place' && i === c.buzzer) { v.timeline = sortedCards(i).map((x) => ({ y: x.y, t: x.t, a: x.a })); v.sel = c.sel; }
-    if ((G.phase === 'reveal' || G.phase === 'won') && s) v.reveal = { t: s.t, a: s.a, y: s.y, img: c.img || '', answerOk: c.answerOk, placeOk: c.placeOk };
+    if (G.phase === 'lobby') {
+      v.settings = G.settings; v.pool = pool().length;
+    }
+    if (G.phase === 'listen') { v.status = c.status; v.err = c.err || ''; }
+    if (G.phase === 'answer' && (i !== c.answerer || solo())) {
+      const peeked = c.peeked.includes(i) || solo();
+      v.judge = { peeked, answer: peeked ? MQ.catAnswer(c.cat, s) : null, orig: !!c.orig, canSteal: G.players[i].joker && !c.stealers.includes(i) && !solo() };
+    }
+    if (G.phase === 'place' && i === c.answerer) { v.timeline = sortedCards(i).map((x) => ({ y: x.y, t: x.t, a: x.a })); v.sel = c.sel; }
+    if ((G.phase === 'reveal' || G.phase === 'won') && s) v.reveal = { t: s.t, a: s.a, y: s.y, img: c.img || '', text: resultText(false) };
+    if (G.phase === 'won') v.stats = statRows();
     return v;
   }
   function broadcast() {
@@ -126,8 +155,15 @@
   }
   function refresh(doSave = true) { if (doSave) save(); render(); broadcast(); }
 
-  // ---------- Spielablauf ----------
+  // ---------- Musik ----------
   function isDemo() { return G.settings.demo || !Spotify.connected(); }
+  const musicHold = () => { if (!isDemo()) Spotify.hold().catch((e) => banner(e.message)); };
+  const musicContinue = () => {
+    const c = G.cur;
+    if (!isDemo() && c && c.uri) Spotify.play(c.uri, c.posAtBuzz ?? c.pos0).catch((e) => banner(e.message));
+  };
+
+  // ---------- Spielablauf ----------
   function pool() {
     const st = G.settings;
     return MQ.songs.filter((s) => st.decades.includes(Math.floor(s.y / 10) * 10) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
@@ -144,18 +180,25 @@
     if (!G.players.length) return;
     if (pool().length < G.players.length * 2 + 5) return banner('Zu wenige Songs für diese Auswahl – bitte mehr Jahrzehnte wählen.');
     G.deck = MQ.shuffle(pool().map((s) => s.id));
-    G.players.forEach((p) => { p.cards = [drawSong()]; }); // Startkarte
-    G.winner = null; G.round = 0;
+    G.players.forEach((p) => { p.cards = [drawSong()]; p.joker = true; p.stats = freshStats(); });
+    G.winner = null; G.round = 0; G.startedAt = Date.now();
     Sfx.stopBg();
     nextRound();
   }
+  function endGame() {
+    musicHold();
+    G = newGame(true);
+    refresh(); Sfx.startBg();
+  }
   let playToken = 0;
   async function nextRound() {
-    if (G.winner) return;
+    if (G.winner !== null) return;
     const sid = drawSong();
     if (!sid) { banner('Keine Songs mehr übrig.'); return; }
     G.round++;
-    G.cur = { sid, buzzer: null, cat: null, answerOk: null, sel: null, placeOk: null, img: '', orig: false, status: 'loading' };
+    G.cur = { sid, uri: '', img: '', status: 'loading', err: '', pos0: 0, t0: Date.now(), posAtBuzz: null,
+      buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null, orig: false,
+      answerOk: null, sel: null, placeOk: null, giveup: false };
     G.phase = 'listen';
     Sfx.stopBg();
     refresh();
@@ -163,23 +206,24 @@
   }
   async function startMusic() {
     const my = ++playToken, c = G.cur, s = song(c.sid);
-    if (isDemo()) { c.status = 'demo'; refresh(); return; }
+    if (isDemo()) { c.status = 'demo'; c.t0 = Date.now(); refresh(); return; }
     try {
-      c.status = 'loading'; render();
+      c.status = 'loading'; c.err = ''; refresh(false);
       const hit = await Spotify.findTrack(s);
       if (my !== playToken) return;
       if (!hit) { banner('„' + s.t + '“ nicht bei Spotify gefunden – nächster Song.', 'info', 3000); return nextRound(); }
-      c.img = hit.img;
+      c.img = hit.img; c.uri = hit.uri;
       let pos = 0;
       if (G.settings.start === '30') pos = Math.min(30000, hit.dur * 0.3);
       if (G.settings.start === 'rand') pos = Math.floor(hit.dur * (0.15 + Math.random() * 0.45));
+      c.pos0 = pos;
       await Spotify.play(hit.uri, pos);
       if (my !== playToken) return;
-      c.status = 'playing'; refresh();
+      c.status = 'playing'; c.t0 = Date.now(); refresh();
       prefetch();
     } catch (e) {
       if (my !== playToken) return;
-      c.status = 'error'; c.err = e.message; render();
+      c.status = 'error'; c.err = e.message; refresh();
     }
   }
   function prefetch() {
@@ -188,51 +232,91 @@
   }
 
   function buzz(i) {
-    if (G.phase !== 'listen' || G.cur.buzzer !== null) return;
-    G.cur.buzzer = i;
-    G.cur.cat = CATS[Math.floor(Math.random() * CATS.length)].id;
+    const c = G.cur;
+    if (G.phase !== 'listen' || c.buzzer !== null || !['playing', 'demo'].includes(c.status)) return;
+    c.buzzer = i; c.answerer = i;
+    c.posAtBuzz = c.pos0 + (Date.now() - c.t0);
+    c.cat = CATS[Math.floor(Math.random() * CATS.length)].id;
+    const st = G.players[i].stats, ms = Date.now() - c.t0;
+    st.buzz++; if (st.fastest === null || ms < st.fastest) st.fastest = ms;
     G.phase = 'spin';
     Sfx.play('buzz');
-    if (!isDemo()) Spotify.pause();
+    musicHold();
     refresh();
     runRoulette();
   }
-  function toggleOriginal() {
-    G.cur.orig = !G.cur.orig;
-    if (!isDemo()) G.cur.orig ? Spotify.resume() : Spotify.pause();
+  function toggleOriginal(judgeIdx) {
+    const c = G.cur;
+    if (!c.peeked.includes(judgeIdx)) c.peeked.push(judgeIdx); // Original hören = Lösung gesehen
+    c.orig = !c.orig;
+    c.orig ? musicContinue() : musicHold();
     refresh();
   }
-  function judge(ok) {
+  function judge(ok, judgeIdx) {
+    const c = G.cur, a = c.answerer, st = G.players[a].stats, isSteal = c.stealers.includes(a);
+    if (c.orig) { c.orig = false; musicHold(); }
+    if (ok) {
+      st.right++; if (isSteal) st.stealOk++;
+      c.answerOk = true; c.sel = null;
+      Sfx.play('good'); G.phase = 'place'; Sfx.startBg(); refresh();
+      return;
+    }
+    st.wrong++;
+    if (isSteal) G.players[a].joker = false; // Klau daneben -> Joker für dieses Spiel weg
+    c.answerOk = false;
+    Sfx.play('bad');
+    // Darf der Bewerter klauen? (Joker vorhanden, in dieser Runde noch nicht geklaut, Lösung nicht angesehen)
+    const canSteal = !solo() && judgeIdx !== a && G.players[judgeIdx].joker && !c.stealers.includes(judgeIdx) && !c.peeked.includes(judgeIdx);
+    if (canSteal) { c.offer = judgeIdx; G.phase = 'stealOffer'; refresh(); }
+    else reveal();
+  }
+  function steal(i) {
     const c = G.cur;
-    if (c.orig && !isDemo()) Spotify.pause();
-    c.orig = false; c.answerOk = ok;
-    if (ok) { Sfx.play('good'); G.phase = 'place'; c.sel = null; Sfx.startBg(); refresh(); }
-    else { Sfx.play('bad'); reveal(false); }
+    c.stealers.push(i); c.answerer = i; c.offer = null; c.answerOk = null;
+    G.players[i].stats.steals++;
+    G.phase = 'answer';
+    Sfx.play('land');
+    refresh();
   }
   function sortedCards(i) {
     return G.players[i].cards.map(song).filter(Boolean).sort((a, b) => a.y - b.y);
   }
   function place(g) {
-    const c = G.cur, s = song(c.sid), list = sortedCards(c.buzzer);
+    const c = G.cur, s = song(c.sid), list = sortedCards(c.answerer);
     g = Math.max(0, Math.min(list.length, g));
     const left = list[g - 1], right = list[g];
     c.sel = g;
     c.placeOk = (!left || left.y <= s.y) && (!right || s.y <= right.y);
-    if (c.placeOk) G.players[c.buzzer].cards.push(c.sid);
-    reveal(true);
+    const st = G.players[c.answerer].stats;
+    if (c.placeOk) { G.players[c.answerer].cards.push(c.sid); st.placeOk++; } else st.placeBad++;
+    reveal();
   }
-  function reveal(answerOk) {
+  function reveal() {
     const c = G.cur;
-    if (answerOk === null) c.answerOk = null;
     Sfx.stopBg();
     G.phase = 'reveal';
     if (c.placeOk) {
-      Sfx.play('good');
-      const p = G.players[c.buzzer];
-      if (p.cards.length >= G.settings.target) { G.winner = c.buzzer; G.phase = 'won'; setTimeout(() => { Sfx.play('win'); Sfx.startBg(); }, 900); }
+      Sfx.play('card');
+      const p = G.players[c.answerer];
+      if (p.cards.length >= G.settings.target) { G.winner = c.answerer; G.phase = 'won'; }
     } else if (c.placeOk === false) Sfx.play('bad');
-    if (!isDemo() && G.phase === 'reveal') setTimeout(() => Spotify.resume(), 600);
+    if (G.phase === 'won') { musicHold(); setTimeout(() => { Sfx.play('win'); Sfx.startBg(); }, 900); }
+    else if (c.giveup) { /* Musik läuft ohnehin */ } else setTimeout(musicContinue, 500);
     refresh();
+  }
+  function resultText(html = true) {
+    const c = G.cur, nm = (i) => html ? `<b style="color:${G.players[i].color}">${esc(G.players[i].name)}</b>` : G.players[i].name;
+    if (c.giveup || c.answerer === null) return 'Keiner wusste es';
+    const thief = c.stealers.length && c.stealers[c.stealers.length - 1] === c.answerer;
+    if (c.placeOk) return `${thief ? 'Geklaut! ' : ''}${nm(c.answerer)} ordnet richtig ein und bekommt die Karte`;
+    if (c.placeOk === false) return `${nm(c.answerer)} hat falsch eingeordnet – Karte weg`;
+    if (thief) return `Klau daneben – ${nm(c.answerer)} verliert den Klau-Joker`;
+    return `${nm(c.answerer)} lag leider falsch`;
+  }
+  function statRows() {
+    return G.players.map((p) => ({
+      name: p.name, color: p.color, cards: p.cards.length, ...p.stats, joker: p.joker,
+    }));
   }
 
   // ---------- Kategorie-Licht ----------
@@ -241,7 +325,6 @@
     if (spinning) return;
     spinning = true;
     const target = CATS.findIndex((x) => x.id === G.cur.cat);
-    // Ping-Pong-Folge 0,1,2,3,2,1,0,1,... bis zum Ziel, mindestens ~16 Sprünge
     const seq = []; let pos = 0, dir = 1;
     while (seq.length < 16 || pos !== target) {
       seq.push(pos);
@@ -252,20 +335,15 @@
     seq.push(target);
     let k = 0;
     const step = () => {
-      const tiles = document.querySelectorAll('.cat-tile');
-      tiles.forEach((t, j) => t.classList.toggle('lit', j === seq[k]));
+      document.querySelectorAll('.cat-tile').forEach((t, j) => t.classList.toggle('lit', j === seq[k]));
       Sfx.play('tick');
       k++;
-      if (k < seq.length) {
-        const p = k / seq.length;
-        setTimeout(step, 60 + Math.pow(p, 3) * 520);
-      } else {
-        setTimeout(() => {
-          spinning = false;
-          Sfx.play('land');
-          if (G.phase === 'spin') { G.phase = 'answer'; refresh(); }
-        }, 650);
-      }
+      if (k < seq.length) setTimeout(step, 60 + Math.pow(k / seq.length, 3) * 520);
+      else setTimeout(() => {
+        spinning = false;
+        Sfx.play('land');
+        if (G.phase === 'spin') { G.phase = 'answer'; refresh(); }
+      }, 650);
     };
     setTimeout(step, 250);
   }
@@ -290,20 +368,15 @@
     const st = G.settings;
     seg('segTarget', String(st.target)); seg('segStart', st.start); seg('segLang', st.lang);
     $('chipsDecades').innerHTML = DECADES.map((d) => `<button class="chip ${st.decades.includes(d) ? 'on' : ''}" data-d="${d}">${String(d).slice(2)}er</button>`).join('');
-    $('chipsDecades').querySelectorAll('.chip').forEach((b) => b.onclick = () => {
-      const d = +b.dataset.d; st.decades = st.decades.includes(d) ? st.decades.filter((x) => x !== d) : [...st.decades, d];
-      refresh();
-    });
+    $('chipsDecades').querySelectorAll('.chip').forEach((b) => b.onclick = () => setSetting('decade', b.dataset.d));
     $('songCount').textContent = pool().length + ' Songs in der Auswahl';
     $('chkDemo').checked = !!st.demo;
     $('btnStart').disabled = ps.length < 1;
-    $('btnStart').textContent = ps.length < 2 ? (ps.length ? 'Spiel starten (1 Spieler)' : 'Warte auf Spieler …') : 'Spiel starten';
+    $('btnStart').textContent = ps.length ? 'Spiel starten (oder auf dem Handy)' : 'Warte auf Spieler …';
     renderSpotify();
   }
-  function seg(id, val) {
-    $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val));
-  }
-  async function renderSpotify() {
+  function seg(id, val) { $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val)); }
+  function renderSpotify() {
     const ok = Spotify.connected();
     $('spStatus').innerHTML = `<span class="dot ${ok ? 'on' : ''}"></span>${ok ? 'verbunden' : 'nicht verbunden'}`;
     $('spSetup').classList.toggle('hidden', ok);
@@ -318,90 +391,99 @@
       const want = Spotify.savedDevice();
       sel.innerHTML = list.length ? list.map((d) => `<option ${d.name === want ? 'selected' : ''}>${esc(d.name)}</option>`).join('')
         : '<option value="">Kein Gerät – Spotify-App öffnen und ↻</option>';
-      if (list.length && !list.some((d) => d.name === want)) Spotify.setDevice(list[0].name);
+      if (list.length && !list.some((d) => d.name === want)) {
+        const tab = list.find((d) => /tablet/i.test(d.type)) || list[0];
+        Spotify.setDevice(tab.name); sel.value = tab.name;
+      }
     } catch (e) { sel.innerHTML = `<option value="">${esc(e.message)}</option>`; }
   }
   function renderScores() {
     $('scores').innerHTML = G.players.map((p, i) => `
-      <div class="score ${G.cur && G.cur.buzzer === i ? 'active' : ''}" style="--c:${p.color}">
+      <div class="score ${G.cur && G.cur.answerer === i ? 'active' : ''}" style="--c:${p.color}">
         <span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span>
-        <b>${esc(p.name)}</b><span class="cnt">${p.cards.length}<small>/${G.settings.target}</small></span>
+        <b>${esc(p.name)} <span class="joker ${p.joker ? '' : 'gone'}" title="Klau-Joker">🃏</span></b><span class="cnt">${p.cards.length}<small>/${G.settings.target}</small></span>
         <div class="bar"><i style="width:${Math.min(100, (p.cards.length / G.settings.target) * 100)}%"></i></div>
       </div>`).join('');
   }
   let stageKey = '';
   function renderStage() {
     const c = G.cur, s = c && song(c.sid), st = $('stage');
-    const bz = c && c.buzzer !== null ? G.players[c.buzzer] : null;
-    const key = [G.phase, c && c.sid, c && c.status, c && c.sel, c && c.orig, c && c.buzzer].join('|');
+    const key = JSON.stringify([G.phase, c && [c.sid, c.status, c.sel, c.orig, c.answerer, c.offer, c.stealers.length, c.img]]);
     if (key === stageKey) return;
     stageKey = key;
     const tiles = (lit) => `<div class="cats">${CATS.map((k) => `<div class="cat-tile ${lit === k.id ? 'lit chosen' : ''}"><div class="ic">${k.icon}</div><div>${k.name}</div></div>`).join('')}</div>`;
-    const name = (p) => `<b style="color:${p.color}">${esc(p.name)}</b>`;
+    const name = (i) => `<b style="color:${G.players[i].color}">${esc(G.players[i].name)}</b>`;
+    const others = (i) => G.players.length === 1 ? 'Bewerte dich selbst auf dem Handy.' : (G.players.length === 2 ? name(1 - i) + ' bewertet auf dem Handy.' : 'Die anderen bewerten auf dem Handy.');
     let h = '';
     switch (G.phase) {
       case 'listen': {
         const status = {
           loading: '<p class="muted">Song wird geladen …</p>',
-          playing: '',
           demo: `<p class="demo-note">Demo-Modus ohne Musik · Tipp: <b>${esc(s.t)}</b> – ${esc(s.a)}</p>`,
-          error: `<p class="err">${esc(c.err || 'Fehler')}</p><button class="btn" id="btnRetry">Nochmal versuchen</button>`,
+          error: `<p class="err">${esc(c.err || 'Fehler')}</p><p class="muted">Auf dem Handy: „Nochmal versuchen“</p>`,
         }[c.status] || '';
         h = `<div class="center-col">
           <div class="vinyl ${c.status === 'playing' || c.status === 'demo' ? 'spin' : ''}"><div class="label"></div></div>
           <div class="eq ${c.status === 'playing' ? 'on' : ''}">${'<i></i>'.repeat(9)}</div>
           <h1 class="headline">Wer erkennt den Song?</h1>
-          <p class="muted">Buzzert auf dem Handy!</p>
+          <p class="muted">Runde ${G.round} · Buzzert auf dem Handy!</p>
           ${status}
-          <div class="row center"><button class="btn secondary small" id="btnGiveUp">🤷 Keiner weiß es</button></div>
         </div>`;
         break;
       }
       case 'spin':
-        h = `<div class="center-col"><h1 class="headline pop">${name(bz)} hat gebuzzert!</h1>${tiles(null)}<p class="muted">Das Licht entscheidet …</p></div>`;
+        h = `<div class="center-col"><h1 class="headline pop">${name(c.buzzer)} hat gebuzzert!</h1>${tiles(null)}<p class="muted">Das Licht entscheidet …</p></div>`;
         break;
       case 'answer': {
-        const k = CATS.find((x) => x.id === c.cat);
-        const opp = G.players.length > 1 ? 'Die anderen bestätigen auf dem Handy.' : 'Bestätigen unten.';
-        h = `<div class="center-col"><h1 class="headline">${name(bz)}: ${k.icon} ${k.name}</h1>${tiles(c.cat)}
+        const k = CATS.find((x) => x.id === c.cat), thief = c.stealers.includes(c.answerer);
+        h = `<div class="center-col">
+          ${thief ? `<div class="steal-badge pop">🃏 ${name(c.answerer)} klaut!</div>` : ''}
+          <h1 class="headline">${name(c.answerer)}: ${k.icon} ${k.name}</h1>${tiles(c.cat)}
           <p class="hint pop">${k.id === 'sing' ? '🎙️ Sing den Song weiter – jetzt!' : esc(k.hint) + ' – laut sagen!'}</p>
           ${c.orig ? '<p class="muted">▶ Original läuft zum Vergleich …</p>' : ''}
-          <p class="muted">${opp}</p>
-          <div class="row center tv-judge"><button class="btn good small" id="tvOk">✓ richtig</button><button class="btn bad small" id="tvNo">✗ falsch</button></div></div>`;
+          <p class="muted">${others(c.answerer)}</p></div>`;
         break;
       }
+      case 'stealOffer':
+        h = `<div class="center-col"><div class="trophy">🃏</div><h1 class="headline">Klauen?</h1>
+          <p class="hint">${name(c.offer)} kann mit dem Klau-Joker selbst antworten.</p>
+          <p class="muted">Klappt es, darf ${name(c.offer)} den Song einordnen. Geht es schief, ist der Joker für dieses Spiel weg.</p></div>`;
+        break;
       case 'place':
-        h = `<div class="center-col"><h1 class="headline">${name(bz)} ordnet den Song ein</h1>
-          <p class="muted">Wo gehört der Song auf deinem Zeitstrahl hin? Wähle auf dem Handy.</p>
+        h = `<div class="center-col"><h1 class="headline">${name(c.answerer)} ordnet den Song ein</h1>
+          <p class="muted">Wo gehört der Song auf den Zeitstrahl? Gewählt wird auf dem Handy.</p>
           <div class="mystery pop">?</div></div>`;
         break;
-      case 'reveal':
-      case 'won': {
-        let res = '';
-        if (c.answerOk === null) res = '<span class="muted">Keiner wusste es</span>';
-        else if (!c.answerOk) res = '<span class="bad-t">Antwort leider falsch</span>';
-        else if (c.placeOk) res = `<span class="good-t">Richtig eingeordnet – ${name(bz)} bekommt die Karte!</span>`;
-        else res = '<span class="bad-t">Falsch eingeordnet – Karte weg</span>';
-        const won = G.phase === 'won';
-        h = `<div class="reveal">
-          <div class="big-card pop">${c.img ? `<img class="cv" src="${esc(c.img)}" alt="">` : '<div class="cv ph">♪</div>'}
-            <div class="meta"><div class="yr">${s.y}</div><div class="ti">${esc(s.t)}</div><div class="ar">${esc(s.a)}</div>
-            <div class="muted small">${MQ.kindText(s.k)}</div></div></div>
-          <div class="center-col">
-            ${won ? `<div class="trophy pop">🏆</div><h1 class="headline">${name(G.players[G.winner])} gewinnt!</h1>` : ''}
-            <p class="result">${res}</p>
-            ${won ? '<button class="btn" id="btnAgain">Nochmal spielen</button>' : '<button class="btn" id="btnNext">Nächster Song ▶</button>'}
-          </div></div>${won ? confetti() : ''}`;
+      case 'reveal': {
+        const good = c.placeOk;
+        h = `<div class="reveal">${bigCard(s, c)}
+          <div class="center-col"><p class="result ${good ? 'good-t' : good === false || c.answerOk === false ? 'bad-t' : 'muted'}">${resultText(true)}</p>
+          <p class="muted">Weiter geht's auf dem Handy: „Nächster Song“</p></div></div>`;
         break;
       }
+      case 'won':
+        h = `<div class="won">
+          <div class="won-head"><div class="trophy pop">🏆</div><h1 class="headline">${name(G.winner)} gewinnt!</h1>
+          <p class="muted">${G.round} Runden · ${((m) => m === 1 ? '1 Minute' : m + ' Minuten')(Math.max(1, Math.round((Date.now() - (G.startedAt || Date.now())) / 60000)))} · „Nochmal spielen“ auf dem Handy</p></div>
+          ${statsTable()}</div>${confetti()}`;
+        break;
     }
     st.innerHTML = h;
-    const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-    on('btnRetry', () => { if (G.phase === 'listen') startMusic(); });
-    on('btnGiveUp', () => { if (G.phase === 'listen') reveal(null); });
-    on('tvOk', () => judge(true)); on('tvNo', () => judge(false));
-    on('btnNext', nextRound);
-    on('btnAgain', () => { G = newGame(true); startGame(); });
+  }
+  function bigCard(s, c) {
+    return `<div class="big-card pop">${c.img ? `<img class="cv" src="${esc(c.img)}" alt="">` : '<div class="cv ph">♪</div>'}
+      <div class="meta"><div class="yr">${s.y}</div><div class="ti">${esc(s.t)}</div><div class="ar">${esc(s.a)}</div>
+      <div class="muted small">${MQ.kindText(s.k)}</div></div></div>`;
+  }
+  function statsTable() {
+    const rows = statRows().sort((a, b) => b.cards - a.cards);
+    const fmt = (ms) => ms === null ? '–' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    const pct = (a, b) => b ? Math.round((a / b) * 100) + ' %' : '–';
+    return `<table class="stats glass"><thead><tr><th>Spieler</th><th>Karten</th><th>Gebuzzert</th><th>Antworten richtig</th><th>Einordnen richtig</th><th>Geklaut</th><th>Schnellster Buzz</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><b style="color:${r.color}">${esc(r.name)}</b></td><td class="big">${r.cards}</td><td>${r.buzz}</td>
+        <td>${r.right}/${r.right + r.wrong} <span class="muted">(${pct(r.right, r.right + r.wrong)})</span></td>
+        <td>${r.placeOk}/${r.placeOk + r.placeBad}</td><td>${r.stealOk}/${r.steals}${r.joker ? '' : ' <span class="muted">(Joker weg)</span>'}</td><td>${fmt(r.fastest)}</td></tr>`).join('')}
+    </tbody></table>`;
   }
   function confetti() {
     let h = '<div class="confetti">';
@@ -410,10 +492,11 @@
   }
   function renderTimelines() {
     const c = G.cur;
+    $('timelines').classList.toggle('hidden', G.phase === 'won');
     $('timelines').innerHTML = G.players.map((p, i) => {
       const list = sortedCards(i);
-      const placing = G.phase === 'place' && c.buzzer === i;
-      const isNew = (G.phase === 'reveal' || G.phase === 'won') && c.placeOk && c.buzzer === i;
+      const placing = G.phase === 'place' && c.answerer === i;
+      const isNew = (G.phase === 'reveal' || G.phase === 'won') && c.placeOk && c.answerer === i;
       let cards = '';
       list.forEach((s, j) => {
         if (placing) cards += gap(j, c.sel);
@@ -422,18 +505,13 @@
       if (placing) cards += gap(list.length, c.sel);
       return `<div class="tl ${placing ? 'placing' : ''}" style="--c:${p.color}"><div class="tl-name"><b>${esc(p.name)}</b></div><div class="tl-cards">${cards}</div></div>`;
     }).join('');
-    $('timelines').querySelectorAll('[data-gap]').forEach((b) => b.onclick = () => {
-      const g = +b.dataset.gap;
-      if (G.cur.sel === g) place(g); else { G.cur.sel = g; refresh(); }
-    });
+    const sel = $('timelines').querySelector('.gap.sel'); if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
-  function gap(g, sel) { return `<button class="gap ${sel === g ? 'sel' : ''}" data-gap="${g}">${sel === g ? '?' : '+'}</button>`; }
+  function gap(g, sel) { return `<div class="gap ${sel === g ? 'sel' : ''}">${sel === g ? '?' : ''}</div>`; }
 
-  // ---------- Bedienelemente ----------
-  function bindSeg(id, key, conv = (x) => x) {
-    $(id).querySelectorAll('button').forEach((b) => b.onclick = () => { G.settings[key] = conv(b.dataset.v); refresh(); });
-  }
-  bindSeg('segTarget', 'target', Number); bindSeg('segStart', 'start'); bindSeg('segLang', 'lang');
+  // ---------- Bedienelemente (nur Lobby + Notfall-Menü) ----------
+  function bindSeg(id, key) { $(id).querySelectorAll('button').forEach((b) => b.onclick = () => setSetting(key, b.dataset.v)); }
+  bindSeg('segTarget', 'target'); bindSeg('segStart', 'start'); bindSeg('segLang', 'lang');
   $('chkDemo').onchange = (e) => { G.settings.demo = e.target.checked; refresh(); };
   $('btnStart').onclick = () => { Sfx.init(); startGame(); };
   $('btnSpLogin').onclick = async () => {
@@ -450,7 +528,7 @@
       const hit = await Spotify.findTrack(MQ.byId.get('dancing queen|abba') || MQ.songs[0]);
       await Spotify.play(hit.uri, 45000);
       banner('Läuft? Dann passt alles. (Stoppt in 8 Sekunden)', 'info', 8000);
-      setTimeout(() => Spotify.pause(), 8000);
+      setTimeout(() => Spotify.hold(), 8000);
     } catch (e) { banner(e.message); loadDevices(); }
   };
   const muteBtns = ['btnMute', 'btnMuteL'];
@@ -459,40 +537,33 @@
   syncMute();
   $('btnMenu').onclick = () => $('menu').classList.remove('hidden');
   $('btnCloseMenu').onclick = () => $('menu').classList.add('hidden');
-  $('btnSkipSong').onclick = () => { $('menu').classList.add('hidden'); if (!G.winner) { if (!isDemo()) Spotify.pause(); nextRound(); } };
-  $('btnEndGame').onclick = () => {
-    $('menu').classList.add('hidden');
-    if (!isDemo()) Spotify.pause();
-    G = newGame(true); G.players.forEach((p) => p.cards = []); refresh(); Sfx.startBg();
-  };
+  $('btnSkipSong').onclick = () => { $('menu').classList.add('hidden'); if (G.winner === null) nextRound(); };
+  $('btnEndGame').onclick = () => { $('menu').classList.add('hidden'); endGame(); };
 
   // ---------- Start ----------
   async function boot() {
-    try {
-      if (await Spotify.handleRedirect()) banner('Spotify verbunden ✓', 'info', 3000);
-    } catch (e) { banner(e.message); }
+    try { if (await Spotify.handleRedirect()) banner('Spotify verbunden ✓', 'info', 3000); } catch (e) { banner(e.message); }
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
-    if (saved && saved.v === 1) {
-      G = saved;
-      G.settings = { ...defaultSettings(), ...G.settings };
-      if (G.phase !== 'lobby') {
-        $('splashButtons').innerHTML = `<button id="btnResume" class="btn">Spiel fortsetzen</button><button id="btnFresh" class="btn secondary">Neues Spiel</button>`;
-        $('btnResume').onclick = () => enter(true);
-        $('btnFresh').onclick = () => { G = newGame(true); G.players.forEach((p) => p.cards = []); enter(false); };
-      }
-    }
-    $('btnEnter') && ($('btnEnter').onclick = () => enter(false));
+    if (saved && saved.v === 2) { G = saved; G.settings = { ...defaultSettings(), ...G.settings }; }
+    else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
+    if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';
+    $('btnEnter').onclick = enter;
     openRoom();
     show('splash');
   }
-  function enter(resume) {
+  function enter() {
     Sfx.init(); MQ.keepAwake(); entered = true;
-    if (resume) {
-      if (G.phase === 'listen' || G.phase === 'spin') { G.phase = 'listen'; G.cur.buzzer = null; G.cur.cat = null; refresh(); startMusic(); }
-      else refresh();
-    } else { G.phase = 'lobby'; refresh(); Sfx.startBg(); }
-    if (Spotify.connected()) loadDevices();
+    if (G.phase === 'listen' || G.phase === 'spin') {
+      G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null });
+      refresh(); startMusic();
+    } else if (G.phase === 'lobby') { refresh(); Sfx.startBg(); }
+    else refresh();
+    if (Spotify.connected()) {
+      loadDevices();
+      // Stille abspielen, damit die Spotify-App auf dem iPad den ganzen Abend wach bleibt
+      if (!isDemo() && G.phase !== 'listen') musicHold();
+    }
   }
   boot();
 })();
