@@ -60,6 +60,7 @@
     if (m.t === 'hello') { me = { idx: m.idx, color: m.color }; document.body.style.setProperty('--me', m.color); setStatus(true); return; }
     if (m.t === 'st') { S = m; setStatus(true); render(); return; }
     if (m.t === 'ev' && m.k === 'perk') { flash(`${m.icon} Abzeichen: ${m.name}<small>${m.desc}</small>`, 'perk'); try { navigator.vibrate && navigator.vibrate([30, 30, 30]); } catch (e) {} return; }
+    if (m.t === 'ev' && m.k === 'nomissile') { flash('🚀 Keine Rakete – jede Welt gibt eine neue', 'bad'); return; }
     if (m.t === 'ev' && m.k === 'revived') { flash('⛑️ Wiederbelebt!', 'good'); return; }
     if (m.t === 'ev' && m.k === 'dead') {
       const txt = m.by === 'mate' ? 'Vom Partner erwischt! 😅' : m.by === 'self' ? 'Eigener Abpraller … 🙈' : m.by === 'mine' ? 'Auf eine Mine gefahren!' : 'Abgeschossen!';
@@ -92,7 +93,7 @@
     let h = `<header class="ph-top"><div class="row-l"><a class="back-link inline" href="../">←</a><div class="bp-logo">Blechpanzer</div></div><div class="me-tag">P${me.idx + 1}</div></header>`;
     const fm = `<div class="lbl">Schießen (nur auf deinem Handy)</div><div class="segs">${Object.entries(FIRE_MODES).map(([k, v]) => `<button class="seg ${fireMode === k ? 'on' : ''}" data-fire="${k}">${v[0]}</button>`).join('')}</div><p class="muted small">${FIRE_MODES[fireMode][1]}</p>`;
     const snd = `<div class="lbl">Ton am Fernseher</div><div class="segs"><button class="seg ${S.music ? 'on' : ''}" data-set="music" data-v="${S.music ? 0 : 1}">🎵 Musik ${S.music ? 'an' : 'aus'}</button><button class="seg ${S.sfx ? 'on' : ''}" data-set="sfx" data-v="${S.sfx ? 0 : 1}">💥 Effekte ${S.sfx ? 'an' : 'aus'}</button></div>`;
-    const players = `<div class="crew">${[0, 1].map((i) => `<div class="crew-p ${S.names[i] ? 'on' : ''}" style="--pc:${i === 0 ? '#2f6fe4' : '#ef4f9a'}"><span class="dot2"></span>${S.names[i] ? esc(S.names[i]) + (i === me.idx ? ' (du)' : '') : 'frei'}</div>`).join('')}</div>`;
+    const players = `<div class="crew">${[0, 1].map((i) => `<div class="crew-p ${S.names[i] ? 'on' : ''}" style="--pc:${i === me.idx ? S.color : (S.mateColor || '#888')}"><span class="dot2"></span>${S.names[i] ? esc(S.names[i]) + (i === me.idx ? ' (du)' : '') : 'frei'}</div>`).join('')}</div>`;
     if (S.paused) {
       h += `<div class="glass panel"><h2>Pause</h2>${S.why ? `<p class="muted">${esc(S.why)}</p>` : ''}
         ${fm}${snd}
@@ -103,12 +104,13 @@
       const d = ['leicht', 'normal', 'schwer'].map((k) => `<button class="seg ${S.diff === k ? 'on' : ''}" data-set="diff" data-v="${k}">${BP.DIFF_NAMES[k]}</button>`).join('');
       h += `<div class="glass panel">
         <h2>Besatzung</h2>${players}
+        <div class="lbl">Deine Panzerfarbe</div><div class="swatches">${(S.colors || []).map((c) => `<button class="sw ${c === S.color ? 'on' : ''} ${c === S.mateColor ? 'taken' : ''}" style="background:${c}" data-set="color" data-v="${c}"></button>`).join('')}</div>
         <div class="lbl">Schwierigkeit</div><div class="segs">${d}</div>
         <div class="lbl">Eigenbeschuss (Partner &amp; eigene Abpraller)</div>
         <div class="segs"><button class="seg ${S.ff ? 'on' : ''}" data-set="ff" data-v="1">an</button><button class="seg ${!S.ff ? 'on' : ''}" data-set="ff" data-v="0">aus</button></div>
         ${fm}${snd}
         ${S.save > 1 ? `<button class="btn bp-btn wide" data-a="startSave">▶ Weiterspielen ab Mission ${S.save}</button><button class="btn secondary wide" data-a="start">Neues Spiel ab Mission 1</button>` : `<button class="btn bp-btn wide" data-a="start">▶ Spiel starten</button>`}
-        <p class="muted small">Tipp: Handy quer halten. Linker Daumen fährt, rechter Daumen zielt – loslassen oder kurz tippen schießt. Zum Abbrechen den Daumen zurück in die Mitte ziehen.</p>
+        <p class="muted small">Tipp: Handy quer halten. Linker Daumen fährt, rechter Daumen zielt – loslassen oder kurz tippen schießt. Zum Abbrechen den Daumen zurück in die Mitte ziehen. 🚀-Knopf 2 Sekunden halten = Rakete (fliegt durch Wände).</p>
       </div>`;
     } else if (S.phase === 'over') {
       h += `<div class="glass panel"><h2>Game Over</h2><p class="muted">Erreicht: Mission ${S.level}</p>
@@ -148,7 +150,10 @@
     const ammo = Array.from({ length: m.maxB || 5 }, (_, k) => `<i class="${k < m.bullets ? 'on' : ''}"></i>`).join('');
     const ICON = { shield: '🛡️', rapid: '⚡', rubber: '🟢', turbo: '💨' };
     const buffs = (m.shield ? '<span>🛡️</span>' : '') + (m.buffs || []).map(([k, t]) => `<span>${ICON[k] || ''}<small>${t}</small></span>`).join('') + (S.perks || []).map((ic) => `<span class="pk">${ic}</span>`).join('');
-    const key = info + msg + ammo + m.mines + buffs;
+    const key = info + msg + ammo + m.mines + buffs + '|' + S.missiles + '|' + S.charge;
+    $('rocketN').textContent = S.missiles || 0;
+    $('btnRocket').classList.toggle('empty', !S.missiles);
+    $('rocketRing').style.setProperty('--ch', (S.charge || 0) + '%');
     if (key === lastInfo) return;
     lastInfo = key;
     $('padInfo').innerHTML = info;
@@ -248,6 +253,16 @@
   };
   tapBtn($('btnMine'), () => { send({ t: 'mine' }); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} });
   tapBtn($('btnPause'), () => send({ t: 'pause' }));
+  // Rakete: halten zum Laden, loslassen bricht ab
+  (() => {
+    const el = $('btnRocket');
+    const on = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('down'); send({ t: 'charge', on: true }); try { navigator.vibrate && navigator.vibrate(15); } catch (x) {} };
+    const off = (e) => { e.preventDefault(); el.classList.remove('down'); send({ t: 'charge', on: false }); };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('touchcancel', off, { passive: false });
+    if (!('ontouchstart' in window)) { el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', (e) => { if (el.classList.contains('down')) off(e); }); }
+  })();
   // Maus (zum Testen am Rechner)
   if (!('ontouchstart' in window)) {
     const fakeT = (e, id) => ({ changedTouches: [{ identifier: id, clientX: e.clientX, clientY: e.clientY, target: e.target }], type: e.type === 'mouseup' ? 'touchend' : e.type, preventDefault() {} });

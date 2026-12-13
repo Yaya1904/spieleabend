@@ -54,7 +54,7 @@ window.TankAudio = (() => {
     g.gain.exponentialRampToValueAtTime(o.vol || 0.3, t0 + (o.attack || 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f); f.connect(g); g.connect(o.bus || sfxBus);
-    src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+    src.loop = true; src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
   }
   // ---------- Fahrgeräusch (Kettenrasseln + Motor) ----------
   let eng = null;
@@ -81,6 +81,40 @@ window.TankAudio = (() => {
     eng.lfo.frequency.setTargetAtTime(8 + pitch * 14, t, 0.1);
     eng.mot.frequency.setTargetAtTime(44 + pitch * 30, t, 0.1);
     eng.f.frequency.setTargetAtTime(320 + pitch * 260, t, 0.1);
+  }
+  // ---------- Rakete: Ladeton und Fluggeräusch (Dauertöne) ----------
+  let mis = null;
+  function missile(n, charge) {
+    if (!ctx) return;
+    if (!mis) {
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(sfxBus);
+      // Fluggeräusch: Rauschen durch wanderndes Bandpass + tiefes Brummen
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.9;
+      const fg = ctx.createGain(); fg.gain.value = 0; src.connect(f); f.connect(fg); fg.connect(out);
+      const rum = ctx.createOscillator(); rum.type = 'sawtooth'; rum.frequency.value = 70;
+      const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 220;
+      const rg = ctx.createGain(); rg.gain.value = 0; rum.connect(rl); rl.connect(rg); rg.connect(out);
+      // Ladeton: zwei leicht verstimmte Töne, die steigen
+      const c1 = ctx.createOscillator(), c2 = ctx.createOscillator(); c1.type = 'triangle'; c2.type = 'sawtooth';
+      const cl = ctx.createBiquadFilter(); cl.type = 'lowpass'; cl.frequency.value = 1800;
+      const cg = ctx.createGain(); cg.gain.value = 0; c1.connect(cl); c2.connect(cl); cl.connect(cg); cg.connect(out);
+      const trem = ctx.createOscillator(), tg = ctx.createGain(); trem.frequency.value = 9; tg.gain.value = 0; trem.connect(tg); tg.connect(cg.gain);
+      src.start(); rum.start(); c1.start(); c2.start(); trem.start();
+      out.gain.value = 1;
+      mis = { fg, rg, f, rum, cg, c1, c2, tg, trem };
+    }
+    const t = ctx.currentTime, fly = n > 0;
+    mis.fg.gain.setTargetAtTime(fly ? 0.32 : 0, t, 0.08);
+    mis.rg.gain.setTargetAtTime(fly ? 0.18 : 0, t, 0.08);
+    mis.f.frequency.setTargetAtTime(fly ? 700 + 500 * Math.sin(t * 7) : 900, t, 0.05);
+    mis.rum.frequency.setTargetAtTime(fly ? 62 + 10 * Math.sin(t * 5) : 60, t, 0.05);
+    const ch = charge > 0;
+    mis.cg.gain.setTargetAtTime(ch ? 0.05 + charge * 0.08 : 0, t, 0.03);
+    mis.tg.gain.setTargetAtTime(ch ? 0.02 + charge * 0.04 : 0, t, 0.03);
+    mis.c1.frequency.setTargetAtTime(220 + charge * 660, t, 0.03);
+    mis.c2.frequency.setTargetAtTime(223 + charge * 662, t, 0.03);
+    mis.trem.frequency.setTargetAtTime(7 + charge * 16, t, 0.05);
   }
   let lastShot = 0;
   const fx = {
@@ -145,6 +179,24 @@ window.TankAudio = (() => {
     revive() { [60, 64, 67, 72, 76, 79].forEach((m, i) => tone(n(m + 12), 0.22, { type: 'triangle', vol: 0.15, at: i * 0.06 })); },
     perk() { [72, 76, 79, 84].forEach((m, i) => { tone(n(m), 0.5, { type: 'triangle', vol: 0.16, at: i * 0.09 }); tone(n(m + 12), 0.4, { type: 'sine', vol: 0.06, at: i * 0.09 }); }); },
     shieldbreak() { tone(2600, 0.25, { to: 900, type: 'triangle', vol: 0.14 }); noise(0.2, { filter: 'highpass', freq: 3000, vol: 0.12 }); },
+    charge() { tone(330, 0.12, { to: 520, type: 'triangle', vol: 0.12 }); },
+    chargeoff() { tone(520, 0.15, { to: 200, type: 'triangle', vol: 0.1 }); },
+    mlaunch() {
+      // Zischen + dumpfer Abschuss
+      noise(0.9, { filter: 'bandpass', freq: 600, to: 3200, q: 0.7, vol: 0.55, attack: 0.02 });
+      noise(0.25, { filter: 'lowpass', freq: 400, vol: 0.6 });
+      tone(140, 0.4, { to: 45, vol: 0.55 });
+      tone(900, 0.5, { to: 300, type: 'sawtooth', vol: 0.05, at: 0.05 });
+    },
+    mboom() {
+      // großer Einschlag: tiefer Knall, Nachgrollen, Splitter
+      noise(2.2, { freq: 2200, to: 50, vol: 0.6, q: 0.4 });
+      noise(0.5, { filter: 'highpass', freq: 2500, vol: 0.3 });
+      tone(70, 1.6, { to: 22, vol: 0.55 });
+      tone(120, 0.5, { to: 40, vol: 0.4, type: 'triangle' });
+      noise(1.6, { filter: 'lowpass', freq: 300, vol: 0.5, at: 0.15, attack: 0.1 });
+      if (loaded) { hit('timp_2', ctx.currentTime, 0.5, jBus); hit('crash_2', ctx.currentTime + 0.02, 0.45, jBus); hit('bd_3', ctx.currentTime, 0.7, jBus); }
+    },
     hurt() { tone(300, 0.1, { to: 180, type: 'square', vol: 0.1 }); noise(0.08, { filter: 'bandpass', freq: 1200, vol: 0.2 }); },
     bosshit() { tone(160, 0.22, { to: 70, type: 'square', vol: 0.16 }); noise(0.15, { filter: 'bandpass', freq: 900, vol: 0.3 }); tone(1200, 0.05, { type: 'triangle', vol: 0.08 }); },
     bossdown() { fx.blast(); setTimeout(() => fx.blast(), 250); setTimeout(() => fx.won(), 700); },
@@ -457,6 +509,7 @@ window.TankAudio = (() => {
   };
   return {
     init, music, stopMusic, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
+    missile(n, c) { try { missile(n, c); } catch (e) {} },
     play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
     get ready() { return loaded; },
     testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
