@@ -326,7 +326,7 @@
     let h = '';
     const L = LEVELS[S.level];
     if (S.paused) {
-      h = `<div class="card-ov"><h1>Pause</h1><p>${esc(S.pauseWhy || 'Weiter geht’s am Handy.')}</p></div>`;
+      h = `<div class="card-ov"><h1>Pause</h1><p>${esc(S.pauseWhy || 'Weiter: Handy oder ✕ / Options am Controller · △ Mission neu · □ zur Lobby')}</p></div>`;
     } else if (S.phase === 'intro') {
       const w = WORLDS[worldOf(S.level)];
       const cnt = {};
@@ -347,10 +347,10 @@
     } else if (S.phase === 'fail') {
       h = `<div class="card-ov fail"><h1>Mission gescheitert</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> ' + (S.lives === 1 ? 'Leben' : 'Leben') + ' – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
     } else if (S.phase === 'over') {
-      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}</p>${statsTable()}<p class="muted">${S.diff === 'leicht' ? 'Am Handy: „Ab Mission ' + (checkpointOf(S.level) + 1) + ' weiter“ oder neues Spiel.' : 'Alle Leben verbraucht – zurück auf Mission 1. Am Handy neu starten.'}</p></div>`;
+      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}</p>${statsTable()}<p class="muted">${S.diff === 'leicht' ? 'Am Handy oder Controller: □ = ab Mission ' + (checkpointOf(S.level) + 1) + ' weiter, ✕ = neues Spiel, ○ = Lobby.' : 'Alle Leben verbraucht – zurück auf Mission 1. Neu starten am Handy oder mit ✕ am Controller (○ = Lobby).'}</p></div>`;
     } else if (S.phase === 'victory') {
       const mins = Math.round((Date.now() - S.campaign.t0) / 60000);
-      h = `<div class="card-ov win big"><h1>Alle 20 Missionen geschafft! 🏆</h1><p>Spielzeit ${mins} Min · verlorene Leben: ${S.campaign.lostLives}</p>${statsTable()}<p class="muted">Am Handy: neues Spiel starten.</p></div>`;
+      h = `<div class="card-ov win big"><h1>Alle ${LEVELS.length} Missionen geschafft! 🏆</h1><p>Spielzeit ${mins} Min · verlorene Leben: ${S.campaign.lostLives}</p>${statsTable()}<p class="muted">Neues Spiel am Handy oder mit ✕ am Controller.</p></div>`;
     }
     o.innerHTML = h;
     o.classList.toggle('hidden', !h);
@@ -378,14 +378,14 @@
     $('lFF').textContent = S.ff ? 'an' : 'aus';
     $('slots').innerHTML = [0, 1].map((i) => {
       const p = S.players[i];
-      return `<div class="slot ${p ? 'on' : ''}" style="--pc:${E.PLAYER_COLORS[i]}">${tankIcon(p ? E.PLAYER_COLORS[i] : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? 'bereit' : 'getrennt') : 'wartet auf Handy …'}</span></div></div>`;
+      return `<div class="slot ${p ? 'on' : ''}" style="--pc:${E.PLAYER_COLORS[i]}">${tankIcon(p ? E.PLAYER_COLORS[i] : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? (isPad(p) ? '🎮 bereit' : '📱 bereit') : 'getrennt') : 'Handy scannen oder ✕ am Controller'}</span></div></div>`;
     }).join('');
     const got = new Set(); S.players.forEach((p) => p.perks.forEach((k) => got.add(k)));
     $('perkList').innerHTML = Object.entries(E.PERKS).map(([k, P]) => got.has(k)
       ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>`
       : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('');
     const sv = loadSave();
-    $('saveInfo').textContent = sv && sv.level > 0 ? 'Gespeicherter Fortschritt: Mission ' + (sv.level + 1) + ' (am Handy „Weiterspielen“)' : '';
+    $('saveInfo').textContent = sv && sv.level > 0 ? 'Gespeicherter Fortschritt: Mission ' + (sv.level + 1) + ' (am Handy „Weiterspielen“ oder □ am Controller)' : '';
   }
   function renderAll() {
     if (S.phase === 'lobby') renderLobby();
@@ -420,6 +420,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     let dt = Math.min(0.1, (now - last) / 1000); last = now;
+    pollPads(now);
     if (S.phase === 'splash' || S.phase === 'lobby') { A.engine(0, 0); return; }
     if (DEBUG) debugInput();
     phaseTick(dt);
@@ -493,14 +494,14 @@
           checkPerks(); hudDirty = true; break;
         }
         case 'revive': {
-          A.play('revive');
+          A.play('revive'); rumble(ev.p, 0.5, 0.8, 250);
           const a = S.players[ev.by], b = S.players[ev.p];
           if (a && b) toast(`⛑️ <b style="color:${E.PLAYER_COLORS[ev.by]}">${esc(a.name)}</b> hat <b style="color:${E.PLAYER_COLORS[ev.p]}">${esc(b.name)}</b> wiederbelebt!`);
           const o = b && online.get(b.pid); if (o) send(o.conn, { t: 'ev', k: 'revived' });
           checkPerks(); hudDirty = true; break;
         }
         case 'pdead': {
-          A.play('pdead');
+          A.play('pdead'); rumble(ev.p, 1, 1, 450);
           const p = S.players[ev.p], o = p && online.get(p.pid);
           if (o) send(o.conn, { t: 'ev', k: 'dead', by: ev.by });
           hudDirty = true; break;
@@ -511,6 +512,108 @@
     if (game && S.phase === 'play') { const left = game.tanks.filter((t) => t.alive && t.team === 'e').length; A.setIntense(left === 1 && game.enemyCount > 1); }
     if (hudDirty) { hud(); }
   }
+
+  // ---------- PS5-/Xbox-Controller direkt am iPad/Mac (Gamepad API) ----------
+  // Standard-Belegung: 0 ✕, 1 ○, 2 □, 3 △, 4 L1, 5 R1, 6 L2, 7 R2, 9 Options, 14 ◀, 15 ▶
+  const pads = {};
+  const padPid = (idx) => 'pad' + idx;
+  const isPad = (p) => p && String(p.pid).startsWith('pad');
+  function gpFor(i) {
+    const p = S.players[i]; if (!isPad(p) || !navigator.getGamepads) return null;
+    return navigator.getGamepads()[+String(p.pid).slice(3)] || null;
+  }
+  function rumble(i, strong, weak, ms) {
+    try { const gp = gpFor(i), va = gp && gp.vibrationActuator; if (va && va.playEffect) va.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) {}
+  }
+  function stick(x, y) {
+    const m = Math.hypot(x, y), dz = 0.18;
+    if (m < dz) return [0, 0, 0];
+    const k = Math.min(1, (m - dz) / (1 - dz)) / m;
+    return [x * k, y * k, Math.min(1, (m - dz) / (1 - dz))];
+  }
+  function padJoin(idx) {
+    const pid = padPid(idx);
+    // freien oder getrennten Platz übernehmen
+    let i = S.players.findIndex((p) => !online.has(p.pid));
+    if (i >= 0) S.players[i].pid = pid;
+    else if (S.players.length < 2 && S.phase === 'lobby') { S.players.push({ pid, name: 'Spieler ' + (S.players.length + 1), stats: newStats(), perks: [] }); i = S.players.length - 1; }
+    else return;
+    online.set(pid, { conn: null, seen: Date.now(), pad: true });
+    inputs[i].s = -1;
+    A.play('join'); rumble(i, 0.4, 0.6, 180);
+    if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = '';
+    renderAll();
+  }
+  function pollPads(now) {
+    if (!navigator.getGamepads) return;
+    let list; try { list = navigator.getGamepads(); } catch (e) { return; }
+    for (const gp of list) {
+      if (!gp || gp.connected === false) continue;
+      const st = pads[gp.index] || (pads[gp.index] = { prev: [], nextFire: 0 });
+      const pr = gp.buttons.map((b) => !!(b && (b.pressed || b.value > 0.5)));
+      const old = st.prev; st.prev = pr;
+      const btn = (b) => !!pr[b], down = (b) => pr[b] && !old[b];
+      const pid = padPid(gp.index), i = pIdx(pid);
+      if (i >= 0) {
+        const o = online.get(pid);
+        if (o) o.seen = Date.now();
+        else { online.set(pid, { conn: null, seen: Date.now(), pad: true }); if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = ''; renderAll(); }
+      }
+      const ph = S.phase;
+      if (ph === 'splash') { if (down(0) || down(9)) $('btnEnter').click(); continue; }
+      if (i < 0) { if (down(0) && (ph === 'lobby' || S.players.some((p) => !online.has(p.pid)))) padJoin(gp.index); continue; }
+      if (ph === 'lobby') {
+        if (down(9)) startCampaign(0);
+        else if (down(2) && (loadSave() || {}).level > 0) handlePad(i, { t: 'start', from: 'save' });
+        else if (down(14) || down(15)) {
+          const ks = Object.keys(E.DIFF), k = ks.indexOf(S.diff);
+          S.diff = ks[(k + (down(15) ? 1 : ks.length - 1)) % ks.length]; localStorage.setItem('bp_diff', S.diff); A.play('beep'); renderAll();
+        } else if (down(3)) { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); A.play('beep'); renderAll(); }
+        else if (down(1)) { S.players.splice(i, 1); online.delete(pid); renderAll(); }
+        continue;
+      }
+      if (ph === 'over' || ph === 'victory') {
+        if (down(0) || down(9)) startCampaign(0);
+        else if (down(2) && ph === 'over' && S.diff === 'leicht') startCampaign(checkpointOf(S.level), true);
+        else if (down(1)) toLobby();
+        continue;
+      }
+      if (ph !== 'play' && ph !== 'intro') continue;
+      if (S.paused) {
+        if (down(9) || down(0)) { S.paused = false; S.pauseWhy = ''; renderAll(); }
+        else if (down(3)) { S.paused = false; startLevel(S.level); }
+        else if (down(2)) toLobby();
+        continue;
+      }
+      if (down(9)) { S.paused = true; S.pauseWhy = ''; A.play('beep'); renderAll(); continue; }
+      if (!game || i >= game.players.length) continue;
+      const ax = gp.axes || [];
+      const [mx, my] = stick(ax[0] || 0, ax[1] || 0);
+      const [rx, ry, rm] = stick(ax[2] || 0, ax[3] || 0);
+      const aiming = rm > 0.3;
+      inputs[i].aiming = aiming;
+      game.setInput(i, mx, my, aiming ? Math.atan2(ry, rx) : undefined);
+      if (ph === 'play') {
+        const fireBtn = btn(7) || btn(5);
+        if (fireBtn && (!st.held || now >= st.nextFire)) { // drücken = Schuss, halten = Dauerfeuer
+          if (game.fire(i)) rumble(i, 0.15, 0.35, 60);
+          st.nextFire = now + 320;
+        }
+        st.held = fireBtn;
+        if (down(4) || down(6)) game.layMine(i);
+      }
+    }
+  }
+  function handlePad(i, m) { // gleiche Wege wie das Handy
+    const fake = { open: false };
+    const pid = S.players[i].pid, o = online.get(pid);
+    if (o) { o.conn = fake; handle(fake, m); o.conn = null; }
+  }
+  addEventListener('gamepadconnected', (e) => { if (S.phase === 'lobby') { toast(`🎮 Controller verbunden – <b>✕</b> drücken zum Mitspielen`); } });
+  addEventListener('gamepaddisconnected', (e) => {
+    const pid = padPid(e.gamepad.index); delete pads[e.gamepad.index];
+    if (online.has(pid)) { online.delete(pid); lostPlayer(pid); }
+  });
 
   // ---------- Debug: Tastatur/Maus für P1 am Rechner ----------
   const keys = new Set();
