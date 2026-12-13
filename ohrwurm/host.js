@@ -9,7 +9,7 @@
   // ---------- Zustand ----------
   function fixSettings(st) { const old = !st || st.sv !== 2; st = { ...defaultSettings(), ...st }; if (old) { st.sv = 2; st.start = 'rand'; } st.decades = (st.decades || []).filter((d) => DECADES.includes(d)); if (!st.decades.length) st.decades = DECADES.slice(); return st; }
   const defaultSettings = () => ({ sv: 2, target: 10, start: 'rand', lang: 'all', decades: DECADES.slice(), demo: false });
-  const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, fastest: null });
+  const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, lost: 0, fastest: null });
   let G = null;
   G = newGame();
   function newGame(keepPlayers) {
@@ -109,6 +109,7 @@
       case 'judge': if (canJudge()) judge(!!m.ok, me); return;
       case 'steal': if (G.phase === 'stealOffer' && c.offer === me) steal(me); return;
       case 'nosteal': if (G.phase === 'stealOffer' && c.offer === me) reveal(); return;
+      case 'undo': if (G.phase === 'stealOffer' && c.offer === me) undoWrong(); return;
       case 'sel': if (G.phase === 'place' && me === c.answerer) { c.sel = m.g | 0; refresh(); } return;
       case 'place': if (G.phase === 'place' && me === c.answerer) place(m.g | 0); return;
       case 'giveup': if (G.phase === 'listen') { c.giveup = true; reveal(); } return;
@@ -200,7 +201,7 @@
     G.round++;
     G.cur = { sid, uri: '', img: '', status: 'loading', err: '', pos0: 0, t0: Date.now(), posAtBuzz: null,
       buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null, orig: false,
-      answerOk: null, sel: null, placeOk: null, giveup: false };
+      answerOk: null, sel: null, placeOk: null, giveup: false, lost: null };
     G.phase = 'listen';
     Sfx.stopBg();
     refresh();
@@ -265,12 +266,26 @@
     }
     st.wrong++;
     if (isSteal) G.players[a].joker = false; // Klau daneben -> Joker für dieses Spiel weg
+    else {
+      // Strafe für falsche Antwort: neueste Karte abgeben (die Startkarte bleibt)
+      const p = G.players[a];
+      if (p.cards.length > 1) { c.lost = { p: a, sid: p.cards.pop() }; st.lost = (st.lost || 0) + 1; }
+    }
     c.answerOk = false;
     Sfx.play('bad');
     // Darf der Bewerter klauen? (Joker vorhanden, in dieser Runde noch nicht geklaut, Lösung nicht angesehen)
     const canSteal = !solo() && judgeIdx !== a && G.players[judgeIdx].joker && !c.stealers.includes(judgeIdx) && !c.peeked.includes(judgeIdx);
     if (canSteal) { c.offer = judgeIdx; G.phase = 'stealOffer'; refresh(); }
     else reveal();
+  }
+  // Versehentlich „Falsch“ gedrückt: im Klau-Angebot zurück zu „doch richtig“
+  function undoWrong() {
+    const c = G.cur, a = c.answerer, p = G.players[a], st = p.stats;
+    st.wrong--; st.right++;
+    if (c.stealers.includes(a)) { p.joker = true; st.stealOk++; }
+    if (c.lost && c.lost.p === a) { p.cards.push(c.lost.sid); st.lost--; c.lost = null; }
+    c.offer = null; c.answerOk = true; c.sel = null;
+    Sfx.play('good'); G.phase = 'place'; Sfx.startBg(); refresh();
   }
   function steal(i) {
     const c = G.cur;
@@ -310,10 +325,14 @@
     const c = G.cur, nm = (i) => html ? `<b style="color:${G.players[i].color}">${esc(G.players[i].name)}</b>` : G.players[i].name;
     if (c.giveup || c.answerer === null) return 'Keiner wusste es';
     const thief = c.stealers.length && c.stealers[c.stealers.length - 1] === c.answerer;
-    if (c.placeOk) return `${thief ? 'Geklaut! ' : ''}${nm(c.answerer)} ordnet richtig ein und bekommt die Karte`;
-    if (c.placeOk === false) return `${nm(c.answerer)} hat falsch eingeordnet – Karte weg`;
-    if (thief) return `Klau daneben – ${nm(c.answerer)} verliert den Klau-Joker`;
-    return `${nm(c.answerer)} lag leider falsch`;
+    if (c.placeOk) return `${thief ? 'Geklaut! ' : ''}${nm(c.answerer)} ordnet richtig ein und bekommt die Karte` + lostText(nm);
+    if (c.placeOk === false) return `${nm(c.answerer)} hat falsch eingeordnet – Karte weg` + lostText(nm);
+    if (thief) return `Klau daneben – ${nm(c.answerer)} verliert den Klau-Joker` + lostText(nm);
+    return `${nm(c.answerer)} lag leider falsch` + lostText(nm);
+  }
+  function lostText(nm) {
+    const l = G.cur.lost, s = l && song(l.sid);
+    return s ? ` · ${nm(l.p)} gibt die Karte „${s.t}“ (${s.y}) ab` : '';
   }
   function statRows() {
     return G.players.map((p) => ({
@@ -474,17 +493,16 @@
   }
   function bigCard(s, c) {
     return `<div class="big-card pop">${c.img ? `<img class="cv" src="${esc(c.img)}" alt="">` : '<div class="cv ph">♪</div>'}
-      <div class="meta"><div class="yr">${s.y}</div><div class="ti">${esc(s.t)}</div><div class="ar">${esc(s.a)}</div>
-      <div class="muted small">${MQ.kindText(s.k)}</div></div></div>`;
+      <div class="meta"><div class="yr">${s.y}</div><div class="ti">${esc(s.t)}</div><div class="ar">${esc(s.a)}</div></div></div>`;
   }
   function statsTable() {
     const rows = statRows().sort((a, b) => b.cards - a.cards);
     const fmt = (ms) => ms === null ? '–' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
     const pct = (a, b) => b ? Math.round((a / b) * 100) + ' %' : '–';
-    return `<table class="stats glass"><thead><tr><th>Spieler</th><th>Karten</th><th>Gebuzzert</th><th>Antworten richtig</th><th>Einordnen richtig</th><th>Geklaut</th><th>Schnellster Buzz</th></tr></thead><tbody>
+    return `<table class="stats glass"><thead><tr><th>Spieler</th><th>Karten</th><th>Gebuzzert</th><th>Antworten richtig</th><th>Einordnen richtig</th><th>Geklaut</th><th>Karten abgegeben</th><th>Schnellster Buzz</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><b style="color:${r.color}">${esc(r.name)}</b></td><td class="big">${r.cards}</td><td>${r.buzz}</td>
         <td>${r.right}/${r.right + r.wrong} <span class="muted">(${pct(r.right, r.right + r.wrong)})</span></td>
-        <td>${r.placeOk}/${r.placeOk + r.placeBad}</td><td>${r.stealOk}/${r.steals}${r.joker ? '' : ' <span class="muted">(Joker weg)</span>'}</td><td>${fmt(r.fastest)}</td></tr>`).join('')}
+        <td>${r.placeOk}/${r.placeOk + r.placeBad}</td><td>${r.stealOk}/${r.steals}${r.joker ? '' : ' <span class="muted">(Joker weg)</span>'}</td><td>${r.lost || 0}</td><td>${fmt(r.fastest)}</td></tr>`).join('')}
     </tbody></table>`;
   }
   function confetti() {
@@ -550,6 +568,7 @@
     if (saved && saved.v === 2) G = saved;
     else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
     G.settings = fixSettings(G.settings);
+    if (G.cur && G.cur.cat === 'kind') G.cur.cat = 'both'; // alte Kategorie aus gespeicherten Spielen
     if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';
     $('btnEnter').onclick = enter;
     openRoom();

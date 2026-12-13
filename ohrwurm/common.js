@@ -4,7 +4,7 @@ window.MQ = (() => {
   const CATS = [
     { id: 'title', name: 'Titel', icon: '🎵', hint: 'Nenne den Songtitel' },
     { id: 'artist', name: 'Interpret', icon: '🎤', hint: 'Nenne den Interpreten' },
-    { id: 'kind', name: 'Solo oder Band', icon: '👥', hint: 'Solo-Künstler oder Band/Gruppe?' },
+    { id: 'both', name: 'Titel + Interpret', icon: '🎯', hint: 'Nenne Titel UND Interpret' },
     { id: 'sing', name: 'Weitersingen', icon: '🎙️', hint: 'Sing den Song weiter!' },
   ];
   const COLORS = ['#ff3d8b', '#22d3ee', '#fbbf24', '#a3e635'];
@@ -38,7 +38,7 @@ window.MQ = (() => {
     switch (cat) {
       case 'title': return '„' + s.t + '“';
       case 'artist': return s.a;
-      case 'kind': return kindText(s.k) + ' (' + s.a + ')';
+      case 'both': return '„' + s.t + '“ von ' + s.a;
       case 'sing': return '„' + s.t + '“ von ' + s.a;
     }
     return '';

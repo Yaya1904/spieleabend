@@ -132,7 +132,8 @@
         if (isMe && !s.judge) {
           h = `${scores}<div class="center grow">${thief ? '<div class="steal-badge">🃏 Du klaust!</div>' : ''}<div class="cat-big pop">${cat.icon}<div>${cat.name}</div></div>
             <p class="hint">${cat.id === 'sing' ? 'Sing den Song weiter!' : esc(cat.hint) + ' – sag es laut!'}</p>
-            <p class="muted">${s.players.length === 2 ? nm(1 - s.me) + ' bewertet deine Antwort.' : 'Die anderen bewerten deine Antwort.'}</p></div>`;
+            <p class="muted">${s.players.length === 2 ? nm(1 - s.me) + ' bewertet deine Antwort.' : 'Die anderen bewerten deine Antwort.'}</p>
+            ${!thief && me.count > 1 ? '<p class="muted small">⚠️ Falsch = deine neueste Karte ist weg</p>' : ''}</div>`;
         } else {
           const j = s.judge;
           const sol = j.peeked
@@ -154,7 +155,8 @@
             <p>Du darfst selbst antworten: <b>${cat.icon} ${cat.name}</b>.</p>
             <p class="muted small">Richtig → du ordnest den Song bei dir ein und behältst den Joker.<br>Falsch → dein Klau-Joker ist für dieses Spiel weg.</p>
             <button class="btn wide" data-a="steal">🃏 Ja, ich klaue!</button>
-            <button class="btn secondary wide" data-a="nosteal">Nein, auflösen</button></div>`;
+            <button class="btn secondary wide" data-a="nosteal">Nein, auflösen</button>
+            <button class="btn small secondary" data-a="undo">↩ Vertippt – war doch richtig</button></div>`;
         } else {
           h = `${scores}<div class="center grow"><h2>${nm(s.offer)} überlegt zu klauen …</h2><div class="spinner"></div></div>`;
         }
@@ -187,7 +189,7 @@
           <div class="stat-cards">${rows.map((r) => `<div class="glass stat-card" style="--c:${r.color}"><div class="sc-head"><b style="color:${r.color}">${esc(r.name)}</b><span class="big">${r.cards} 🎵</span></div>
             <div class="sc-grid"><span>Gebuzzert</span><b>${r.buzz}</b><span>Antworten richtig</span><b>${r.right}/${r.right + r.wrong}</b>
             <span>Einordnen richtig</span><b>${r.placeOk}/${r.placeOk + r.placeBad}</b><span>Geklaut</span><b>${r.stealOk}/${r.steals}</b>
-            <span>Schnellster Buzz</span><b>${fmt(r.fastest)}</b></div></div>`).join('')}</div>
+            <span>Karten abgegeben</span><b>${r.lost || 0}</b><span>Schnellster Buzz</span><b>${fmt(r.fastest)}</b></div></div>`).join('')}</div>
           <button class="btn wide" data-a="again">Nochmal spielen</button>
           <button class="btn secondary wide" data-a="end">Zurück zur Lobby</button></div>`;
         break;
