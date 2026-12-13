@@ -427,7 +427,7 @@
   window.onYouTubeIframeAPIReady = () => {
     yt = new YT.Player('ytPlayer', {
       width: 320, height: 180, videoId: 'GpnZcQe7Ops',
-      host: 'https://www.youtube-nocookie.com',
+      host: 'https://www.youtube.com', // youtube.com statt nocookie: nur so greift ein YouTube-Premium-Login (keine Werbung)
       playerVars: { playsinline: 1, controls: 1, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3, start: 60 },
       events: {
         onReady: () => { ytReady = true; renderAudioPanel(); },
