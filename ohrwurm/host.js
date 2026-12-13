@@ -140,7 +140,7 @@
       stolen: c ? c.stealers.length > 0 : false, offer: c ? c.offer : null,
     };
     if (G.phase === 'lobby') {
-      v.settings = G.settings; v.pool = pool().length;
+      const pl = pool(); v.settings = G.settings; v.pool = pl.length; v.fresh = pl.filter((x) => !played.has(x.id)).length;
     }
     if (G.phase === 'listen') { v.status = c.status; v.err = c.err || ''; }
     if (G.phase === 'answer' && (i !== c.answerer || solo())) {
@@ -171,18 +171,32 @@
     const T = window.MQ_TRACKS || {}, baked = Object.keys(T).length > 0 && !isDemo();
     return MQ.songs.filter((s) => (!baked || T[s.id]) && st.decades.includes(Math.floor(s.y / 10) * 10) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
   }
+  // Gespielte Songs merken (über alle Partien hinweg), damit sich nichts wiederholt,
+  // bis die aktuelle Auswahl einmal komplett durch ist.
+  const PLAYED_KEY = 'mq_played';
+  const played = new Set(JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]'));
+  function markPlayed(id) { played.add(id); try { localStorage.setItem(PLAYED_KEY, JSON.stringify([...played])); } catch (e) {} }
+  function freshDeck() {
+    const inUse = new Set(G.players.flatMap((p) => p.cards));
+    const ids = pool().map((s) => s.id).filter((id) => !inUse.has(id));
+    let fresh = ids.filter((id) => !played.has(id));
+    if (fresh.length < 30) { ids.forEach((id) => played.delete(id)); fresh = ids; } // alles gehört -> von vorn
+    return MQ.shuffle(fresh);
+  }
   function drawSong() {
     if (!G.deck.length) {
-      const inUse = new Set(G.players.flatMap((p) => p.cards));
-      G.deck = MQ.shuffle(pool().map((s) => s.id).filter((id) => !inUse.has(id)));
+      G.deck = freshDeck();
       if (!G.deck.length) return null;
     }
-    return G.deck.pop();
+    const id = G.deck.pop();
+    markPlayed(id);
+    return id;
   }
   function startGame() {
     if (!G.players.length) return;
     if (pool().length < G.players.length * 2 + 5) return banner('Zu wenige Songs für diese Auswahl – bitte mehr Jahrzehnte wählen.');
-    G.deck = MQ.shuffle(pool().map((s) => s.id));
+    G.players.forEach((p) => { p.cards = []; });
+    G.deck = freshDeck();
     G.players.forEach((p) => { p.cards = [drawSong()]; p.joker = true; p.stats = freshStats(); });
     G.winner = null; G.round = 0; G.startedAt = Date.now();
     Sfx.stopBg();
@@ -390,7 +404,7 @@
     seg('segTarget', String(st.target)); seg('segStart', st.start); seg('segLang', st.lang);
     $('chipsDecades').innerHTML = DECADES.map((d) => `<button class="chip ${st.decades.includes(d) ? 'on' : ''}" data-d="${d}">${String(d).slice(2)}er</button>`).join('');
     $('chipsDecades').querySelectorAll('.chip').forEach((b) => b.onclick = () => setSetting('decade', b.dataset.d));
-    $('songCount').textContent = pool().length + ' Songs in der Auswahl';
+    { const pl = pool(); $('songCount').textContent = pl.length + ' Songs in der Auswahl · ' + pl.filter((x) => !played.has(x.id)).length + ' noch nicht gehört'; }
     $('chkDemo').checked = !!st.demo;
     $('btnStart').disabled = ps.length < 1;
     $('btnStart').textContent = ps.length ? 'Spiel starten (oder auf dem Handy)' : 'Warte auf Spieler …';

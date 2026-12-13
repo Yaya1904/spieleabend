@@ -105,7 +105,7 @@
             <div class="set-row"><span>Song startet</span>${segRow('start', st.start, [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']])}</div>
             <div class="set-row"><span>Songs</span>${segRow('lang', st.lang, [['all', 'alle'], ['de', 'deutsch'], ['int', 'internat.']])}</div>
             <div class="set-row col"><span>Jahrzehnte</span><div class="chips">${DECADES.map((d) => `<button class="chip ${st.decades.includes(d) ? 'on' : ''}" data-set="decade" data-v="${d}">${String(d).slice(2)}er</button>`).join('')}</div></div>
-            <div class="muted small">${s.pool} Songs · ${s.demo ? 'ohne Musik (Spotify am iPad nicht verbunden)' : 'Musik über Spotify'}</div>
+            <div class="muted small">${s.pool} Songs${s.fresh != null ? ' (' + s.fresh + ' noch nicht gehört)' : ''} · ${s.demo ? 'ohne Musik (Spotify am iPad nicht verbunden)' : 'Musik über Spotify'}</div>
           </div>
           <button class="btn wide" data-a="start">Spiel starten</button></div>`;
         break;
