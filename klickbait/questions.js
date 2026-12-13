@@ -212,3 +212,71 @@ window.KB_AUDIO = [
   ['aKY2mnyw9zg', 'tanzverbot', 'Zahnlückenjonny'],
   ['C_mndbMCzU8', 'spacefrogs', 'Brokkoli'],
 ];
+
+// ---------- Update Dez. 2026: aktuellere und schwerere Inhalte ----------
+(() => {
+  const moreFakes = {
+    mexify: ['VERSTECKEN Im XXL BAUMARKT!', 'Nachts ALLEIN im größten Freizeitpark Deutschlands!', 'Aus 100 Schichten KLEBEBAND Ausbrechen! Wer ist Schneller?', '5 YouTuber Verstecken sich vor einem Polizeihund', 'VERSTECKEN Im Flughafen!'],
+    bastighg: ['ICH SPIELE 24 STUNDEN SKYBLOCK OHNE PAUSE (wirklich...)', 'JEDER SCHRITT = RANDOM BLOCK', 'ICH BIN MIT REEZE AUF EINER INSEL GEFANGEN... (hilfe)', 'ICH VERSUCHE MINECRAFT OHNE SPRINGEN DURCHZUSPIELEN (mal wieder...)', 'ICH HABE ALLE BOSSE GLEICHZEITIG GESPAWNT (XXL PROJEKT)'],
+    fritz: ['🇳🇴 800km mit dem Fahrrad durch Norwegen - Ultra Bikepacking - Der Film', 'Baltic Gravel Race - 900 km Ultra Cycling Doku', '48H Biwak mit Mattin - Kanu, Gewitter, Hängematte', 'Ich baue eine Sauna ins Bushcraft Lager!', '24 Stunden auf einer Gletscherinsel'],
+    eligella: ['ICH HOLE MEINEN LAMBORGHINI URUS AB! 😍 ERSTE FAHRT MIT MELINA 🏎', 'TEAM ELI VS TEAM SIDNEY!🏆 VERSTECKEN IM EINKAUFSZENTRUM mit Mert & Co.🔥', 'WER ZULETZT DIE HAND VOM AUTO NIMMT, GEWINNT ES!😱💸', 'DAS SCHLECHTESTE CREWMATE DUO ALLER ZEITEN?!😭 Among Us mit Danny & Co.🔥', 'MELINA BESTIMMT 24 STUNDEN MEIN LEBEN!😳😂'],
+    reallifeguys: ['Wir bauen eine Badewanne mit Jetantrieb!', 'Vom SCHROTT-TRAKTOR zum schnellsten Rasenmäher der Welt', 'Wir bauen ein U-Boot aus einem Öltank!', 'Holz vs. Pappe: Wer baut das schnellere Boot?', 'Wir verwandeln einen Bus in eine Achterbahn'],
+    survivalmattin: ['FLUCHTHÜTTE bekommt eine SAUNA am See | Survival Mattin', 'Mit UNIMOG durch den WINTER zur FLUCHTHÜTTE | Survival Mattin', 'Wir bauen einen ERDKELLER für den Winter | Survival Mattin', '72h OHNE STROM in Schweden - Wintertest | Survival Mattin', 'NEUER Brunnen für die FLUCHTHÜTTE | Survival Mattin'],
+    otto: ['Die Höllenwoche | Otto bei der GSG 9 | Folge 1', 'AUSGESETZT in Alaska: 7 Tage allein im Bärengebiet 🇺🇸 | Otto Alone | Folge 1', 'CATCH ME - Wir werden von einer Hundestaffel gejagt', '7 Tage Ausgesetzt In Der Wüste | Adventure Buddies 4 | F1', 'Orientierung ohne Karte | Otto beim KSK | Folge 5'],
+    rumathra: ['Wer ist der DÜMMSTE Streamer?! | Most Scuffed feat. @Papaplatte @Reeze und mehr!', 'Endlich ein EIGENES SPIEL?! | Most Scuffed Golf Update 8', 'Wir kochen mit Tim Mälzer?! | feat. @Reeze', 'Ist Australien eine Insel?! | Most Scuffed #6', 'Das TEUERSTE Experiment bisher?! | KI Portfolio Update'],
+    sidney: ['MEINE 2 MIO€ VILLA IN DUBAI ROOMTOUR!😱😍', '48H AMSTERDAM!🇳🇱 Vlog w/ Eli, Willy, Kalle & Co😂', 'WIR WURDEN AUS DEM CLUB GEWORFEN..😂😭 10 Idioten in MÜNCHEN unterwegs🎥', 'SOWAS HABE ICH NOCH NIE GETRUNKEN!🤤 Berlin Foodspot Video😋', 'ELI UND WILLY durften MICH UMSTYLEN..🙄😂'],
+    aditotoro: ['1 Tag nur RÜCKWÄRTS Schlittschuhlaufen (alles tut weh)', 'Wir testen jede RUTSCHE im Alpamare 🌊', 'Den TEUERSTEN Weihnachtsmarkt der SCHWEIZ testen 🇨🇭🎄', 'ADITOTORO x PAULOMUC - Raclette (Official Video)', 'SKIFAHREN IM BILLIGSTEN SKIGEBIET EUROPAS 🇨🇭'],
+    kaylashyx: ['Influencer Entschuldigungs-Videos schauen und bewerten', 'ICH RANKE RED FLAGS ÜBER MÄNNER', 'Reden wir über Pick-Me-Girls', 'Kayla Shyx - november (Official Music Video)', 'Warum alle plötzlich Podcasts machen'],
+    juliabeautx: ['24h nur Kantinenessen mit @rewinside 🍽', 'WER KOCHT BESSER? Episode 5 mit @Joey\'s Jungle (wir eskalieren)', '7 Tage nur Rezepte aus den 90ern testen', 'Bodenloses WER BIN ICH❓mit @Kayla Shyx', 'Das schlimmste ESCAPE ROOM jemals mit @rewinside'],
+    zarbex: ['MÜNCHEN TINDER am MARIENPLATZ gerät AUẞER KONTROLLE', 'ZARBEX & SCHRADIN machen PRAKTIKUM bei der FEUERWEHR 🚒', 'DEUTSCHE RENTNER am LIMIT! | Zarbex reagiert auf Best of Dashcam', 'Wir ÖFFNEN einen VERLASSENEN CONTAINER aus Polen', 'TRÜMMERTRUPP TOUR NACH MALLORCA (alles geht schief)'],
+    danergy: ['APT. in 10 STYLES ft. Phil Laude 🤘🏽', 'Danergy - TRYMACS DISSTRACK (Official Video)', '15 Youtube Songs Mashup (Knossi, Katja, Apored, ...)', 'SONGS ERRATEN mit Shirin David + MASHUP !!', 'MINECRAFT SONG (Official Music Video) by DANERGY'],
+    marcgebauer: ['Rolex Preise raten mit Knossi 💸', 'KNOSSIS Uhrenkollektion 2025', 'Wir besuchen die TEUERSTE UHRENMESSE der WELT!', 'MY NEW LAMBORGHINI 🤩', 'Zu Gast bei BUSHIDO ➕ 15 neue Luxusuhren'],
+    papaplatte: ['Wir mussten 24 Stunden Werbung schauen…', 'Ich roaste eure SCHLIMMSTEN Lebensläufe...', 'Wenn ich LACHE, kaufe ich euch ALLES! (Weihnachts-Edition)'],
+    dave: ['Ich habe eine Ruine in Portugal gekauft 🏚️ - F01', 'Der Dachstuhl ist fertig! 🚧 - F21', 'Ich fahre mit einem umgebauten Smart über die Alpen 🏔️'],
+    marcant: ['DEBATE ME auf dem größten Volksfest Sachsens... 💀', 'Ich war beim Parteitag... 😳', 'Robert Marc Lehmann vs. 10 Jäger...😳'],
+    tomatolix: ['1 Tag Notaufnahme - So ist es wirklich!', 'Auf Streife am Hamburger Hafen', '24 Stunden auf einem Kreuzfahrtschiff für Senioren'],
+    inscope21: ['Nicht schon wieder, Lola...', 'Ist ihm zu peinlich...', 'Wenn sie so deine Hand nimmt:'],
+    knossi: ['MUTTI & LIA testen MEINE NEUE SHOW! 😂 | Knossi Reaktion', 'Lorenz Büffel & Knossi - Partyboot (Offizielles Musikvideo)', 'DAS GROẞE OSTER-CHAOS mit KNOSSI & MUTTI! 💀😂'],
+    trymacs: ['😍🔥Das TEUERSTE DISPLAY aller Zeiten! - 25 Jahre Set | Trymacs', '😨😍Ich mach ein PRAKTIKUM beim FC St. Pauli! - Behind the Scenes | Trymacs', '🤣😂SCHLECHTESTES IDLE GAME! - Insel von Müll befreien! - SO DUMM lustig!'],
+    handofblood: ['Dieser Pass ist GEFÄLSCHT | Border Night Shift', 'Ich eröffne ein Hotel (für Geister)', 'Das GRUSELIGSTE Horrorgame 2026! | Basement 3'],
+    dagibee: ['96h in Dubai - Formel 1 VLOG✨🏁 | Dagi', 'HOT YOGA bei 42°C 🥵 - Week full of Fitness - Tag 3 | Dagi', '"Wir hören auf." - Die letzte Podcastfolge ❤️‍🩹 | Dagi'],
+  };
+  Object.entries(moreFakes).forEach(([k, arr]) => { window.KB_FAKES[k] = (window.KB_FAKES[k] || []).concat(arr); });
+
+  window.KB_TRIVIA.push(
+    // Dramen 2023–2026
+    { id: 'd25', c: 'drama', q: 'Welche YouTuberin veröffentlichte 2023 das Video „Was wirklich bei Rammstein Afterpartys passiert“?', a: ['Kayla Shyx', 'Alicia Joe', 'Julia Beautx', 'Sophie Passmann'], i: 'Laut YouTube das Top-Trending-Video 2023 in Deutschland.' },
+    { id: 'd26', c: 'drama', q: 'Welche Firma, an der Knossi beteiligt war, geriet Ende 2025 durch ein Enthüllungsvideo von RobBubble in die Kritik?', a: ['Fanblast', 'Gönrgy', 'Holy Energy', 'Streamplanet'], i: 'Fans zahlten für Chats mit Streamern – geantwortet haben oft andere. Knossi distanzierte sich.' },
+    { id: 'd27', c: 'drama', q: 'Wie viel Geld soll MontanaBlack KuchenTV laut einer 2026 veröffentlichten Sprachnachricht angeboten haben?', a: ['35.000 €', '3.500 €', '350.000 €', '15.000 €'], i: 'Öffentlich gemacht von ABK im Mai 2026 – KuchenTV hatte abgelehnt.' },
+    { id: 'd28', c: 'drama', q: 'Welcher YouTube-Kanal machte Anfang 2026 nach einem Shitstorm um ein VTuberinnen-Ranking dicht?', a: ['StreamClipsGermany', 'TwitchClipsDeutsch', 'Clipnation', 'ReactGermany'], i: 'Clips ohne Erlaubnis plus ein geschmackloses Tier-Ranking – das war zu viel.' },
+    { id: 'd29', c: 'drama', q: 'Aus welchem Bundesland kommt der „Anzeigenhauptmeister“, der 2024 durch SPIEGEL TV berühmt wurde?', a: ['Sachsen-Anhalt', 'Sachsen', 'Thüringen', 'Brandenburg'], i: 'Aus Gräfenhainichen – über 4.000 Anzeigen gegen Falschparker allein 2023.' },
+    { id: 'd30', c: 'drama', q: 'Welche frühere Twitch-Größe und Gründerin der StreamAwards kündigte 2025 nach zwei Jahren Pause ihr Comeback an?', a: ['Reved', 'JenNyan', 'Shurjoka', 'Rosemondy'], i: 'Ihr Event hatte bis zu 360.000 Zuschauer gleichzeitig.' },
+    { id: 'd31', c: 'drama', q: 'Welcher Kandidat sagte die „Big Brother – Knossi Edition“ 2025 kurzfristig ab?', a: ['MontanaBlack', 'Trymacs', 'Zarbex', 'Papaplatte'], i: 'Persönliche Gründe – Trymacs kam dafür als Tagesgast.' },
+    // Gute Seiten 2023–2026
+    { id: 'g33', c: 'good', q: 'Mit wem gewann Papaplatte 2023 die 3. Staffel von 7 vs. Wild (Kanada, Teams)?', a: ['Reeze', 'Trymacs', 'LetsHugo', 'Rumathra'], i: 'Gewonnen haben gleich drei Teams, u. a. auch Knossi & Sascha Huber.' },
+    { id: 'g34', c: 'good', q: 'Wo spielte 7 vs. Wild: Crashed (Staffel 4, 2024)?', a: ['Neuseeland', 'Kanada', 'Panama', 'Schweden'], i: 'Ein inszenierter Flugzeugabsturz auf der Südinsel als Start.' },
+    { id: 'g35', c: 'good', q: 'Welche YouTuberin gehörte 2024 zu den Siegern von 7 vs. Wild: Crashed?', a: ['Julia Beautx', 'Selfiesandra', 'Kayla Shyx', 'Dagi Bee'], i: 'Zusammen mit Joey Kelly, Flying Uwe und Joe Vogel.' },
+    { id: 'g36', c: 'good', q: 'Wer gewann 2022 die 2. Staffel von 7 vs. Wild in Panama?', a: ['Otto (OttoBulletproof)', 'Fritz Meinecke', 'Knossi', 'Sascha Huber'], i: 'Mit 40 Punkten – knapp vor Joris.' },
+    { id: 'g37', c: 'good', q: 'Wo fand die 5. Staffel von 7 vs. Wild (2025) statt?', a: ['Im Amazonas-Regenwald', 'In Alaska', 'Auf Borneo', 'In Patagonien'], i: '14 Tage – und alle sieben haben durchgehalten.' },
+    { id: 'g38', c: 'good', q: 'Wer gewann 2025 die „Big Brother – Knossi Edition“?', a: ['Peter Ludolf', 'Zarbex', 'Max Schradin', 'Julian Sommer'], i: '57 Stunden live auf Joyn und Twitch.' },
+    { id: 'g39', c: 'good', q: 'Welcher Shirin-David-Song wurde offiziell Sommerhit 2024?', a: ['Bauch Beine Po', 'Ich darf das', 'Gib ihm', 'Babsi Bars'], i: 'Ihre 7. Nummer 1 – Rekord für Solo-Künstler:innen in Deutschland.' },
+    { id: 'g40', c: 'good', q: 'Was schaffte Arda Saatçi 2026 im Livestream?', a: ['Über 600 km vom Death Valley bis nach Los Angeles laufen', 'Mit dem Rad von Berlin nach Istanbul fahren', '24 Stunden im Bodensee schwimmen', '100 Marathons in 100 Tagen'], i: 'In gut 123 Stunden – Platz 1 der YouTube-Creator 2026 in Deutschland.' },
+    { id: 'g41', c: 'good', q: 'Wer wurde bei den VideoDays Awards 2026 „Creator of the Year“?', a: ['marcant', 'Arda Saatçi', 'Selfiesandra', 'Papaplatte'], i: 'Gleich vier Preise für vollmarcant – Arda gewann „Sport“, Selfiesandra „Vlog“.' },
+    { id: 'g42', c: 'good', q: 'Mit wem gewann Papaplatte bei den StreamAwards 2025 „Bestes Streamer-Duo“?', a: ['BastiGHG', 'Reeze', 'Trymacs', 'LetsHugo'], i: 'Mit Reeze gab es dafür „Bestes Mehrtages-Event“ für die Edeltour 4.' },
+    { id: 'g43', c: 'good', q: 'Wer holte bei den StreamAwards 2025 den Zuschauer-Rekord bei den Männern (über 202.000)?', a: ['MontanaBlack', 'Papaplatte', 'Knossi', 'EliasN97'], i: 'Eli räumte dafür bei Watchtime und Durchschnittszuschauern ab.' },
+    { id: 'g44', c: 'good', q: 'Wie heißen HandOfBloods Streams, bei denen DJs live auflegen, während er zockt?', a: ['Techno-Freitag', 'Rave-Samstag', 'Club Spandau', 'Bass-Donnerstag'], i: '2025 mietete er dafür 24 Stunden einen Berliner Club.' },
+    { id: 'g45', c: 'good', q: 'Durch welches Land fuhren Papaplatte & Reeze bei der Edeltour 4 (2025)?', a: ['Großbritannien', 'Italien', 'Norwegen', 'Spanien'], i: 'Inklusive Dudelsack und Fan-Chaos in London.' },
+    { id: 'g46', c: 'good', q: 'Mit wem öffnete Papaplatte 2021 ein Pokémon-Base-Set-Display für rund 40.000 €?', a: ['Trymacs', 'Knossi', 'MontanaBlack', 'Unge'], i: '356.000 Zuschauer – damals deutscher Twitch-Rekord.' },
+    { id: 'g47', c: 'good', q: 'Welches Wort aus Papaplattes Community schaffte es 2021 in die Top 10 der Jugendwort-Wahl?', a: ['Papatastisch', 'Plattig', 'Edeltalk', 'Papamäßig'], i: 'Gewonnen hat damals „cringe“.' },
+    { id: 'g48', c: 'good', q: 'Welche Musical-Serie von Julien Bam lief 2023 zuerst bei Amazon und erst danach auf YouTube?', a: ['Der Mann im Mond', 'Life\'s a Glitch', 'Märchen in Asozial', 'Everyday Saturday'], i: 'Akt 1 war laut YouTube Platz 2 der Trends 2023 – direkt hinter Kayla Shyx.' },
+    { id: 'g49', c: 'good', q: 'Wie heißt Julien Bams Zweitkanal, auf dem er seit Jahren seinen Pool baut?', a: ['Bulien Jam', 'Jules Pool', 'Bam Bau', 'Julien Baut'], i: 'Das wohl längste Pool-Projekt Deutschlands.' },
+    { id: 'g50', c: 'good', q: 'Wie heißt Twenty4tims Dating-Show auf Joyn?', a: ['Love Hunter', 'Prince Charming', 'Are You The One?', 'Temptation Island'], i: '12 Singles kämpften um Tims Herz.' },
+    { id: 'g51', c: 'good', q: 'Bei welcher TV-Show tanzte Bibi (Bianca Heinicke) 2026 mit?', a: ['Let\'s Dance', 'Dancing on Ice', 'The Masked Dancer', 'Get the F*ck out of my House'], i: 'Mit Profi Zsolt Sándor Cseke – Aus nach Show 7.' },
+    { id: 'g52', c: 'good', q: 'Welcher deutsche Doku-YouTuber landete 2024 laut YouTube auf Platz 5 der Kanäle mit den meisten neuen Abos?', a: ['tomatolix', 'Robert Marc Lehmann', 'Y-Kollektiv', 'marcant'], i: 'Vor ihm u. a. Cristiano Ronaldo und MrBeast.' },
+    // Echte Namen
+    { id: 'n22', c: 'names', q: 'Wie heißt OttoBulletproof mit Nachnamen?', a: ['Karasch', 'Krause', 'Kaiser', 'Kern'] },
+    { id: 'n23', c: 'names', q: 'Wie heißt LetsHugo bürgerlich?', a: ['Hugo Goedert', 'Hugo Gerber', 'Hugo Göbel', 'Hugo Gärtner'] },
+    { id: 'n24', c: 'names', q: 'Wie heißt Selfiesandra bürgerlich?', a: ['Sandra Safiulov', 'Sandra Safranski', 'Sandra Sobotka', 'Sandra Sawatzki'] },
+    { id: 'n25', c: 'names', q: 'Wie heißt der „Anzeigenhauptmeister“ wirklich?', a: ['Niclas Matthei', 'Niklas Matthes', 'Nico Matthäus', 'Nils Mattern'] },
+  );
+})();

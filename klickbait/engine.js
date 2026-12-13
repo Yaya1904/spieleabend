@@ -14,6 +14,22 @@ window.KBE = (() => {
     'apecrime', 'rml', 'marcant', 'dave', 'spiegel', 'dagibee', 'bibi', 'mrtrashpack', 'julienco', 'aliciajoe', 'aljosha', 'jokoklaas', 'passmann',
     'ykollektiv', 'strgf', 'simplicissimus', 'kelly', 'shirindavid', 'unge', 'gronkh', 'lefloid', 'ytitty', 'lochis', 'simondesue', 'knossi', 'herrnewstime']);
   const weightOf = (k) => (FAV.has(k) ? 2.2 : 1);
+  // Aktuelles bevorzugen: Videos der letzten Jahre kommen deutlich häufiger dran
+  const recW = (v) => (v.y >= 2025 ? 3.2 : v.y >= 2023 ? 2 : v.y >= 2020 ? 1 : 0.5);
+  const vW = (v) => weightOf(v.ch) * recW(v);
+  // Ähnlichkeit zweier Kanäle (für schwere Falsch-Antworten)
+  const lastY = {};
+  V.forEach((v) => { lastY[v.ch] = Math.max(lastY[v.ch] || 0, v.y); });
+  function simScore(a, b) {
+    const A = CH[a], B = CH[b];
+    if (!A || !B) return 0;
+    let sc = A.c === B.c ? 4 : 0;
+    const r = A.s && B.s ? Math.max(A.s, B.s) / Math.min(A.s, B.s) : 99;
+    sc += r <= 2 ? 2.5 : r <= 4 ? 1.2 : 0;
+    sc += Math.abs((lastY[a] || 2015) - (lastY[b] || 2015)) <= 1 ? 1.5 : 0;
+    sc += FAV.has(a) === FAV.has(b) ? 0.7 : 0;
+    return sc + Math.random() * 1.5;
+  }
   function wpick(list, wf) {
     const ws = list.map(wf), sum = ws.reduce((a, b) => a + b, 0);
     let r = Math.random() * sum;
@@ -36,7 +52,7 @@ window.KBE = (() => {
   // ---------- Pools ----------
   const okVid = (v) => !v.flag && CH[v.ch] && (CH[v.ch].nv || 0) >= 4;
   const thumbPool = V.filter((v) => okVid(v) && v.v >= 150000);
-  const GIVEAWAY = /wuzzup|ungeklickt|ungespielt|sallys|spiegel|halligalli|prosieben|kliemannsland|herrnewstime|bereit f|antoine|crewzember|mission erde|mehr dave|lochis|ytitty|apecrime|pietsmiet|paluten|zombey|hänno|knossi|monte\b|bibi|dagi|beautx|kelly|julien|rezo|rewi|montana|papaplatte|unge\b|gronkh|marcant|sascha|pamela|ischtar|hatice|phil laude|varion|torge|sandra|teddy|shirin|trymacs|elotrix|letshugo|hugo|duell um die welt|circus|joko|klaas/i;
+  const GIVEAWAY = /wuzzup|ungeklickt|ungespielt|sallys|spiegel|halligalli|prosieben|kliemannsland|herrnewstime|bereit f|antoine|crewzember|mission erde|mehr dave|lochis|ytitty|apecrime|pietsmiet|paluten|zombey|hänno|knossi|monte\b|bibi|dagi|beautx|kelly|julien|rezo|rewi|montana|papaplatte|unge\b|gronkh|marcant|sascha|pamela|ischtar|hatice|phil laude|varion|torge|sandra|teddy|shirin|trymacs|elotrix|letshugo|hugo|duell um die welt|circus|joko|klaas|böhmermann|royale|eli\b|otto\b|mutti|edeltour|7 ?vs\.? ?wild/i;
   const titlePool = V.filter((v) => okVid(v) && v.v >= 200000 && !titleGives(v));
   function titleGives(v) {
     if (GIVEAWAY.test(v.t)) return true;
@@ -48,10 +64,9 @@ window.KBE = (() => {
   const subsCh = Object.keys(CH).filter((k) => CH[k].s >= 100000 && topVid(k));
 
   function creatorOpts(correct, pool) {
-    const cat = CH[correct] && CH[correct].c;
-    let cands = (pool || activeCh).filter((k) => k !== correct && CH[k] && CH[k].c === cat);
-    if (cands.length < 3) cands = (pool || activeCh).filter((k) => k !== correct);
-    const ds = shuffle(cands.slice()).slice(0, 3);
+    // die drei ähnlichsten Kanäle (gleiche Sparte, ähnliche Größe, ähnlich aktiv) – mit etwas Zufall
+    const cands = (pool || activeCh).filter((k) => k !== correct && CH[k]);
+    const ds = cands.map((k) => [k, simScore(correct, k)]).sort((x, y) => y[1] - x[1]).slice(0, 3).map((x) => x[0]);
     const keys = shuffle([correct, ...ds]);
     return { opts: keys.map((k) => ({ label: chName(k) })), correct: keys.indexOf(correct), keys };
   }
@@ -61,12 +76,12 @@ window.KBE = (() => {
   // ---------- Generatoren ----------
   function genThumb(ctx, mode = 'thumb') {
     const list = fresh(thumbPool, (v) => 'v:' + v.id, ctx.used);
-    const v = wpick(list, (x) => weightOf(x.ch) * (x.v > 2e6 ? 1.6 : 1));
+    const v = wpick(list, vW);
     const co = creatorOpts(v.ch);
     return {
       key: 'v:' + v.id, kind: 'mc', prompt: 'Von wem ist dieses Video?', ...co,
       media: { type: mode, id: v.id, fx: 20 + Math.random() * 60, fy: 25 + Math.random() * 50 },
-      time: mode === 'thumb' ? 15 : 22, scoring: mode === 'thumb' ? 'speed' : 'reveal', joker: true,
+      time: mode === 'thumb' ? 12 : mode === 'spot' ? 20 : 22, scoring: mode === 'thumb' ? 'speed' : 'reveal', joker: true,
       info: vidInfo(v), rid: v.id,
     };
   }
@@ -78,11 +93,12 @@ window.KBE = (() => {
     return q;
   }
   function genMoreViews(ctx) {
-    const pool = thumbPool.filter((v) => v.v >= 300000);
+    const pool = thumbPool.filter((v) => v.v >= 200000);
     for (let tries = 0; tries < 200; tries++) {
-      const a = wpick(fresh(pool, (v) => 'mv:' + v.id, ctx.used), (x) => weightOf(x.ch));
-      const same = Math.random() < 0.35 && (byCh[a.ch] || []).length > 4;
-      const cands = pool.filter((b) => b.id !== a.id && (same ? b.ch === a.ch : b.ch !== a.ch) && Math.max(a.v, b.v) / Math.min(a.v, b.v) >= 1.4 && !ctx.used.has('mv:' + b.id));
+      const a = wpick(fresh(pool, (v) => 'mv:' + v.id, ctx.used), vW);
+      const same = Math.random() < 0.5 && (byCh[a.ch] || []).length > 6;
+      const lo = tries < 120 ? 1.12 : 1.05, hi = tries < 120 ? 2.2 : 4;
+      const cands = pool.filter((b) => { const r = Math.max(a.v, b.v) / Math.min(a.v, b.v); return b.id !== a.id && (same ? b.ch === a.ch : b.ch !== a.ch && CH[b.ch].c === CH[a.ch].c) && r >= lo && r <= hi && !ctx.used.has('mv:' + b.id); });
       if (!cands.length) continue;
       const b = pick(cands);
       const pair = shuffle([a, b]);
@@ -101,7 +117,7 @@ window.KBE = (() => {
     const real = Math.random() < 0.5;
     let title, key, id = null;
     if (real) {
-      const v = pick(fresh((byCh[k] || []).filter((v) => !v.flag), (v) => 'rf:' + v.id, ctx.used));
+      const v = wpick(fresh((byCh[k] || []).filter((v) => !v.flag), (v) => 'rf:' + v.id, ctx.used), recW);
       title = v.t; key = 'rf:' + v.id; id = v.id;
     } else {
       const f = pick(fresh(KB_FAKES[k].map((t, i) => ({ t, i })), (x) => 'ff:' + k + x.i, ctx.used));
@@ -117,7 +133,7 @@ window.KBE = (() => {
   function genFindReal(ctx) {
     const ks = fakeCh.filter((k) => KB_FAKES[k].length >= 3);
     const k = wpick(ks.filter((x) => !ctx.used.has('fr:' + x)).length ? ks.filter((x) => !ctx.used.has('fr:' + x)) : ks, weightOf);
-    const v = pick(fresh((byCh[k] || []).filter((v) => !v.flag), (v) => 'rf:' + v.id, ctx.used));
+    const v = wpick(fresh((byCh[k] || []).filter((v) => !v.flag), (v) => 'rf:' + v.id, ctx.used), recW);
     const fakes = shuffle(KB_FAKES[k].slice()).slice(0, 3);
     const all = shuffle([v.t, ...fakes]);
     return {
@@ -127,13 +143,13 @@ window.KBE = (() => {
     };
   }
   function genTitleCreator(ctx) {
-    const v = wpick(fresh(titlePool, (x) => 't:' + x.id, ctx.used), (x) => weightOf(x.ch));
+    const v = wpick(fresh(titlePool, (x) => 't:' + x.id, ctx.used), vW);
     const co = creatorOpts(v.ch);
     return { key: 't:' + v.id, kind: 'mc', prompt: 'Wer hat dieses Video hochgeladen?', ...co, media: { type: 'title', title: v.t }, time: 18, scoring: 'speed', joker: true, info: vidInfo(v), rid: v.id };
   }
   function genYear(ctx) {
-    const pool = thumbPool.filter((v) => v.y <= 2025);
-    const v = wpick(fresh(pool, (x) => 'y:' + x.id, ctx.used), (x) => weightOf(x.ch) * (x.y <= 2016 ? 1.8 : 1));
+    const pool = thumbPool;
+    const v = wpick(fresh(pool, (x) => 'y:' + x.id, ctx.used), (x) => weightOf(x.ch) * (x.y >= 2026 ? 0.8 : 1));
     return {
       key: 'y:' + v.id, kind: 'slider', prompt: 'In welchem Jahr wurde dieses Video hochgeladen?', media: { type: 'card', id: v.id, title: v.t, ch: chName(v.ch) },
       slider: { min: 2006, max: 2026, log: false, unit: 'year', start: 2016 }, answer: v.y, time: 25, scoring: 'year', joker: true,
@@ -145,7 +161,7 @@ window.KBE = (() => {
       const cands = shuffle(thumbPool.filter((v) => !ctx.used.has('o:' + v.id))).slice(0, 40);
       const chosen = [];
       for (const v of cands) {
-        if (chosen.every((c) => Math.abs(c.y - v.y) >= 2 && c.ch !== v.ch)) chosen.push(v);
+        if (chosen.every((c) => Math.abs(c.y - v.y) >= 1 && c.ch !== v.ch)) chosen.push(v);
         if (chosen.length === 4) break;
       }
       if (chosen.length < 4) continue;
@@ -165,7 +181,7 @@ window.KBE = (() => {
       const a = wpick(subsCh, weightOf), b = pick(subsCh);
       if (a === b || ctx.used.has('sd:' + a + b) || ctx.used.has('sd:' + b + a)) continue;
       const r = Math.max(CH[a].s, CH[b].s) / Math.min(CH[a].s, CH[b].s);
-      if (r < 1.25 || r > 8) continue;
+      if (r < 1.04 || r > (t < 150 ? 1.6 : 3)) continue;
       const pair = shuffle([a, b]);
       return {
         key: 'sd:' + a + b, kind: 'duel', prompt: 'Welcher Kanal hat mehr Abonnenten?',
@@ -199,7 +215,8 @@ window.KBE = (() => {
   function genTrivia(cat) {
     return (ctx) => {
       let list = TRIV.filter((x) => (!cat || x.c === cat || (cat === 'good' && x.c === 'good')));
-      const t = pick(fresh(list, (x) => 'q:' + x.id, ctx.used));
+      const isNew = (x) => +x.id.slice(1) >= ({ d: 25, g: 33, n: 22 }[x.id[0]] || 99);
+      const t = wpick(fresh(list, (x) => 'q:' + x.id, ctx.used), (x) => (isNew(x) ? 2.2 : 1));
       const opts = shuffle(t.a.slice());
       return { key: 'q:' + t.id, kind: 'mc', prompt: t.q, opts: opts.map((l) => ({ label: l })), correct: opts.indexOf(t.a[0]), media: { type: 'question' }, time: 20, scoring: 'speed', joker: true, info: t.i || '', cat: t.c };
     };
@@ -221,7 +238,7 @@ window.KBE = (() => {
     const r = Math.random();
     let q;
     if (r < 0.45) {
-      const v = wpick(fresh(thumbPool.filter((x) => x.v >= 300000), (x) => 'kv:' + x.id, ctx.used), (x) => weightOf(x.ch));
+      const v = wpick(fresh(thumbPool.filter((x) => x.v >= 100000), (x) => 'kv:' + x.id, ctx.used), vW);
       q = { key: 'kv:' + v.id, prompt: 'Wie viele Aufrufe hat dieses Video?', media: { type: 'card', id: v.id, title: v.t, ch: chName(v.ch) }, slider: { min: 50000, max: 200000000, log: true, unit: 'big', start: 2000000 }, answer: v.v, info: `${KB.fmtNum(v.v)} Aufrufe` };
     } else if (r < 0.75) {
       const k = wpick(fresh(subsCh, (x) => 'ks:' + x, ctx.used), weightOf);
@@ -249,7 +266,7 @@ window.KBE = (() => {
   }
 
   const ROUNDS = [
-    { id: 'wer', name: 'Wer war\'s?', icon: '🕵️', desc: 'Ein Thumbnail – aber von wem? Je schneller, desto mehr Punkte.', n: 8, gen: (c) => genThumb(c, 'thumb') },
+    { id: 'wer', name: 'Taschenlampe', icon: '🔦', desc: 'Nur ein kleiner Lichtkegel wandert übers Thumbnail. Von wem ist das Video? Früh tippen bringt mehr.', n: 8, gen: (c) => genThumb(c, 'spot') },
     { id: 'pixel', name: 'Verpixelt', icon: '👾', desc: 'Das Thumbnail wird langsam scharf. Wer früh richtig tippt, kassiert mehr.', n: 7, gen: (c) => genThumb(c, 'pixel') },
     { id: 'zoom', name: 'Ganz nah dran', icon: '🔍', desc: 'Extremer Zoom ins Thumbnail – langsam wird rausgezoomt. Früh tippen lohnt sich.', n: 7, gen: (c) => genThumb(c, 'zoom') },
     { id: 'puzzle', name: 'Puzzle-Buzzer', icon: '🧩', desc: 'Teil für Teil wird ein Thumbnail aufgedeckt. Wer zuerst buzzert, antwortet. Falsch? Dann ist der andere dran!', n: 6, gen: genPuzzle },
