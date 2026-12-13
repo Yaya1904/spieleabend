@@ -40,6 +40,11 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); fo
 .pad-btn.rocket .rk-ic { font-size: 26px; line-height: 1; }
 .pad-btn.rocket.down { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 #7a2412; }
 .pad-btn.rocket.empty { filter: grayscale(1) brightness(.6); }
+.pad-btn.guard { right: calc(218px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); width: 86px; height: 86px; background: radial-gradient(circle at 40% 35%, #8fd0ff, #2f7fe0); color: #fff; border: 4px solid #2a2a2a; box-shadow: 0 6px 0 #173f78, 0 10px 30px rgba(0,0,0,.5); flex-direction: column; font-size: 18px; gap: 0; transition: transform .08s; }
+.pad-btn.guard .gd-ic { font-size: 26px; line-height: 1; }
+.pad-btn.guard.down { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 #173f78; }
+.pad-btn.guard.empty { filter: grayscale(1) brightness(.6); }
+.pad-btn.guard.active { box-shadow: 0 0 0 6px rgba(140,210,255,.8), 0 6px 0 #173f78; }
 .pad-btn.rocket i { position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(#ffd34d var(--ch, 0%), transparent 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); pointer-events: none; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .sw { width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); }
@@ -68,6 +73,7 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); fo
   .pad-btn.mine { top: auto; bottom: calc(44% + env(safe-area-inset-bottom)); right: 50%; transform: translateX(50%); }
   .pad-btn.mine.down { transform: translateX(50%) translateY(4px) scale(.96); }
   .pad-btn.rocket { top: auto; bottom: calc(44% + env(safe-area-inset-bottom)); right: calc(50% + 56px); }
+  .pad-btn.guard { top: auto; bottom: calc(44% + env(safe-area-inset-bottom)); right: calc(50% - 142px); }
   .pad-info { font-size: 13px; top: calc(62px + env(safe-area-inset-top)); }
   .zone-label.r { font-size: 11px; }
 }

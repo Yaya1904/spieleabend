@@ -35,13 +35,14 @@ Zwei Spielzeugpanzer gegen 9 KI-Gegnertypen und 5 Endbosse in 25 Missionen (5 We
 
 - **Leben**: 3 von 5 (Leicht: 5). +1 nach jeder Welt, für 3 Missionen am Stück ohne Verlust und als seltenes Extra. Bei 0 Leben geht es zurück auf Mission 1 (nur auf Leicht ab Weltbeginn).
 - **Koop**: zerstörten Partner am Wrack wiederbeleben (kurz daneben stehen bleiben).
-- **Extras**: in Kartons versteckt (mit Minen sprengen) oder von Gegnern fallen gelassen: Schutzschild, Schnellfeuer, Gummigeschosse, Turbo, Extra-Leben.
+- **Extras**: in goldenen ?-Kisten (2 Treffer, Mine oder Rakete) oder von Gegnern fallen gelassen: Abwehrschild (□ bzw. Schild-Knopf: 4 s unverwundbar, Schüsse prallen zurück), Rakete, Schnellfeuer, Gummigeschosse, Turbo, Extra-Leben.
+- **Team-Combo**: Nach einer Rakete glüht die Explosionsfläche 3 s; trifft die Rakete des Partners hinein, gibt es eine Mega-Explosion.
 - **Geheime Abzeichen**: dauerhafte Fähigkeiten für die ganze Kampagne (z. B. Bandenkönig: Schüsse prallen 2× ab).
 
 1. iPad: Spieleabend → Blechpanzer → „Am Fernseher starten“, per AirPlay auf den TV.
 2. Handys: QR-Code scannen, Namen eingeben. Am Handy Schwierigkeit/Eigenbeschuss wählen und starten.
 3. Steuerung (Handy quer): linker Daumen fährt, rechter Daumen zielt – loslassen oder kurz tippen schießt, Daumen zurück zur Mitte bricht ab. Gelber Knopf = Mine, ❚❚ = Pause.
 
-Technik: `panzer/engine.js` (Spiellogik + KI, läuft auch in Node), `levels.js` (Karten als Text), `render.js` (Canvas), `audio.js` (Geräusche synthetisch; Musik und Jingles als eigene Marsch-Kompositionen, gespielt mit echten Instrumenten-Samples), `samples.js` + `sounds/` (Samples). Steuerung alternativ mit zwei Controllern (PS5 DualSense, Xbox u. a.) per Bluetooth direkt am iPad/Mac: ✕ beitreten, linker Stick fahren, rechter Stick zielen, R2/R1 schießen, L2 Mine, Options Pause bzw. Start. Handy und Controller lassen sich mischen. Rakete: L1 (bzw. 🚀-Knopf am Handy) 2 s halten – fliegt durch Wände, großer Explosionsradius, eine neue pro Welt (max. 2). Panzerfarbe in der Lobby wählbar. Testmodus am Rechner: `host.html?debug` (WASD + Maus). Soundtrack zum Anhören: `panzer/musik.html`.
+Technik: `panzer/engine.js` (Spiellogik + KI, läuft auch in Node), `levels.js` (Karten als Text), `render.js` (Canvas), `audio.js` (Geräusche synthetisch; Musik und Jingles als eigene Marsch-Kompositionen, gespielt mit echten Instrumenten-Samples), `samples.js` + `sounds/` (Samples). Steuerung alternativ mit zwei Controllern (PS5 DualSense, Xbox u. a.) per Bluetooth direkt am iPad/Mac: ✕ beitreten, linker Stick fahren, rechter Stick zielen, R2/R1 schießen, L2 Mine, Options Pause bzw. Start. Handy und Controller lassen sich mischen. Rakete: L1 (bzw. 🚀-Knopf am Handy) 2 s halten – fliegt durch Wände, großer Explosionsradius, eine neue pro Welt, weitere als Extra (max. 3). □ = Abwehrschild. Panzerfarbe in der Lobby wählbar. Testmodus am Rechner: `host.html?debug` (WASD + Maus). Soundtrack zum Anhören: `panzer/musik.html`.
 
 Instrumenten-Samples in `panzer/sounds/`: aus der *VS Chamber Orchestra: Community Edition* von Versilian Studios (Sam Gossner, Simon Dalzell, Elan Hickler), Lizenz **CC0 1.0** (gemeinfrei), Quelle: github.com/sgossner/VSCO-2-CE. Für das Spiel gekürzt, gestimmt und als MP3 kodiert.

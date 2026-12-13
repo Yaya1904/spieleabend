@@ -197,6 +197,38 @@ window.TankAudio = (() => {
       noise(1.6, { filter: 'lowpass', freq: 300, vol: 0.5, at: 0.15, attack: 0.1 });
       if (loaded) { hit('timp_2', ctx.currentTime, 0.5, jBus); hit('crash_2', ctx.currentTime + 0.02, 0.45, jBus); hit('bd_3', ctx.currentTime, 0.7, jBus); }
     },
+    mega() {
+      // Team-Combo: doppelter Einschlag, langes Grollen, danach Blechbläser-Fanfare
+      fx.mboom();
+      setTimeout(() => { try {
+        noise(3.2, { freq: 1600, to: 35, vol: 0.38, q: 0.3 });
+        tone(48, 2.8, { to: 18, vol: 0.42 });
+        tone(95, 1.2, { to: 30, vol: 0.28, type: 'triangle' });
+        noise(2.6, { filter: 'lowpass', freq: 220, vol: 0.35, at: 0.3, attack: 0.2 });
+        if (loaded) {
+          const t = ctx.currentTime;
+          hit('crash_1', t, 0.4, jBus); hit('timp_2', t, 0.45, jBus); hit('bd_3', t, 0.5, jBus);
+          [0.55, 0.67, 0.79].forEach((d, i) => hit('timp_1', t + d, 0.3 + i * 0.08, jBus));
+          [[67, 0.95], [72, 1.12]].forEach(([m, d], i) => { note('tpt', m, t + d, i ? 0.9 : 0.15, 0.42, jBus); note('tpt', m - 5, t + d, i ? 0.9 : 0.15, 0.32, jBus); note('horn', m - 12, t + d, i ? 0.9 : 0.15, 0.36, jBus); });
+          note('tuba', 48, t + 1.12, 0.9, 0.45, jBus); hit('crash_2', t + 1.12, 0.32, jBus);
+        }
+      } catch (e) {} }, 160);
+    },
+    guard() {
+      // Schild baut sich auf: glitzernder Aufwärtsbogen
+      tone(380, 0.45, { to: 1250, type: 'triangle', vol: 0.12 });
+      tone(760, 0.5, { to: 2500, type: 'sine', vol: 0.05, at: 0.03 });
+      noise(0.5, { filter: 'highpass', freq: 5000, vol: 0.08, attack: 0.15 });
+      if (loaded) [84, 88, 91, 96].forEach((m, i) => note('glock', m, ctx.currentTime + 0.05 + i * 0.05, 0.5, 0.32, jBus));
+    },
+    guardend() { tone(1100, 0.35, { to: 420, type: 'triangle', vol: 0.08 }); },
+    deflect() {
+      // heller Metall-„Ping“ beim Zurückprallen
+      const f = 2700 + Math.random() * 400;
+      tone(f, 0.22, { type: 'sine', vol: 0.14 }); tone(f * 1.51, 0.15, { type: 'sine', vol: 0.06 });
+      noise(0.05, { filter: 'highpass', freq: 5000, vol: 0.12 });
+      tone(500, 0.08, { to: 260, type: 'triangle', vol: 0.1 });
+    },
     hurt() { tone(300, 0.1, { to: 180, type: 'square', vol: 0.1 }); noise(0.08, { filter: 'bandpass', freq: 1200, vol: 0.2 }); },
     bosshit() { tone(160, 0.22, { to: 70, type: 'square', vol: 0.16 }); noise(0.15, { filter: 'bandpass', freq: 900, vol: 0.3 }); tone(1200, 0.05, { type: 'triangle', vol: 0.08 }); },
     bossdown() { fx.blast(); setTimeout(() => fx.blast(), 250); setTimeout(() => fx.won(), 700); },

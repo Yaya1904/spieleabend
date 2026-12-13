@@ -30,7 +30,7 @@
     A.play('pickup'); renderAll();
   }
   function save() {
-    localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, mWorld: p.mWorld })) }));
+    localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) }));
   }
   function loadSave() { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } }
   const worldOf = (lv) => Math.floor(lv / 5);
@@ -128,6 +128,9 @@
       case 'charge':
         if (game && i < game.players.length) game.chargeMissile(i, !!m.on && S.phase === 'play' && !S.paused);
         break;
+      case 'guard':
+        if (game && S.phase === 'play' && !S.paused && i < game.players.length) game.activateGuard(i);
+        break;
       case 'set':
         if (m.key === 'music') { A.setMusic(!!m.val); renderAll(); break; }
         if (m.key === 'sfx') { A.setSfx(!!m.val); renderAll(); break; }
@@ -141,7 +144,7 @@
         if (S.phase === 'lobby' || S.phase === 'over' || S.phase === 'victory') {
           if (m.from === 'save') {
             const sv = loadSave() || {};
-            (sv.players || []).forEach((sp, k) => { const p = S.players[k]; if (p && sp) { p.stats = Object.assign(newStats(), sp.stats || {}); p.perks = sp.perks || []; p.missiles = sp.missiles || 0; p.mWorld = sp.mWorld; } });
+            (sv.players || []).forEach((sp, k) => { const p = S.players[k]; if (p && sp) { p.stats = Object.assign(newStats(), sp.stats || {}); p.perks = sp.perks || []; p.missiles = sp.missiles || 0; p.guards = sp.guards || 0; p.mWorld = sp.mWorld; } });
             if (sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
             startCampaign(sv.level || 0, true, sv.lives);
           } else startCampaign(0);
@@ -175,7 +178,7 @@
   function startCampaign(from, keepStats, lives) {
     if (!S.players.length) return;
     from = Math.max(0, Math.min(LEVELS.length - 1, from | 0));
-    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); p.perks = []; p.missiles = 0; p.mWorld = -1; });
+    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); p.perks = []; p.missiles = 0; p.guards = 0; p.mWorld = -1; });
     S.campaign = keepStats && S.campaign ? S.campaign : { start: from, t0: Date.now(), lostLives: 0 };
     S.lives = lives > 0 ? lives : E.DIFF[S.diff].lives;
     showScreen('game');
@@ -187,9 +190,9 @@
     S.mGift = false;
     S.players.forEach((p) => { // jede Welt (alle 5 Missionen) gibt eine Rakete
       if (p.mWorld !== worldOf(lv)) { p.mWorld = worldOf(lv); if ((p.missiles || 0) < E.MISSILE_MAX) { p.missiles = (p.missiles || 0) + 1; S.mGift = true; } }
-      p.mStart = p.missiles || 0;
+      p.mStart = p.missiles || 0; p.gStart = p.guards || 0;
     });
-    game = new E.Game({ difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: p.perks, color: pc(i), missiles: p.missiles || 0 })) });
+    game = new E.Game({ difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: p.perks, color: pc(i), missiles: p.missiles || 0, guards: p.guards || 0 })) });
     game.load(L);
     layout();
     renderer.setGame(game, WORLDS[worldOf(lv)].theme);
@@ -240,7 +243,7 @@
   }
   function levelWon() {
     streaks(true);
-    if (game) game.players.forEach((gp, i) => { if (S.players[i]) S.players[i].missiles = gp.missiles; });
+    if (game) game.players.forEach((gp, i) => { if (S.players[i]) { S.players[i].missiles = gp.missiles; S.players[i].guards = gp.guards; } });
     A.stopMusic(); A.play('won');
     S.phase = 'clear'; S.phaseT = 0;
     S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
@@ -254,7 +257,7 @@
   }
   function levelLost() {
     streaks(false);
-    S.players.forEach((p) => { p.missiles = p.mStart || 0; }); // verschossene Raketen gibt es beim neuen Versuch zurück
+    S.players.forEach((p) => { p.missiles = p.mStart || 0; p.guards = p.gStart || 0; }); // verbrauchte Raketen/Schilde gibt es beim neuen Versuch zurück
     A.stopMusic(); A.play('lost');
     S.lives--; S.campaign.lostLives++; S.teamStreak = 0;
     S.phase = 'fail'; S.phaseT = 0;
@@ -346,8 +349,8 @@
       el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
         ${tankIcon(pc(i), null, 44)}
         <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span><span class="pkills">${p.stats.kills} ✕</span></div>
-        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${pips(ps ? ps.mines : 2, ps ? ps.maxM : 2, 'min')}<span class="pmis ${(ps ? ps.missiles : p.missiles) ? 'on' : ''}">🚀×${ps ? ps.missiles : (p.missiles || 0)}${ps && ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pstate">${!online.has(p.pid) ? '📵 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
-        <div class="pperks">${ps && ps.shield ? '<span class="buff">🛡️</span>' : ''}${(ps ? ps.buffs : []).map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${p.perks.map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
+        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${pips(ps ? ps.mines : 2, ps ? ps.maxM : 2, 'min')}<span class="pmis ${(ps ? ps.missiles : p.missiles) ? 'on' : ''}">🚀×${ps ? ps.missiles : (p.missiles || 0)}${ps && ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${(ps ? ps.guards : p.guards) || (ps && ps.guard) ? 'on' : ''}">🛡️×${ps ? ps.guards : (p.guards || 0)}${ps && ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span><span class="pstate">${!online.has(p.pid) ? '📵 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
+        <div class="pperks">${ps && ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${(ps ? ps.buffs : []).map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${p.perks.map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
       </div>`;
     });
   }
@@ -401,7 +404,7 @@
       awards = `<div class="awards">${aw.join('')}</div>`;
     }
     return `<table class="stats"><tr><th></th>${S.players.map((p, i) => `<th style="color:${pc(i)}">${esc(p.name)}</th>`).join('')}</tr>
-      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Minen gelegt', (s) => s.mines)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Wiederbelebt', (s) => s.revives || 0)}${row('Extras gesammelt', (s) => s.pickups || 0)}${row('Abzeichen', (s) => { const p = S.players[st.indexOf(s)]; return p.perks.length ? p.perks.map((k) => E.PERKS[k].icon).join(' ') : '–'; })}${row('Lieblingsgegner', fav)}</table>${awards}`;
+      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Minen gelegt', (s) => s.mines)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Wiederbelebt', (s) => s.revives || 0)}${row('Extras gesammelt', (s) => s.pickups || 0)}${row('Schüsse abgewehrt', (s) => s.deflects || 0)}${row('Team-Combos 💥', (s) => s.combos || 0)}${row('Abzeichen', (s) => { const p = S.players[st.indexOf(s)]; return p.perks.length ? p.perks.map((k) => E.PERKS[k].icon).join(' ') : '–'; })}${row('Lieblingsgegner', fav)}</table>${awards}`;
   }
   function renderLobby() {
     $('lDiff').textContent = BP.DIFF_NAMES[S.diff];
@@ -414,8 +417,25 @@
     $('perkList').innerHTML = Object.entries(E.PERKS).map(([k, P]) => got.has(k)
       ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>`
       : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('');
+    renderItems();
     const sv = loadSave();
     $('saveInfo').textContent = sv && sv.level > 0 ? 'Gespeicherter Fortschritt: Mission ' + (sv.level + 1) + ' (am Handy „Weiterspielen“ oder □ am Controller)' : '';
+  }
+  // Legende der Extras mit denselben Symbolen wie im Spiel (einmalig gezeichnet)
+  function renderItems() {
+    const box = $('itemList'); if (!box || box.dataset.done) return;
+    box.dataset.done = '1';
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 88; return cv; };
+    const crate = document.createElement('div'), cv0 = mk();
+    window.tankItemCrate(cv0.getContext('2d'), 8, 6, 72, 10, false);
+    crate.appendChild(cv0); crate.insertAdjacentHTML('beforeend', '<span><b>?-Kiste</b><small>2× treffen oder sprengen</small></span>');
+    box.appendChild(crate);
+    Object.entries(E.PICKUPS).forEach(([k, P]) => {
+      const d = document.createElement('div'), cv = mk();
+      window.tankItemIcon(cv.getContext('2d'), k, 44, 44, 38);
+      d.appendChild(cv); d.insertAdjacentHTML('beforeend', `<span><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></span>`);
+      box.appendChild(d);
+    });
   }
   function renderAll() {
     if (S.phase === 'lobby') renderLobby();
@@ -441,6 +461,7 @@
         mate: sum && sum.players[1 - i] ? { down: sum.players[1 - i].down, revive: sum.players[1 - i].revive, name: S.players[1 - i] ? S.players[1 - i].name : '' } : null,
         perks: p.perks.map((k) => E.PERKS[k].icon),
         colors: COLORS, mateColor: pc(1 - i), missiles: sum && sum.players[i] ? sum.players[i].missiles : (p.missiles || 0), charge: sum && sum.players[i] ? sum.players[i].charge : 0,
+        guards: sum && sum.players[i] ? sum.players[i].guards : (p.guards || 0), guard: sum && sum.players[i] ? sum.players[i].guard : 0,
       });
     });
   }
@@ -523,12 +544,22 @@
         case 'wallbreak': A.play('crate'); break;
         case 'ring': A.play('ring'); break;
         case 'shield': A.play('shieldbreak'); break;
+        case 'guard': A.play('guard'); rumble(ev.p, 0.3, 0.6, 200); hudDirty = true; break;
+        case 'guardend': A.play('guardend'); hudDirty = true; break;
+        case 'noguard': A.play('empty'); { const p = S.players[ev.p], o = p && online.get(p.pid); if (o) send(o.conn, { t: 'ev', k: 'noguard' }); } break;
+        case 'deflect': A.play('deflect'); rumble(ev.p, 0.2, 0.5, 80); break;
+        case 'mega': {
+          A.play('mega'); S.players.forEach((p, k) => rumble(k, 1, 1, 1200)); hudDirty = true;
+          const a = S.players[ev.ps[0]], b = S.players[ev.ps[1]];
+          if (a && b) toast(`💥 <b>TEAM-COMBO!</b> <b style="color:${pc(ev.ps[0])}">${esc(a.name)}</b> + <b style="color:${pc(ev.ps[1])}">${esc(b.name)}</b> – Mega-Explosion!`, 'perk');
+          break;
+        }
         case 'buffend': hudDirty = true; break;
         case 'pickup': {
           const P = E.PICKUPS[ev.kind], p = S.players[ev.p];
           if (ev.kind !== 'life') A.play('pickup');
           if (ev.kind === 'life') addLife('Extra gefunden!');
-          if (p) toast(`${P.icon} <b style="color:${pc(ev.p)}">${esc(p.name)}</b>: ${esc(P.name)} – ${esc(P.desc)}`);
+          if (p) toast(`${P.icon} <b style="color:${pc(ev.p)}">${esc(p.name)}</b>: ${esc(P.name)} – ${ev.full ? 'schon voll (max. ' + (ev.kind === 'missile' ? E.MISSILE_MAX : E.GUARD_MAX) + ')' : esc(P.desc)}`);
           checkPerks(); hudDirty = true; break;
         }
         case 'revive': {
@@ -640,6 +671,7 @@
         }
         st.held = fireBtn;
         if (down(6)) game.layMine(i);
+        if (down(2)) game.activateGuard(i); // □ = Abwehrschild
         if (down(4)) game.chargeMissile(i, true); // L1 halten = Rakete laden
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);
       }
@@ -672,7 +704,7 @@
     game.setInput(0, mx, my, aim);
   }
   if (DEBUG) {
-    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game) game.layMine(0); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'r' && !e.repeat && game) game.chargeMissile(0, true); });
+    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game) game.layMine(0); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'r' && !e.repeat && game) game.chargeMissile(0, true); if (e.key === 'q' && game) game.activateGuard(0); });
     addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); if (e.key === 'r' && game) game.chargeMissile(0, false); });
     addEventListener('mousemove', (e) => { mouse = [e.clientX, e.clientY]; });
     addEventListener('mousedown', () => { if (game) game.fire(0); });
