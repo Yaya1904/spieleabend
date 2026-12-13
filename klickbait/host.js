@@ -247,7 +247,7 @@
       const q = curQ();
       if (q.media.type === 'audio') audioTick(q);
       if (now >= G.q.deadline) {
-        if (G.q.stage === 'load') return audioFailed(q, 'Zeitüberschreitung');
+        if (G.q.stage === 'load') return audioFailed(q, G.q.ad ? 'Werbung' : 'Zeitüberschreitung');
         if (q.kind === 'bet' && G.q.stage === 'bet') return advanceBet();
         if (q.kind === 'konter' && G.q.stage === 'est') { G.q.est = { v: q.slider.start, ms: q.time * 1000, auto: true }; return toOverUnder(); }
         if (q.kind === 'buzz' && G.q.stage === 'ans') return buzzAnswer(G.q.buzzer, -1);
@@ -432,11 +432,7 @@
       events: {
         onReady: () => { ytReady = true; renderAudioPanel(); },
         onStateChange: (e) => {
-          if (e.data === 1 && !audioUnlocked && G.phase === 'lobby') {
-            let muted = false; try { muted = yt.isMuted(); } catch (er) {}
-            setTimeout(() => { try { yt.pauseVideo(); } catch (er) {} }, muted ? 0 : 900);
-            if (!muted) { audioUnlocked = true; audio.unlockStep = 'done'; Sfx.play('good'); renderAudioPanel(); broadcast(); }
-          }
+          if (e.data === 1 && !audioUnlocked && G.phase === 'lobby') lobbyPoll();
           if (e.data === 1) audio.playing = true;
           if (e.data === 2 || e.data === 0) audio.playing = false;
         },
@@ -444,6 +440,36 @@
       },
     });
   };
+  // Werbung: YouTube zeigt in eingebetteten Videos oft Werbung (Premium greift dort meist nicht).
+  // Solange Werbung läuft, ist der Player stumm; der Song startet erst danach mit Ton.
+  const LOBBY_START = 60, AD_MAX = 25000;
+  const ytNow = () => { let t = 0, st = -1, muted = false; try { t = yt.getCurrentTime() || 0; st = yt.getPlayerState(); muted = yt.isMuted(); } catch (e) {} return { t, st, muted }; };
+  const isAdTime = (p, start) => (p.st === 1 || p.st === 3) && p.t < start - 3;
+  // Lobby: Antippen des kleinen Videos schaltet den Ton frei – erst wenn das echte Video (nicht die Werbung) läuft
+  function lobbyPoll() {
+    if (audioUnlocked || !yt || !ytReady || G.phase !== 'lobby') { audio.lobbyAd = false; return; }
+    const p = ytNow(), now = Date.now();
+    if (isAdTime(p, LOBBY_START)) {
+      if (!p.muted) try { yt.mute(); } catch (e) {}
+      if (!audio.lobbyAd) { audio.lobbyAd = true; renderAudioPanel(); }
+      return;
+    }
+    if (p.st !== 1 || p.t < LOBBY_START - 1.5) return;
+    if (p.muted && audio.lobbyAd) { // nach der Werbung Ton wieder an
+      try { yt.unMute(); } catch (e) {}
+      if (!audio.unmuteAt) audio.unmuteAt = now;
+      if (now - audio.unmuteAt < 2500) return;
+    }
+    audio.unmuteAt = 0;
+    const wasAd = audio.lobbyAd; audio.lobbyAd = false;
+    if (!p.muted) {
+      audioUnlocked = true; audio.unlockStep = 'done'; Sfx.play('good');
+      setTimeout(() => { try { yt.pauseVideo(); } catch (e) {} }, 900);
+      broadcast();
+    } else { try { yt.pauseVideo(); } catch (e) {} if (wasAd) try { yt.seekTo(LOBBY_START, true); } catch (e) {} }
+    renderAudioPanel();
+  }
+  setInterval(lobbyPoll, 300);
   function loadYT() {
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => renderAudioPanel(true);
     document.head.appendChild(s);
@@ -451,34 +477,47 @@
   function playAudio(q) {
     audio.id = q.media.id; audio.clipEnd = 0; audio.playing = false;
     if (!yt || !ytReady) return; // tick() meldet Zeitüberschreitung
-    try { yt.unMute(); yt.setVolume(100); yt.loadVideoById({ videoId: q.media.id, startSeconds: q.media.start }); } catch (e) {}
+    audio.adSince = 0;
+    // stumm starten: falls zuerst Werbung kommt, bleibt sie stumm; Ton geht an, sobald der Song läuft
+    try { yt.mute(); yt.setVolume(100); yt.loadVideoById({ videoId: q.media.id, startSeconds: q.media.start }); } catch (e) {}
   }
   function audioTick(q) {
     if (!yt || !ytReady || G.phase !== 'q') return;
-    let t = 0, st = -1;
-    try { t = yt.getCurrentTime(); st = yt.getPlayerState(); } catch (e) {}
+    const p = ytNow(), t = p.t, st = p.st;
     if (G.q.stage === 'load') {
-      let muted = false; try { muted = yt.isMuted(); } catch (e) {}
-      if (st === 1 && muted) { // iOS spielt ohne Freischaltung nur stumm ab
+      if (isAdTime(p, q.media.start)) { // Werbung läuft: stumm lassen, höchstens AD_MAX warten
+        if (!p.muted) try { yt.mute(); } catch (e) {}
+        audio.mutedSince = 0;
+        if (!G.q.ad) { G.q.ad = true; audio.adSince = Date.now(); G.q.deadline = Math.max(G.q.deadline, audio.adSince + AD_MAX); refresh(); }
+        return;
+      }
+      if (st === 1 && p.muted) { // Song läuft, aber stumm (unsere Werbe-Stummschaltung oder iOS ohne Freischaltung)
         try { yt.unMute(); } catch (e) {}
         if (!audio.mutedSince) audio.mutedSince = Date.now();
         else if (Date.now() - audio.mutedSince > 2500) { audio.mutedSince = 0; return audioFailed(q, 'stumm'); }
         return;
       }
       audio.mutedSince = 0;
-      if (st === 1 && t >= q.media.start - 1.5) { // läuft (nach evtl. Werbung)
+      if (st === 1 && t >= q.media.start - 1.5) { // Song läuft mit Ton
         audio.failStreak = 0;
         const now = Date.now();
         G.q.stage = 'ans'; G.q.t0 = now; G.q.deadline = now + q.time * 1000; audio.clipEnd = now + q.media.len * 1000;
         refresh();
-      } else if (st === 1 && t < q.media.start - 3) { G.q.ad = true; }
+      }
     } else if (audio.clipEnd && Date.now() > audio.clipEnd && audio.playing) { try { yt.pauseVideo(); } catch (e) {} audio.clipEnd = 0; }
   }
   function audioFailed(q, why) {
     if (G.phase !== 'q' || G.q.stage !== 'load' && !String(why).startsWith('Video')) return;
     G.badAudio.push(q.media.id);
-    audio.failStreak++;
     stopAudio();
+    if (why === 'Werbung') { // zu lange Werbung: einfach anderen Song nehmen, zählt nicht als Tonproblem
+      banner('Zu lange Werbung – wir nehmen einen anderen Song.', 'info', 4000);
+      const c2 = { used: new Set(G.used), players: G.players.map((p) => ({ name: p.name, color: p.color })), badAudio: new Set(G.badAudio) };
+      const r2 = KBE.makeQuestions(G.plan.cur, c2)[0];
+      G.used = [...c2.used]; G.qs[G.qi] = r2;
+      return startQuestion();
+    }
+    audio.failStreak++;
     const ctx = { used: new Set(G.used), players: G.players.map((p) => ({ name: p.name, color: p.color })), badAudio: new Set(G.badAudio) };
     let rep;
     if (audio.failStreak >= 2 || (why === 'stumm' && !audioUnlocked)) {
@@ -497,7 +536,7 @@
   function renderAudioPanel(failed) {
     const ok = audioUnlocked;
     $('audioStatus').innerHTML = `<span class="dot ${ok ? 'on' : ''}"></span>${ok ? 'freigeschaltet' : failed ? 'YouTube nicht erreichbar' : 'noch nicht freigeschaltet'}`;
-    $('audioHint').textContent = ok ? 'Passt! Die Musikrunde kann Songs abspielen.' : failed ? 'Ohne YouTube-Verbindung wird die Musikrunde übersprungen.' : 'Einmal hier unten im Video auf ▶ tippen – dann darf das iPad später Songs abspielen. Das Video stoppt sofort wieder.';
+    $('audioHint').textContent = ok ? 'Passt! Die Musikrunde kann Songs abspielen.' : audio.lobbyAd ? 'Werbung läuft (stumm) – danach ist der Ton automatisch freigeschaltet.' : failed ? 'Ohne YouTube-Verbindung wird die Musikrunde übersprungen.' : 'Einmal hier unten im Video auf ▶ tippen – dann darf das iPad später Songs abspielen. Das Video stoppt sofort wieder.';
     $('audioPanel').classList.toggle('hidden', !G.settings.audio);
     $('ytBox').className = 'yt-box ' + (G.phase === 'lobby' && G.settings.audio && !ok && entered ? 'check' : 'stealth');
   }
@@ -685,7 +724,7 @@
     if (q.kind === 'mind' && q.media.type !== 'grid') foot = `<div class="opts n${q.opts.length}">${q.opts.map((o, k) => `<div class="opt" style="--oc:${OPT_COLORS[k]}"><span class="sh">${OPT_SHAPES[k]}</span><span class="ol">${esc(o.label)}</span><span class="pk">${rev ? G.players.map((p, i) => (s.ans[i] && s.ans[i].v.self === k ? `<i style="background:${p.color}">${esc(p.name[0])}</i>` : '')).join('') : ''}</span></div>`).join('')}</div>`;
     let note = '';
     if (!rev) {
-      if (s.stage === 'load') note = `<p class="muted">${s.ad ? 'Kurze Werbung … gleich kommt der Song' : 'Song wird geladen …'}</p>`;
+      if (s.stage === 'load') note = `<p class="muted">${s.ad ? 'Werbung läuft (stumm) … gleich kommt der Song' : 'Song wird geladen …'}</p>`;
       if (q.kind === 'slider') note = `<p class="muted big-note">Schieberegler auf dem Handy!</p>`;
       if (q.kind === 'order') note = `<p class="muted big-note">Auf dem Handy in die richtige Reihenfolge tippen.</p>`;
       if (q.kind === 'mind') note = q.hot === null ? `<p class="muted big-note">Erst für dich antworten – dann tippen, was dein Gegenüber gewählt hat.</p>` : `<p class="muted big-note">${nm(q.hot)} antwortet ehrlich – alle anderen tippen, was ${esc(P(q.hot).name)} wählt.</p>`;
@@ -817,6 +856,6 @@
     else { if (G.until) G.until = Date.now() + 4000; refresh(); }
   }
   // Für automatische Tests
-  window.__kb = { get G() { return G; }, next, doReveal: () => doReveal() };
+  window.__kb = { get G() { return G; }, next, doReveal: () => doReveal(), begin: (id) => beginRound(id) };
   boot();
 })();
