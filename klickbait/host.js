@@ -625,8 +625,8 @@
     const m = q.media;
     switch (m.type) {
       case 'thumb': return img(m.id, 'big');
-      case 'pixel': return rev ? img(m.id, 'big') : `<div class="thumb big"><canvas id="pix" width="480" height="270"></canvas></div>`;
-      case 'zoom': return `<div class="thumb big zoomer"><img id="zoomImg" src="${thumb(m.id)}" style="transform-origin:${m.fx}% ${m.fy}%;${rev ? '' : 'transform:scale(7)'}" alt=""></div>`;
+      case 'pixel': case 'spot': return rev ? img(m.id, 'big') : `<div class="thumb big"><canvas id="pix" width="480" height="270"></canvas></div>`;
+      case 'zoom': return `<div class="thumb big zoomer"><img id="zoomImg" src="${thumb(m.id)}" style="transform-origin:${m.fx}% ${m.fy}%;${rev ? '' : 'transform:scale(10)'}" alt=""></div>`;
       case 'puzzle': return `<div class="thumb big puzzle">${`<img src="${thumb(m.id)}" alt="">`}<div class="tiles">${rev ? '' : m.tiles.map((t) => `<i data-t="${t}"></i>`).join('')}</div></div>`;
       case 'title': return `<div class="title-card glass">${m.ch ? `<div class="tc-ch">${esc(m.ch)}</div>` : ''}<div class="tc-t">${esc(m.title)}</div>${rev && q.rid ? `<img class="tc-img" src="${thumb(q.rid)}" alt="">` : ''}</div>`;
       case 'card': return `<div class="vcard">${img(m.id)}<div class="vc-t">${esc(m.title)}</div><div class="muted">${esc(m.ch)}</div></div>`;
@@ -720,7 +720,7 @@
   // ---------- Animationen (Timer, Pixel, Zoom, Puzzle) ----------
   let pixImg = null, pixId = null;
   function afterStage() {
-    if (G.phase === 'q' && curQ().media.type === 'pixel') {
+    if (G.phase === 'q' && ['pixel', 'spot'].includes(curQ().media.type)) {
       const id = curQ().media.id;
       if (pixId !== id) { pixImg = new Image(); pixImg.src = thumb(id); pixId = id; }
     }
@@ -748,7 +748,7 @@
     if (q.media.type === 'pixel') {
       const cv = $('pix');
       if (cv && pixImg && pixImg.complete && pixImg.naturalWidth) {
-        const block = Math.max(1, Math.round(64 * Math.pow(1 - p, 2.3)));
+        const block = Math.max(1, Math.round(80 * Math.pow(1 - p, 1.5)));
         const w = Math.max(1, Math.ceil(480 / block)), h = Math.max(1, Math.ceil(270 / block));
         const c = cv.getContext('2d');
         if (!frame.tmp) frame.tmp = document.createElement('canvas');
@@ -761,7 +761,22 @@
       }
     } else if (q.media.type === 'zoom') {
       const z = $('zoomImg');
-      if (z) z.style.transform = `scale(${(1 + 6 * Math.pow(1 - p, 1.6)).toFixed(3)})`;
+      if (z) z.style.transform = `scale(${(1 + 9 * Math.pow(1 - p, 1.25)).toFixed(3)})`;
+    } else if (q.media.type === 'spot') {
+      // Taschenlampe: kleiner Lichtkegel wandert übers dunkle Thumbnail und wird langsam größer
+      const cv = $('pix');
+      if (cv && pixImg && pixImg.complete && pixImg.naturalWidth) {
+        const c = cv.getContext('2d'), t = (now - G.q.t0) / 1000, sd = q.media.fx || 37;
+        const sh = pixImg.naturalHeight * 0.75, sy = (pixImg.naturalHeight - sh) / 2;
+        const cx = 240 + 190 * Math.sin(t * 0.9 + sd), cy = 135 + 105 * Math.sin(t * 1.37 + sd * 2);
+        const r = 34 + 120 * Math.pow(p, 1.4);
+        c.fillStyle = '#050308'; c.fillRect(0, 0, 480, 270);
+        c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+        c.drawImage(pixImg, 0, sy, pixImg.naturalWidth, sh, 0, 0, 480, 270);
+        c.restore();
+        const g = c.createRadialGradient(cx, cy, r * 0.7, cx, cy, r); g.addColorStop(0, 'rgba(5,3,8,0)'); g.addColorStop(1, 'rgba(5,3,8,.85)');
+        c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+      }
     } else if (q.media.type === 'puzzle') {
       const shown = Math.floor(p * 20) + 1;
       document.querySelectorAll('.tiles i').forEach((el) => { const idx = q.media.tiles.indexOf(+el.dataset.t); el.classList.toggle('off', idx < shown); });
