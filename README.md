@@ -25,6 +25,7 @@ Quiz über deutsches YouTube von 2010 bis heute, mit Schwerpunkt auf den letzten
 
 1. iPad: Spieleabend → Klickbait → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
 2. Für die Musikrunde einmal im kleinen Video in der Lobby auf ▶ tippen (iOS erlaubt Ton sonst nicht). Ohne das ersetzt das Spiel die Songs automatisch durch Thumbnail-Fragen.
+   Keine Werbung mit YouTube Premium: Klickbait im Safari-Tab öffnen (nicht über das Home-Bildschirm-Symbol), in Safari auf youtube.com mit dem Premium-Konto anmelden und unter Einstellungen → Apps → Safari „Websiteübergreifendes Tracking verhindern“ ausschalten. Sonst darf das eingebettete Video den Login nicht sehen.
 3. Handys: QR-Code scannen, Namen eingeben, Länge wählen, starten. Alles Weitere am Handy (Menü ☰: Pause, Frage überspringen, beenden).
 
 Thumbnails und Songs kommen zur Laufzeit direkt von YouTube, es gibt keinen API-Schlüssel. Bereits gespielte Videos merkt sich das iPad, damit sich Fragen an späteren Abenden kaum wiederholen. Technik: `klickbait/data.js` (Kanäle + Videos), `questions.js` (Trivia, Fake-Titel, Gedankenleser, Songs), `engine.js` (Fragen-Generatoren + Punkte), `host.js` (TV), `play.js` (Handy).
