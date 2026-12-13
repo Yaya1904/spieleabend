@@ -115,3 +115,5 @@ body.tv {
 .boss-pic { display: flex; justify-content: center; margin: 6px 0; animation: floaty 2s ease-in-out infinite; }
 .boss-name { font-size: 2em; font-weight: 900; color: #ff8a5c; }
 .card-ov.boss { border-color: #ff8a5c; box-shadow: 0 0 80px rgba(255,90,60,.35); }
+
+.padinfo { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: .95em; line-height: 1.35; }
