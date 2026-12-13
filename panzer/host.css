@@ -117,3 +117,23 @@ body.tv {
 .card-ov.boss { border-color: #ff8a5c; box-shadow: 0 0 80px rgba(255,90,60,.35); }
 
 .padinfo { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: .95em; line-height: 1.35; }
+
+.bossbar { display: flex; align-items: center; gap: 10px; margin-right: 10px; padding: 3px 12px; border-radius: 12px; background: rgba(20,14,8,.7); border: 1px solid rgba(255,200,120,.35); }
+.bossbar .bname { font-weight: 800; color: #fff4d6; white-space: nowrap; }
+.bossbar .bb { width: 320px; height: 14px; border-radius: 8px; background: rgba(255,255,255,.15); overflow: hidden; }
+.bossbar .bb i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #ff5a3d, #f2c14e); transition: width .25s; }
+.bossbar .bhp { font-variant-numeric: tabular-nums; color: #f2c14e; font-weight: 700; }
+.enemies { align-items: center; }
+.pmis { margin-left: 6px; font-weight: 800; opacity: .45; white-space: nowrap; }
+.pmis.on { opacity: 1; color: #ffb02e; }
+.pmis small { color: #fff; }
+/* Steuerung als saubere Tabelle */
+.controls { display: grid; grid-template-columns: auto 1fr 1fr; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); font-size: .95em; }
+.controls > * { padding: 7px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.controls .ch { font-weight: 800; color: #f2c14e; background: rgba(255,255,255,.07); }
+.controls b { color: #fff4d6; white-space: nowrap; }
+.controls span { color: #e9e2d0; }
+.controls kbd { display: inline-block; min-width: 1.6em; padding: 1px 7px; margin-right: 3px; border-radius: 6px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); font: 700 .9em system-ui, sans-serif; text-align: center; color: #fff; }
+.tips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 12px; font-size: .92em; color: #e9e2d0; }
+.tips div { display: flex; gap: 10px; align-items: flex-start; line-height: 1.3; }
+.tips div > span { flex: none; width: 1.4em; text-align: center; font-size: 1.15em; }

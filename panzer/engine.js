@@ -7,6 +7,8 @@
   const SPD_N = 4.3, SPD_F = 8.0;
   const P_SPEED = 2.2, P_TURN = 9, P_MAXB = 5, P_MINES = 2, P_CD = 0.14;
   const REVIVE_R = 1.2, BUFF_TIME = 15, PICK_R = 0.6;
+  // Rakete: 2 s aufladen, fliegt durch Wände, großer Explosionsradius, 6 Schaden
+  const MISSILE_CHARGE = 2, MISSILE_SPEED = 6.5, MISSILE_BLAST = 2.3, MISSILE_DMG = 6, MISSILE_MAX = 2;
   // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
   const PICKUPS = {
     shield: { name: 'Schutzschild', desc: 'hält einen Treffer aus', icon: '🛡️', w: 3 },
@@ -59,6 +61,8 @@
     schwer: { cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0, bossHp: 1.25 },
   };
   const PLAYER_COLORS = ['#2f6fe4', '#ef4f9a'];
+  // Wählbare Panzerfarben
+  const COLOR_CHOICES = [['#2f6fe4', 'Blau'], ['#ef4f9a', 'Pink'], ['#ff8f1f', 'Orange'], ['#62d42f', 'Neongrün'], ['#eef0f3', 'Weiß'], ['#5b3fd9', 'Indigo'], ['#e8283c', 'Rot'], ['#1fc7a0', 'Mint']];
 
   function mulberry(seed) {
     let a = seed >>> 0;
@@ -81,7 +85,7 @@
       this.events = [];
       this.nid = 1;
       this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
-        name: p.name, idx: i, color: PLAYER_COLORS[i % 2],
+        name: p.name, idx: i, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), charging: false, charge: 0,
         input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
         stats: fillStats(p.stats), mods: modsFor(p.perks), buffs: {}, down: null, reviveP: 0,
       }));
@@ -92,7 +96,7 @@
       this.level = level;
       const rows = level.map;
       this.grid = [];
-      this.tanks = []; this.bullets = []; this.mines = []; this.wrecks = []; this.pickups = []; this.hidden = new Map(); this.whp = new Map();
+      this.tanks = []; this.bullets = []; this.missiles = []; this.mines = []; this.wrecks = []; this.pickups = []; this.hidden = new Map(); this.whp = new Map();
       this.time = 0; this.state = 'play'; this.endT = 0;
       this.spawns = [];
       for (let y = 0; y < H; y++) {
@@ -203,6 +207,60 @@
       if (ok) p.stats.shots++;
       t.cd = t.cdMax || P_CD;
       return ok;
+    }
+    // Rakete aufladen (Taste halten); loslassen vor 2 s bricht ab
+    chargeMissile(i, on) {
+      const p = this.players[i]; if (!p) return;
+      if (on && (!p.missiles || !p.tank || !p.tank.alive || this.state !== 'play')) { if (on && !p.charging) this.events.push({ e: 'nomissile', p: i }); return; }
+      if (on && !p.charging) { p.charging = true; p.charge = 0; this.events.push({ e: 'charge', p: i }); }
+      if (!on && p.charging) { p.charging = false; p.charge = 0; this.events.push({ e: 'chargeoff', p: i }); }
+    }
+    launchMissile(p) {
+      const t = p.tank; p.charging = false; p.charge = 0;
+      if (!t || !t.alive || !p.missiles) return;
+      p.missiles--;
+      const a = t.ta, br = BARREL * 1.1;
+      this.missiles.push({ id: this.nid++, x: t.x + Math.cos(a) * br, y: t.y + Math.sin(a) * br, vx: Math.cos(a) * MISSILE_SPEED, vy: Math.sin(a) * MISSILE_SPEED, a, owner: t.id, p: p.idx, age: 0 });
+      t.recoil = 1.6;
+      p.stats.missiles = (p.stats.missiles || 0) + 1;
+      this.events.push({ e: 'mlaunch', p: p.idx, x: t.x, y: t.y, a });
+    }
+    explodeMissile(m) {
+      if (m.gone) return; m.gone = true;
+      const R = MISSILE_BLAST;
+      this.events.push({ e: 'mboom', x: m.x, y: m.y, r: R, p: m.p });
+      for (const t of this.tanks) {
+        if (!t.alive || t.team !== 'e') continue;
+        if (Math.hypot(t.x - m.x, t.y - m.y) < R + t.r * 0.5) this.kill(t, m.owner, 'missile');
+      }
+      for (const b of this.bullets) if (b.team === 'e' && Math.hypot(b.x - m.x, b.y - m.y) < R) b.dead = true;
+      const r = Math.ceil(R);
+      for (let ty = Math.floor(m.y) - r; ty <= Math.floor(m.y) + r; ty++) for (let tx = Math.floor(m.x) - r; tx <= Math.floor(m.x) + r; tx++) {
+        if (Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) >= R + 0.3) continue;
+        const k = this.cell(tx, ty);
+        if (k === 'w') { this.grid[ty * W + tx] = '.'; this.whp.delete(ty * W + tx); this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
+        if (k === 'b') {
+          this.grid[ty * W + tx] = '.';
+          this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+          const hk = this.hidden.get(ty * W + tx);
+          if (hk) { this.hidden.delete(ty * W + tx); this.dropPickup(hk, tx + 0.5, ty + 0.5, 20); }
+        }
+      }
+      for (const o of this.mines) if (!o.gone && o.team === 'e' && Math.hypot(o.x - m.x, o.y - m.y) < R + 0.3) o.trig = 0.12;
+    }
+    updateMissiles(dt) {
+      for (const m of this.missiles) {
+        if (m.gone) continue;
+        m.age += dt;
+        let left = MISSILE_SPEED * dt;
+        while (left > 0 && !m.gone) {
+          const st = Math.min(0.06, left); left -= st;
+          m.x += Math.cos(m.a) * st; m.y += Math.sin(m.a) * st;
+          if (m.x < 0.15 || m.y < 0.15 || m.x > W - 0.15 || m.y > H - 0.15) { m.x = clamp(m.x, 0.15, W - 0.15); m.y = clamp(m.y, 0.15, H - 0.15); this.explodeMissile(m); break; }
+          for (const t of this.tanks) if (t.alive && t.team === 'e' && Math.hypot(t.x - m.x, t.y - m.y) < t.r + 0.2) { this.explodeMissile(m); break; }
+        }
+      }
+      this.missiles = this.missiles.filter((m) => !m.gone);
     }
     layMine(i) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
@@ -342,7 +400,7 @@
       if (!t.alive) return false;
       if (t.shield) { t.shield = false; t.shieldHit = 1; this.events.push({ e: 'shield', x: t.x, y: t.y, p: t.pIdx }); return false; }
       if (t.hp > 1) {
-        t.hp -= via === 'mine' ? 3 : 1;
+        t.hp -= via === 'mine' ? 3 : via === 'missile' ? MISSILE_DMG : 1;
         if (t.hp > 0) { t.hurt = 1; this.events.push({ e: 'hurt', x: t.x, y: t.y, boss: !!(t.T && t.T.boss), hp: t.hp, max: t.maxHp }); return false; }
       }
       t.alive = false;
@@ -401,17 +459,19 @@
 
     // ---------- Hauptschleife ----------
     update(dt) {
-      if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.time += dt; return; }
+      if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.updateMissiles(dt); this.players.forEach((p) => { p.charging = false; p.charge = 0; }); this.time += dt; return; }
       this.time += dt;
       // Spieler
       for (const p of this.players) {
         const t = p.tank;
         for (const k in p.buffs) { if (p.buffs[k] > 0) { p.buffs[k] -= dt; if (p.buffs[k] <= 0) { delete p.buffs[k]; this.applyMods(p); this.events.push({ e: 'buffend', p: p.idx, kind: k }); } } }
+        if ((!t || !t.alive) && p.charging) { p.charging = false; p.charge = 0; }
         if (t && t.shieldHit) t.shieldHit = Math.max(0, t.shieldHit - dt * 2);
         if (t && t.alive) {
           t.cd = Math.max(0, t.cd - dt);
-          this.drive(t, p.input.mx, p.input.my, t.speed, dt);
+          this.drive(t, p.input.mx, p.input.my, t.speed * (p.charging ? 0.45 : 1), dt);
           t.ta = p.aim;
+          if (p.charging) { p.charge += dt / MISSILE_CHARGE; if (p.charge >= 1) this.launchMissile(p); }
         } else if (p.respawnT > 0) {
           p.respawnT -= dt;
           if (p.respawnT <= 0 && this.players.some((o) => o.tank && o.tank.alive)) {
@@ -457,6 +517,7 @@
       for (const t of this.tanks) if (t.hurt) t.hurt = Math.max(0, t.hurt - dt * 4);
       this.collideTanks();
       this.updateBullets(dt);
+      this.updateMissiles(dt);
       this.updateMines(dt);
       this.tanks = this.tanks.filter((t) => t.alive);
       // Ende?
@@ -748,13 +809,14 @@
           maxB: p.tank ? p.tank.maxB : P_MAXB, maxM: p.mods.mines,
           down: !!p.down, revive: Math.round(p.reviveP * 100),
           shield: !!(p.tank && p.tank.alive && p.tank.shield),
+          missiles: p.missiles, charge: p.charging ? Math.round(p.charge * 100) : 0,
           buffs: Object.keys(p.buffs).filter((k) => p.buffs[k] > 0).map((k) => [k, Math.ceil(p.buffs[k])]),
         })),
       };
     }
   }
 
-  const API = { Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, W, H, TANK_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, adiff };
+  const API = { Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, W, H, TANK_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, adiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.TankEngine = API;
 })(typeof window !== 'undefined' ? window : globalThis);
