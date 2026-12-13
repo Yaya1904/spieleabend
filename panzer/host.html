@@ -52,6 +52,7 @@
         <b>Zielen</b><span>rechter Stick</span><span>rechter Daumen</span>
         <b>Schießen</b><span><kbd>R2</kbd> (halten = Dauerfeuer)</span><span>loslassen oder tippen</span>
         <b>Rakete 🚀</b><span><kbd>L1</kbd> 2 Sekunden halten</span><span>🚀-Knopf 2 Sekunden halten</span>
+        <b>Abwehrschild 🛡️</b><span><kbd>□</kbd></span><span>🛡️-Knopf</span>
         <b>Mine</b><span><kbd>L2</kbd></span><span>Minen-Knopf</span>
         <b>Pause</b><span><kbd>Options</kbd></span><span>⏸-Knopf</span>
         <b>Farbe</b><span><kbd>▲</kbd><kbd>▼</kbd> in der Lobby</span><span>Farbfelder in der Lobby</span>
@@ -59,11 +60,14 @@
       <div class="tips">
         <div><span>🟡</span>Schüsse prallen von Wänden ab – die Punkte hinter einem Geschoss zeigen, wie oft noch.</div>
         <div><span>🌊</span>Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.</div>
-        <div><span>🚀</span>Rakete: fliegt durch Wände, riesige Explosion. Jede Welt gibt eine neue (max. 2).</div>
+        <div><span>🚀</span>Rakete: fliegt durch Wände, riesige Explosion. Jede Welt gibt eine, weitere als Extra (max. 3).</div>
+        <div><span>💥</span>Team-Combo: Nach einer Rakete glüht die Fläche 3 s. Trifft die Rakete des Partners hinein, gibt es eine Mega-Explosion.</div>
         <div><span>⛑️</span>Wiederbeleben: neben das Wrack des Partners fahren und stehen bleiben.</div>
-        <div><span>📦</span>Extras stecken in Kartons (sprengen) oder fallen von Gegnern.</div>
+        <div><span>❓</span>Goldene ?-Kisten: 2 Treffer, eine Mine oder Rakete – drin steckt ein Extra. Gegner lassen auch welche fallen.</div>
         <div><span>🪵</span>Helle Holzzäune gehen nach 2 Treffern kaputt.</div>
       </div>
+      <h3 class="foes-h">Extras <small class="muted">– drüberfahren zum Einsammeln</small></h3>
+      <div id="itemList" class="items"></div>
       <h3 class="foes-h">Geheime Abzeichen <small class="muted">– schaltet dauerhafte Fähigkeiten frei</small></h3>
       <div id="perkList" class="perks"></div>
       <h3 class="foes-h">Die Gegner</h3>

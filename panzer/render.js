@@ -43,6 +43,74 @@
     c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
 
+  // ---------- Extras: runde Plakette mit eigenem Symbol (wird auch in der Lobby benutzt) ----------
+  function glyph(c, kind, R) {
+    c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.lineCap = 'round';
+    if (kind === 'guard') {
+      c.beginPath(); c.moveTo(0, -0.6 * R); c.quadraticCurveTo(0.32 * R, -0.42 * R, 0.52 * R, -0.44 * R); c.lineTo(0.5 * R, 0.02 * R);
+      c.quadraticCurveTo(0.42 * R, 0.42 * R, 0, 0.64 * R); c.quadraticCurveTo(-0.42 * R, 0.42 * R, -0.5 * R, 0.02 * R); c.lineTo(-0.52 * R, -0.44 * R);
+      c.quadraticCurveTo(-0.32 * R, -0.42 * R, 0, -0.6 * R); c.fill();
+      c.fillStyle = 'rgba(0,60,140,.35)'; c.fillRect(-0.07 * R, -0.45 * R, 0.14 * R, 0.95 * R); c.fillRect(-0.36 * R, -0.12 * R, 0.72 * R, 0.14 * R);
+    } else if (kind === 'missile') {
+      c.save(); c.rotate(-Math.PI / 4);
+      c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(-0.42 * R, -0.12 * R); c.lineTo(-0.72 * R, 0); c.lineTo(-0.42 * R, 0.12 * R); c.fill();
+      c.fillStyle = '#fff'; rrect(c, -0.45 * R, -0.16 * R, 0.7 * R, 0.32 * R, 0.08 * R); c.fill();
+      c.beginPath(); c.moveTo(0.24 * R, -0.16 * R); c.quadraticCurveTo(0.6 * R, -0.1 * R, 0.66 * R, 0); c.quadraticCurveTo(0.6 * R, 0.1 * R, 0.24 * R, 0.16 * R); c.fill();
+      c.beginPath(); c.moveTo(-0.3 * R, -0.16 * R); c.lineTo(-0.48 * R, -0.36 * R); c.lineTo(-0.48 * R, -0.16 * R); c.fill();
+      c.beginPath(); c.moveTo(-0.3 * R, 0.16 * R); c.lineTo(-0.48 * R, 0.36 * R); c.lineTo(-0.48 * R, 0.16 * R); c.fill();
+      c.fillStyle = 'rgba(160,40,10,.5)'; c.fillRect(0.12 * R, -0.16 * R, 0.07 * R, 0.32 * R);
+      c.restore();
+    } else if (kind === 'rapid') {
+      c.beginPath(); c.moveTo(0.12 * R, -0.66 * R); c.lineTo(-0.4 * R, 0.08 * R); c.lineTo(-0.04 * R, 0.08 * R); c.lineTo(-0.14 * R, 0.66 * R); c.lineTo(0.42 * R, -0.12 * R); c.lineTo(0.06 * R, -0.12 * R); c.closePath(); c.fill();
+    } else if (kind === 'rubber') {
+      c.lineWidth = 0.1 * R; c.setLineDash([0.12 * R, 0.1 * R]);
+      c.beginPath(); c.moveTo(-0.55 * R, -0.35 * R); c.lineTo(-0.12 * R, 0.45 * R); c.lineTo(0.22 * R, -0.12 * R); c.stroke(); c.setLineDash([]);
+      c.fillRect(-0.6 * R, 0.5 * R, 0.9 * R, 0.1 * R);
+      c.beginPath(); c.arc(0.36 * R, -0.34 * R, 0.24 * R, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(20,110,40,.55)'; c.lineWidth = 0.05 * R; c.beginPath(); c.arc(0.2 * R, -0.5 * R, 0.24 * R, 0.1, 1.4); c.stroke();
+    } else if (kind === 'turbo') {
+      c.lineWidth = 0.17 * R;
+      for (const dx of [-0.3, 0.12]) { c.beginPath(); c.moveTo((dx - 0.12) * R, -0.4 * R); c.lineTo((dx + 0.22) * R, 0); c.lineTo((dx - 0.12) * R, 0.4 * R); c.stroke(); }
+    } else if (kind === 'life') {
+      c.beginPath(); c.moveTo(0, 0.56 * R);
+      c.bezierCurveTo(-0.7 * R, 0.05 * R, -0.5 * R, -0.62 * R, 0, -0.26 * R);
+      c.bezierCurveTo(0.5 * R, -0.62 * R, 0.7 * R, 0.05 * R, 0, 0.56 * R); c.fill();
+    }
+  }
+  function drawItemIcon(c, kind, x, y, R) {
+    const P = E.PICKUPS[kind]; if (!P) return;
+    c.save(); c.translate(x, y);
+    const g = c.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R);
+    g.addColorStop(0, shade(P.color, 0.35)); g.addColorStop(0.7, P.color); g.addColorStop(1, shade(P.color, -0.3));
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 0.86, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = Math.max(1, R * 0.06); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+    c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = R * 0.15; c.shadowOffsetY = R * 0.06;
+    glyph(c, kind, R * 0.86);
+    c.shadowColor = 'transparent';
+    c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(-R * 0.18, -R * 0.5, R * 0.48, R * 0.2, -0.3, 0, TAU); c.fill();
+    c.restore();
+  }
+  // goldene Extra-Kiste (von oben), x/y = linke obere Ecke der Oberseite
+  function drawItemCrate(c, px, py, ts, h, hurt) {
+    const col = '#f0b429';
+    c.fillStyle = shade(col, -0.35); c.fillRect(px + ts * 0.03, py + ts, ts * 0.94, h);
+    const g = c.createLinearGradient(px, py, px + ts, py + ts);
+    g.addColorStop(0, shade(col, 0.25)); g.addColorStop(1, shade(col, -0.1));
+    c.fillStyle = g; c.fillRect(px + ts * 0.03, py, ts * 0.94, ts);
+    c.strokeStyle = shade(col, -0.45); c.lineWidth = Math.max(1, ts * 0.04); c.strokeRect(px + ts * 0.06, py + ts * 0.03, ts * 0.88, ts * 0.94);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(px + ts * 0.08, py + ts * 0.06, ts * 0.84, ts * 0.08);
+    c.font = '900 ' + Math.round(ts * 0.62) + 'px system-ui, -apple-system, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = ts * 0.09; c.strokeStyle = '#7a4a05'; c.strokeText('?', px + ts * 0.5, py + ts * 0.54);
+    c.fillStyle = '#ffffff'; c.fillText('?', px + ts * 0.5, py + ts * 0.54);
+    c.textBaseline = 'alphabetic';
+    if (hurt) {
+      c.strokeStyle = 'rgba(80,40,0,.85)'; c.lineWidth = Math.max(1, ts * 0.035);
+      c.beginPath(); c.moveTo(px + ts * 0.15, py + ts * 0.12); c.lineTo(px + ts * 0.35, py + ts * 0.42); c.lineTo(px + ts * 0.24, py + ts * 0.7); c.stroke();
+      c.beginPath(); c.moveTo(px + ts * 0.85, py + ts * 0.2); c.lineTo(px + ts * 0.68, py + ts * 0.5); c.lineTo(px + ts * 0.8, py + ts * 0.85); c.stroke();
+    }
+  }
+
   class Renderer {
     constructor(canvas) {
       this.cv = canvas; this.ctx = canvas.getContext('2d');
@@ -204,6 +272,7 @@
         const px = x * ts, py = y * ts - h + h; // Oberseite um h nach oben versetzt (über offset im Canvas)
         if (k === '#') this.drawBlock(c, x, y, px, py, h);
         else if (k === 'w') this.drawFence(c, x, y, px, py, h);
+        else if (k === 'b' && G.hidden && G.hidden.has(y * W + x)) drawItemCrate(c, px, py - h, ts, h, G.whp && G.whp.get(y * W + x) === 1);
         else if (k === 'b') {
           const col = th.crate;
           c.fillStyle = shade(col, -0.3); c.fillRect(px + ts * 0.03, py + ts - h, ts * 0.94, h);
@@ -386,6 +455,28 @@
           case 'revive':
             this.burst(ev.x, ev.y, 30, { colors: ['#ffffff', '#b8f5c8', '#7ee0a0', '#fff2a0'], speed: 3.5, life: 0.9, size: 0.1 });
             this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.6, t: 0, size: 1.6, kind: 'ring', color: '#b8f5c8', drag: 0, grow: 0 });
+            break;
+          case 'cratehit':
+            this.burst(ev.x, ev.y, 9, { colors: ['#f0b429', '#ffd76a', '#c98a10'], speed: 2.6, life: 0.7, size: 0.1, kind: 'chunk' });
+            this.buildBlocks();
+            break;
+          case 'guard':
+            this.burst(ev.x, ev.y, 22, { colors: ['#bfe6ff', '#6fc0ff', '#ffffff'], speed: 3, life: 0.6, size: 0.08 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.45, t: 0, size: 1.3, kind: 'ring', color: '#9fd8ff', drag: 0, grow: 0 });
+            break;
+          case 'deflect':
+            this.burst(ev.x, ev.y, 10, { colors: ['#ffffff', '#bfe6ff', '#ffe27a'], speed: 3.5, life: 0.3, size: 0.06 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.25, t: 0, size: 0.5, kind: 'ring', color: '#ffffff', drag: 0, grow: 0 });
+            break;
+          case 'mega':
+            this.burst(ev.x, ev.y, 140, { colors: ['#ffffff', '#fff2a0', '#ffd36b', '#ff9a3d', '#ff4fd8', '#7ad7ff'], speed: 11, life: 1.2, size: 0.36, grow: 1 });
+            this.burst(ev.x, ev.y, 40, { colors: ['rgba(60,55,50,.4)', 'rgba(110,100,90,.35)', 'rgba(150,140,130,.3)'], speed: 4, life: 1.8, size: 0.35, grow: 0.8, drag: 1.2 });
+            this.burst(ev.x, ev.y, 40, { colors: ['#3a3a3a', '#6a5a4a', '#ffb347', '#ffffff'], speed: 9, life: 1.3, size: 0.14, kind: 'chunk' });
+            [[0.5, '#ffffff', 1.0], [0.8, '#ffe27a', 1.25], [1.1, 'rgba(255,120,220,.9)', 1.5], [1.4, 'rgba(120,210,255,.8)', 1.75]].forEach(([l, col, k]) =>
+              this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: l, t: 0, size: ev.r * k, kind: 'ring', color: col, drag: 0, grow: 0 }));
+            this.stampScorch(ev.x, ev.y, ev.r * 0.9);
+            this.mega = { x: ev.x, y: ev.y, r: ev.r, t: 0 };
+            this.shake = Math.max(this.shake, 1.3); this.flash = 1.1;
             break;
           case 'shield':
             this.burst(ev.x, ev.y, 18, { colors: ['#bff4ff', '#6fd6ff', '#ffffff'], speed: 3, life: 0.5, size: 0.08 });
@@ -632,19 +723,32 @@
         c.fillStyle = '#e5484d'; c.fillRect(x - ts * 0.05, y - ts * 0.88, ts * 0.1, ts * 0.26); c.fillRect(x - ts * 0.13, y - ts * 0.8, ts * 0.26, ts * 0.1);
         c.restore();
       }
-      // Extras
+      // Extras: Plakette mit Symbol, Leuchtring am Boden, Name darunter, Restzeit-Ring
       for (const k of G.pickups || []) {
-        const blink = k.life - k.t < 3 && Math.sin(this.time * 18) < 0;
-        if (blink) continue;
-        const bob = Math.sin(this.time * 3 + k.id) * ts * 0.06, x = k.x * ts, y = k.y * ts + bob;
-        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(k.x * ts + ts * 0.05, k.y * ts + ts * 0.22, ts * 0.28, ts * 0.12, 0, 0, TAU); c.fill();
-        const g = c.createRadialGradient(x, y, 0, x, y, ts * 0.6); g.addColorStop(0, 'rgba(255,240,150,.55)'); g.addColorStop(1, 'rgba(255,240,150,0)');
-        c.fillStyle = g; c.beginPath(); c.arc(x, y, ts * 0.6, 0, TAU); c.fill();
-        c.fillStyle = '#fffaf0'; c.strokeStyle = '#d9a92b'; c.lineWidth = ts * 0.05;
-        c.beginPath(); c.arc(x, y, ts * 0.3, 0, TAU); c.fill(); c.stroke();
-        c.font = Math.round(ts * 0.34) + 'px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(E.PICKUPS[k.kind].icon, x, y + ts * 0.02);
-        c.textBaseline = 'alphabetic';
+        const P = E.PICKUPS[k.kind]; if (!P) continue;
+        const left = k.life - k.t, blink = left < 3 && Math.sin(this.time * 18) < 0;
+        const bob = Math.sin(this.time * 3 + k.id) * ts * 0.06, x = k.x * ts, y = k.y * ts - ts * 0.08 + bob, R = ts * 0.36;
+        c.save();
+        for (let j = 0; j < 2; j++) { // pulsierende Ringe am Boden in der Extra-Farbe
+          const ph = ((this.time * 0.9 + j * 0.5 + k.id * 0.13) % 1);
+          c.globalAlpha = (1 - ph) * 0.55; c.strokeStyle = P.color; c.lineWidth = ts * 0.06;
+          c.beginPath(); c.ellipse(k.x * ts, k.y * ts + ts * 0.18, ts * (0.35 + ph * 0.55), ts * (0.16 + ph * 0.26), 0, 0, TAU); c.stroke();
+        }
+        c.globalAlpha = 1;
+        c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(k.x * ts + ts * 0.05, k.y * ts + ts * 0.2, ts * 0.3, ts * 0.12, 0, 0, TAU); c.fill();
+        const g = c.createRadialGradient(x, y, 0, x, y, ts * 0.75); g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, ts * 0.75, 0, TAU); c.fill();
+        if (!blink) {
+          drawItemIcon(c, k.kind, x, y, R);
+          c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = ts * 0.05; // Restzeit
+          c.beginPath(); c.arc(x, y, R + ts * 0.07, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, left / k.life)); c.stroke();
+        }
+        // Name
+        c.font = '900 ' + Math.round(ts * 0.2) + 'px system-ui, -apple-system, sans-serif'; c.textAlign = 'center';
+        const lw = c.measureText(P.label).width + ts * 0.18, ly = k.y * ts + ts * 0.46;
+        c.fillStyle = 'rgba(20,16,10,.78)'; rrect(c, k.x * ts - lw / 2, ly - ts * 0.16, lw, ts * 0.24, ts * 0.1); c.fill();
+        c.fillStyle = '#fff'; c.fillText(P.label, k.x * ts, ly + ts * 0.025);
+        c.restore();
       }
       // Panzer (von oben nach unten sortiert)
       const tanks = G.tanks.filter((t) => t.alive).sort((a, b) => a.y - b.y);
@@ -668,6 +772,16 @@
           c.strokeStyle = 'rgba(220,250,255,.8)'; c.lineWidth = ts * 0.03; c.beginPath(); c.arc(x, y, ts * 0.6, this.time * 2, this.time * 2 + 1.2); c.stroke();
           c.restore();
         }
+        if (t.guardT > 0) {
+          c.save(); const x = t.x * ts, y = t.y * ts, R = E.GUARD_R * ts, end = t.guardT < 1 && Math.sin(this.time * 24) < 0;
+          const g = c.createRadialGradient(x, y, R * 0.45, x, y, R);
+          g.addColorStop(0, 'rgba(120,200,255,0)'); g.addColorStop(0.8, 'rgba(120,200,255,' + (end ? 0.12 : 0.28) + ')'); g.addColorStop(1, 'rgba(200,240,255,' + (end ? 0.3 : 0.75) + ')');
+          c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
+          c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = ts * 0.035;
+          for (let j = 0; j < 3; j++) { const a0 = this.time * 3 + j * TAU / 3; c.beginPath(); c.arc(x, y, R, a0, a0 + 0.8); c.stroke(); }
+          c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(x - R * 0.3, y - R * 0.45, R * 0.35, R * 0.13, -0.5, 0, TAU); c.fill();
+          c.restore();
+        }
         if (t.spawnFx) { c.save(); c.globalAlpha = t.spawnFx; c.strokeStyle = '#b8f5c8'; c.lineWidth = ts * 0.08; c.beginPath(); c.arc(t.x * ts, t.y * ts, ts * (1.2 - t.spawnFx * 0.6), 0, TAU); c.stroke(); c.restore(); }
         if (t.team === 'p') {
           c.fillStyle = t.color; c.font = '800 ' + Math.round(ts * 0.3) + 'px -apple-system, system-ui, sans-serif'; c.textAlign = 'center';
@@ -683,6 +797,40 @@
       }
       // Klötze über den Panzern
       c.drawImage(this.blocks, 0, -ts);
+      // Extra-Kisten funkeln
+      if (G.hidden) for (const i of G.hidden.keys()) {
+        if (G.grid[i] !== 'b') continue;
+        const x = i % W, y = (i - x) / W, ph = (this.time * 0.8 + hash(x, y) * 5) % 1.6;
+        if (ph > 1) continue;
+        const sx2 = (x + 0.15 + hash(x * 3, y + Math.floor(this.time * 0.8 + hash(x, y) * 5)) * 0.7) * ts, sy2 = (y - 0.2 + hash(x, y * 3 + Math.floor(this.time * 0.8 + hash(x, y) * 5)) * 0.6) * ts;
+        const r2 = ts * 0.16 * Math.sin(ph * Math.PI);
+        c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath();
+        c.moveTo(sx2, sy2 - r2); c.lineTo(sx2 + r2 * 0.25, sy2 - r2 * 0.25); c.lineTo(sx2 + r2, sy2); c.lineTo(sx2 + r2 * 0.25, sy2 + r2 * 0.25);
+        c.lineTo(sx2, sy2 + r2); c.lineTo(sx2 - r2 * 0.25, sy2 + r2 * 0.25); c.lineTo(sx2 - r2, sy2); c.lineTo(sx2 - r2 * 0.25, sy2 - r2 * 0.25); c.fill();
+      }
+      // Glut nach Raketen: solange sie glüht, kann der Partner mit seiner Rakete die Team-Combo auslösen
+      for (const o of G.blasts || []) {
+        const k = 1 - o.t / o.life, x = o.x * ts, y = o.y * ts, R = o.r * ts, pc = G.players[o.p] ? G.players[o.p].color : '#ff9a3d';
+        c.save();
+        const g = c.createRadialGradient(x, y, 0, x, y, R);
+        g.addColorStop(0, 'rgba(255,170,60,' + 0.22 * k + ')'); g.addColorStop(0.75, 'rgba(255,110,40,' + 0.14 * k + ')'); g.addColorStop(1, 'rgba(255,80,30,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
+        c.globalAlpha = 0.35 + 0.4 * k * (0.6 + 0.4 * Math.sin(this.time * 10)); c.strokeStyle = pc; c.lineWidth = ts * 0.07; c.setLineDash([ts * 0.25, ts * 0.15]); c.lineDashOffset = this.time * ts;
+        c.beginPath(); c.arc(x, y, R, 0, TAU); c.stroke();
+        c.restore();
+        if (Math.random() < 0.5 * k) this.parts.push({ x: o.x + (Math.random() - 0.5) * o.r * 1.4, y: o.y + (Math.random() - 0.5) * o.r * 1.4, vx: 0, vy: -0.6, life: 0.6, t: 0, size: 0.06, color: 'rgba(255,190,80,.9)', drag: 0, grow: 0.2, kind: 'dot' });
+      }
+      // Mega-Explosion: kurzer greller Feuerball
+      if (this.mega) {
+        const m = this.mega; m.t += dt; const k = m.t / 0.9;
+        if (k >= 1) this.mega = null;
+        else {
+          c.save(); const x = m.x * ts, y = m.y * ts, R = m.r * ts * (0.5 + k * 0.7);
+          const g = c.createRadialGradient(x, y, 0, x, y, R);
+          g.addColorStop(0, 'rgba(255,255,255,' + (1 - k) + ')'); g.addColorStop(0.35, 'rgba(255,230,120,' + 0.8 * (1 - k) + ')'); g.addColorStop(0.7, 'rgba(255,120,60,' + 0.5 * (1 - k) + ')'); g.addColorStop(1, 'rgba(255,60,120,0)');
+          c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); c.restore();
+        }
+      }
       for (const m of G.missiles || []) this.drawMissile(c, m); // Raketen fliegen über die Klötze
       // Licht: warmer Schein oben links, dunklere Ecken
       if (!this.light || this.light.width !== Math.round(W * ts)) {
@@ -718,6 +866,8 @@
     }
   }
   window.TankRenderer = Renderer;
+  window.tankItemIcon = drawItemIcon;
+  window.tankItemCrate = drawItemCrate;
   window.TANK_THEMES = THEMES;
   window.tankShade = shade;
 })();

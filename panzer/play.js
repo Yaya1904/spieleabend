@@ -60,7 +60,8 @@
     if (m.t === 'hello') { me = { idx: m.idx, color: m.color }; document.body.style.setProperty('--me', m.color); setStatus(true); return; }
     if (m.t === 'st') { S = m; setStatus(true); render(); return; }
     if (m.t === 'ev' && m.k === 'perk') { flash(`${m.icon} Abzeichen: ${m.name}<small>${m.desc}</small>`, 'perk'); try { navigator.vibrate && navigator.vibrate([30, 30, 30]); } catch (e) {} return; }
-    if (m.t === 'ev' && m.k === 'nomissile') { flash('🚀 Keine Rakete – jede Welt gibt eine neue', 'bad'); return; }
+    if (m.t === 'ev' && m.k === 'nomissile') { flash('🚀 Keine Rakete – jede Welt gibt eine, sonst einsammeln', 'bad'); return; }
+    if (m.t === 'ev' && m.k === 'noguard') { flash('🛡️ Kein Abwehrschild – als Extra einsammeln', 'bad'); return; }
     if (m.t === 'ev' && m.k === 'revived') { flash('⛑️ Wiederbelebt!', 'good'); return; }
     if (m.t === 'ev' && m.k === 'dead') {
       const txt = m.by === 'mate' ? 'Vom Partner erwischt! 😅' : m.by === 'self' ? 'Eigener Abpraller … 🙈' : m.by === 'mine' ? 'Auf eine Mine gefahren!' : 'Abgeschossen!';
@@ -148,12 +149,15 @@
     else if (S.phase === 'play' && !m.alive) msg = m.revive ? '⛑️ Wiederbelebung ' + m.revive + ' %' : m.respawn ? 'Zerstört – zurück in ' + m.respawn + ' s' : 'Zerstört – dein Partner kann dich am Wrack wiederbeleben';
     else if (S.phase === 'play' && S.mate && S.mate.down) msg = '⛑️ ' + esc(S.mate.name) + ' wiederbeleben: zum Wrack fahren!' + (S.mate.revive ? ' ' + S.mate.revive + ' %' : '');
     const ammo = Array.from({ length: m.maxB || 5 }, (_, k) => `<i class="${k < m.bullets ? 'on' : ''}"></i>`).join('');
-    const ICON = { shield: '🛡️', rapid: '⚡', rubber: '🟢', turbo: '💨' };
-    const buffs = (m.shield ? '<span>🛡️</span>' : '') + (m.buffs || []).map(([k, t]) => `<span>${ICON[k] || ''}<small>${t}</small></span>`).join('') + (S.perks || []).map((ic) => `<span class="pk">${ic}</span>`).join('');
-    const key = info + msg + ammo + m.mines + buffs + '|' + S.missiles + '|' + S.charge;
+    const ICON = { rapid: '⚡', rubber: '🎾', turbo: '💨' };
+    const buffs = (m.shield ? '<span>🔰</span>' : '') + (m.buffs || []).map(([k, t]) => `<span>${ICON[k] || ''}<small>${t}</small></span>`).join('') + (S.perks || []).map((ic) => `<span class="pk">${ic}</span>`).join('');
+    const key = info + msg + ammo + m.mines + buffs + '|' + S.missiles + '|' + S.charge + '|' + S.guards + '|' + S.guard;
     $('rocketN').textContent = S.missiles || 0;
     $('btnRocket').classList.toggle('empty', !S.missiles);
     $('rocketRing').style.setProperty('--ch', (S.charge || 0) + '%');
+    $('guardN').textContent = S.guard ? S.guard + ' s' : (S.guards || 0);
+    $('btnGuard').classList.toggle('empty', !S.guards && !S.guard);
+    $('btnGuard').classList.toggle('active', !!S.guard);
     if (key === lastInfo) return;
     lastInfo = key;
     $('padInfo').innerHTML = info;
@@ -253,6 +257,7 @@
   };
   tapBtn($('btnMine'), () => { send({ t: 'mine' }); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} });
   tapBtn($('btnPause'), () => send({ t: 'pause' }));
+  tapBtn($('btnGuard'), () => { send({ t: 'guard' }); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} });
   // Rakete: halten zum Laden, loslassen bricht ab
   (() => {
     const el = $('btnRocket');
