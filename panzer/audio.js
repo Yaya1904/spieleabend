@@ -10,15 +10,25 @@ window.TankAudio = (() => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+    // 'playback': Ton läuft auch per AirPlay stabil weiter und wird nicht vom Stumm-Schalter/anderen Apps abgewürgt
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
-    musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
+    try { ctx.onstatechange = () => { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); }; } catch (e) {}
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    buildGraph();
+    loadSamples();
+  }
+  // Signalweg (Busse, Kompressor, Hall). Kann neu gebaut werden, falls er hängen bleibt.
+  let probe = null, probeBuf = null;
+  function buildGraph() {
+    if (master) { try { master.disconnect(); } catch (e) {} }
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+    probe = ctx.createAnalyser(); probe.fftSize = 256; probeBuf = new Float32Array(probe.fftSize); comp.connect(probe);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
+    musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
     // Hall für Musik und Jingles
     try {
       rev = makeReverb(); const rg = ctx.createGain(); rg.gain.value = 0.9; rev.connect(rg); rg.connect(comp);
@@ -26,7 +36,31 @@ window.TankAudio = (() => {
       jBus = ctx.createGain(); jBus.gain.value = 0.55; jBus.connect(sfxBus);
       jSend = ctx.createGain(); jSend.gain.value = sfxOn ? 0.25 : 0; jBus.connect(jSend); jSend.connect(rev);
     } catch (e) { jBus = sfxBus; }
-    loadSamples();
+  }
+  // Wächter: hängt der Kontext (iPad unterbricht Ton z. B. bei AirPlay-Aussetzern) oder steckt ein ungültiger Wert im Signalweg,
+  // wird fortgesetzt bzw. der Signalweg neu aufgebaut – ohne dass jemand das iPad antippen muss.
+  let lastCheck = 0, badSince = 0, rebuilds = 0;
+  function tick() {
+    if (!ctx) return;
+    const now = performance.now(); if (now - lastCheck < 1000) return; lastCheck = now;
+    if (ctx.state !== 'running') {
+      if (!badSince) badSince = now;
+      ctx.resume().catch(() => {});
+    } else badSince = 0;
+    try {
+      probe.getFloatTimeDomainData(probeBuf);
+      let bad = false; for (let i = 0; i < probeBuf.length; i++) if (!isFinite(probeBuf[i])) { bad = true; break; }
+      if (bad) rebuild();
+    } catch (e) {}
+  }
+  function rebuild() {
+    rebuilds++;
+    const song = mus && mus.name;
+    try { stopMusic(); } catch (e) {}
+    try { if (eng) { eng.out.disconnect(); eng = null; } } catch (e) { eng = null; }
+    try { if (mis) { mis.out.disconnect(); mis = null; } } catch (e) { mis = null; }
+    buildGraph();
+    if (song) setTimeout(() => music(song), 300);
   }
   function tone(freq, dur, o = {}) {
     if (!ctx) return;
@@ -76,6 +110,7 @@ window.TankAudio = (() => {
       src.start(); lfo.start(); mot.start();
       eng = { out, lfo, mot, f };
     }
+    if (!isFinite(level)) level = 0; if (!isFinite(pitch)) pitch = 0;
     const t = ctx.currentTime;
     eng.out.gain.setTargetAtTime(Math.min(0.22, level * 0.14), t, 0.08);
     eng.lfo.frequency.setTargetAtTime(8 + pitch * 14, t, 0.1);
@@ -86,6 +121,7 @@ window.TankAudio = (() => {
   let mis = null;
   function missile(n, charge) {
     if (!ctx) return;
+    if (!isFinite(charge)) charge = 0; if (!isFinite(n)) n = 0;
     if (!mis) {
       const out = ctx.createGain(); out.gain.value = 0; out.connect(sfxBus);
       // Fluggeräusch: Rauschen durch wanderndes Bandpass + tiefes Brummen
@@ -564,7 +600,7 @@ window.TankAudio = (() => {
     extra() { [76, 79, 84, 88, 91].forEach((m, i) => J('xylo', m + 12, i * 0.07, 0.3, 0.5)); },
   };
   return {
-    init, music, stopMusic, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
+    init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
     missile(n, c) { try { missile(n, c); } catch (e) {} },
     play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
     get ready() { return loaded; },
