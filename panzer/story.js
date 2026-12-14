@@ -1,0 +1,412 @@
+// Blechpanzer – Story-Modus „Die Jagd auf Baron Krawall“: Räume, Aufrüstungen, Zwischensequenzen
+// Kartenzeichen wie in levels.js, zusätzlich:
+// E Tür (öffnet, wenn alle Gegner besiegt und Rätsel gelöst sind)  Z Zielflagge  z Sandsack-Wall (Schützengraben)
+// 3–7 Klangsteine (Reihenfolge = seq)  U Bodenplatte (alle gleichzeitig besetzen)  Y Strom-Schalter (mit EMP treffen)
+// V Gitter (geht auf, wenn das Rätsel gelöst ist)  R Felsbrocken (nur der Bohrer kommt durch)
+// Gegner: n Ritter  m Plumpser  o Matrjoschka  s Schrauber  q Propeller  B Baron Krawall
+(function () {
+  'use strict';
+  const ROOMS = [
+    { name: 'Waldrand', theme: 'forest', cameo: { from: [15, 6], to: [22.5, 6.5] }, tip: 'Hier ist der Baron entlanggefahren! Schießt die drei Rostis ab – danach geht die Tür rechts auf.',
+      map: [
+        '######################',
+        '#....................#',
+        '#.1......#...........#',
+        '#.2......#.....a.....#',
+        '#........#...........#',
+        '#....................#',
+        '#.............##.....E',
+        '#........a...........E',
+        '#....##..............#',
+        '#.............a......#',
+        '#....................#',
+        '#.........#..........#',
+        '######################'] },
+    { name: 'Am Bach', theme: 'forest', tip: 'Wasser hält Panzer auf, Schüsse fliegen drüber. Nutzt die schmalen Stege!',
+      map: [
+        '########################',
+        '#..........~~..........#',
+        '#.1........~~.....g....#',
+        '#.2........~~..........#',
+        '#..........~~....##....#',
+        '#...##.................E',
+        '#..........~~..........E',
+        '#..........~~.....a....#',
+        '#....g.....~~..........#',
+        '#..........~~....##....#',
+        '#.....................g#',
+        '#..........~~..........#',
+        '#..........~~..........#',
+        '########################'] },
+    { name: 'Pilzhain', theme: 'forest', seq: null, tip: 'Ein Felsbrocken versperrt den Weg: Spieler 2 bohrt ihn weg (△ halten). Das Gitter öffnet sich, wenn beide Strom-Schalter gleichzeitig leuchten – Spieler 1 trifft sie mit der EMP-Granate (△).',
+      map: [
+        '########################',
+        '#......#.......#.......#',
+        '#.1....#...y...#...g...#',
+        '#.2....R.......R.......#',
+        '#......#...b...#.......#',
+        '##R#####..x....###R#####',
+        '#..............Y.......#',
+        '#..b...............V...E',
+        '#..............Y...V...E',
+        '##R#####...x...###R#####',
+        '#......#.......#.......#',
+        '#..y...R...b...R...g...#',
+        '#......#.......#.......#',
+        '########################'] },
+    { name: 'Ritterlager', theme: 'forest', newFoe: 'ritter', tip: 'Ritter halten Schüsse mit ihrem Schild ab. Einer lenkt ab, der andere trifft von der Seite – oder EMP: Betäubte Ritter lassen den Schild sinken.',
+      map: [
+        '##########################',
+        '#........................#',
+        '#.1..zzz.........#....n..#',
+        '#.2..z...........#.......#',
+        '#....z.......n...........#',
+        '#............#...........#',
+        '#.......##...#.......a...E',
+        '#............#...........E',
+        '#.......##...#...n.......#',
+        '#....z...................#',
+        '#....z...........#.......#',
+        '#.a..zzz.........#..a....#',
+        '#........................#',
+        '##########################'] },
+    { name: 'Klangtal', theme: 'forest', seq: '3546', cameo: { from: [20, 3], to: [27, 7] }, tip: 'Klangsteine! Hört gut zu, welche Steine nacheinander klingen – und schießt sie in derselben Reihenfolge ab. Dann öffnet sich das Gitter.',
+      map: [
+        '##########################',
+        '#........................#',
+        '#.1.......3......4.......#',
+        '#.2..........h...........#',
+        '#........................#',
+        '#....##..............V...E',
+        '#....##....r....r....V...E',
+        '#....................V...#',
+        '#........................#',
+        '#..........5......6......#',
+        '#........................#',
+        '##########################'] },
+    { name: 'Hügelkette', theme: 'forest', newFoe: 'plumps', tip: 'Plumpser werfen Bomben über alles hinweg – rote Kreise sofort verlassen! Hinter den Sandsäcken seid ihr vor direkten Schüssen sicher.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1..zzz.......#....#...m..#',
+        '#.2....z.......#....#......#',
+        '#......z...g...######......#',
+        '#..........................#',
+        '#.....##...........zz......E',
+        '#.....##.......m...........E',
+        '#..................zz......#',
+        '#...g......######..........#',
+        '#..........#....#......m...#',
+        '#..zzz.....#....#..........#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Brombeerpfad', theme: 'forest', newFoe: 'flieger', tip: 'Folgt dem Pfad bis zur Flagge! Propeller fliegen über die Hecken und werfen Bomben – abschießen oder mit EMP vom Himmel holen.',
+      map: [
+        '############################',
+        '#1.....#####################',
+        '#2.....#####################',
+        '#......####...........######',
+        '#......####...........######',
+        '##.....####...####....######',
+        '##..a..####...####.....q####',
+        '##..........q.####.....#####',
+        '###.........######.....#####',
+        '#################.....######',
+        '########...............a####',
+        '########....q..........#####',
+        '#######.....######......ZZ##',
+        '#######..a..######......ZZ##',
+        '############################'] },
+    { name: 'Waldbrand!', theme: 'dusk', newFoe: 'matrjoschka', fire: { start: 7, speed: 0.36 }, tip: 'Der Baron hat den Wald angezündet! Das Feuer kommt von links – kämpft euch schnell nach rechts durch. Matrjoschkas zerfallen in zwei Minis.',
+      map: [
+        '##############################',
+        '#......#.......#......#......#',
+        '#.1....#...o...#..f...#..o...#',
+        '#.2..........................#',
+        '#......#...w...#......#......E',
+        '#......#...w...#..zz..#......E',
+        '#..........................o.#',
+        '#......#...x...#......#......#',
+        '#......#...o...#..w...#..f...#',
+        '##############################'] },
+    { name: 'Schrauberwerkstatt', theme: 'dusk', newFoe: 'schrauber', tip: 'Schrauber reparieren ihre Freunde und geben ihnen Schutzhüllen – erst die Schrauber! Das Gitter öffnet, wenn ihr beide gleichzeitig auf den gelben Platten steht.',
+      map: [
+        '##########################',
+        '#........................#',
+        '#.1.......s.......h......#',
+        '#.2....##.....##.........#',
+        '#......##.....##.....V...#',
+        '#...U................V...E',
+        '#....................V...E',
+        '#...U..##.....##.....V...#',
+        '#......##.....##.........#',
+        '#.........h......s..r....#',
+        '#........................#',
+        '##########################'] },
+    { name: 'Nebelwald', theme: 'night', tip: 'Nachts sieht man wenig – Phantome verraten sich nur durch Spuren. Zwei Strom-Schalter öffnen das Gitter, der Felsen braucht den Bohrer.',
+      map: [
+        '############################',
+        '#.........#................#',
+        '#.1.......#.....p.....Y....#',
+        '#.2.......R................#',
+        '#.........#.....##.........#',
+        '####R######.....##.....V...E',
+        '#......................V...E',
+        '#....m.....#..n........V...#',
+        '#..........#.....##........#',
+        '#.....Y....#.....##..p.....#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Vor der Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1...zz.......k.....q.....#',
+        '#.2...z.......####.........#',
+        '#.....z..n....#..#.....s...#',
+        '#.............#..#.........#',
+        '#....##..............##....E',
+        '#....##.....o........##....E',
+        '#.............#..#.........#',
+        '#.....z.......#..#....n....#',
+        '#.....z..q....####.........#',
+        '#.....zz................o..#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Burghof', theme: 'castle', seq: '36457', tip: 'Der Burghof: fünf Klangsteine öffnen das große Gitter. Erst aufräumen, dann gut zuhören!',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1....3..........4........#',
+        '#.2.........f.........m....#',
+        '#.....zzz.......n..........#',
+        '#.........##....##.....V...E',
+        '#....5....##....##..6..V...E',
+        '#.........##....##.....V...#',
+        '#.....zzz.....f............#',
+        '#.........m.........7......#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Baron Krawall', theme: 'castle', boss: true, tip: 'Endkampf! Sein Schild vorne hält Schüsse ab. EMP betäubt ihn – dann öffnet sich hinten seine Klappe: Mit dem Bohrer von hinten richtet ihr den meisten Schaden an!',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1........................#',
+        '#.2....zz..........zz......#',
+        '#......z............z......#',
+        '#..........##..##..........#',
+        '#..........................#',
+        '#...............B..........#',
+        '#..........................#',
+        '#..........##..##..........#',
+        '#......z............z......#',
+        '#......zz..........zz......#',
+        '#..........................#',
+        '############################'] },
+  ];
+  ROOMS.forEach((r) => { if (!r.boss) r.mode = 'exit'; });
+  ROOMS[6].mode = 'goal';
+  // Ausrüstung nach Raum i (ab Raum i+1): klein anfangen, immer stärker werden
+  const UPGRADES = [
+    { after: 0, icon: '🔫', name: 'Zweites Magazin', desc: 'Ihr könnt jetzt 2 Schüsse gleichzeitig abfeuern.', lo: { maxB: 2 } },
+    { after: 1, icon: '⚡', name: 'EMP-Granate & Bohrer', desc: 'Spieler 1: △ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. Spieler 2: △ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', abil: true },
+    { after: 2, icon: '💣', name: 'Minenleger', desc: 'L2 legt eine Mine (2 gleichzeitig).', lo: { mines: 2 } },
+    { after: 3, icon: '🛡️', name: 'Drittes Magazin + Abwehrschild', desc: '3 Schüsse gleichzeitig. □ = Abwehrschild (1 pro Raum): 4 s unverwundbar, Schüsse prallen zurück.', lo: { maxB: 3, guards: 1 } },
+    { after: 4, icon: '🚀', name: 'Rakete', desc: 'L1 2 Sekunden halten: fliegt durch Wände, riesige Explosion. 1 pro Raum.', lo: { missiles: 1 } },
+    { after: 5, icon: '🎾', name: 'Gummigeschosse', desc: 'Eure Schüsse prallen jetzt 2× ab.', lo: { bounces: 2 } },
+    { after: 6, icon: '🔱', name: 'Doppelrohr', desc: 'Jeder Schuss kommt doppelt – 4 Schüsse gleichzeitig.', lo: { twin: true, maxB: 4 } },
+    { after: 7, icon: '🎯', name: 'Zielsuchkopf', desc: 'Raketen lenken selbst zum nächsten Gegner. 2 Raketen pro Raum.', lo: { homing: true, missiles: 2 } },
+    { after: 8, icon: '💨', name: 'Turbomotor', desc: '20 % schneller und 2 Abwehrschilde pro Raum.', lo: { speed: 1.2, guards: 2 } },
+    { after: 9, icon: '🎆', name: 'Splitterraketen', desc: 'Raketen zerplatzen in sechs Nachexplosionen.', lo: { cluster: true } },
+    { after: 10, icon: '🏰', name: 'Großer Panzer', desc: 'Euer Panzer ist größer, hält 2 Treffer aus und feuert 6 Schüsse gleichzeitig.', lo: { big: true, maxB: 6 } },
+  ];
+  function loadoutFor(room) {
+    const lo = { maxB: 1, bounces: 1, mines: 0, guards: 0, missiles: 0, speed: 1 }; let abil = false;
+    for (const u of UPGRADES) if (u.after < room) { Object.assign(lo, u.lo || {}); if (u.abil) abil = true; }
+    return { lo, abil };
+  }
+  const CHECKPOINTS = [0, 4, 8, 12];
+
+  // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
+  const TAU = Math.PI * 2;
+  const INTRO = [
+    { t: 0, d: 5, cap: 'Im Zauberwald lebt das kleine Rehkitz Pünktchen mit seiner Mama.' },
+    { t: 5, d: 4.5, say: 'mama', cap: '„Ich hole uns schnell ein paar Beeren. Bleib schön hier, Pünktchen!“' },
+    { t: 9.5, d: 3.5, cap: 'Pünktchen spielt mit einem Schmetterling …' },
+    { t: 13, d: 3, cap: 'Doch plötzlich bebt der Boden …' },
+    { t: 16, d: 4, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
+    { t: 20, d: 2.5, cap: '' },
+    { t: 22.5, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
+    { t: 26, d: 4.5, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
+    { t: 30.5, d: 6, cap: 'Zwei kleine Blechpanzer haben alles gesehen. Sie nehmen die Verfolgung auf!' },
+  ];
+  const OUTRO = [
+    { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
+    { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
+    { t: 9.5, d: 6, cap: 'Pünktchen ist wieder gesund! Danke, ihr zwei Blechpanzer!' },
+    { t: 15.5, d: 4, cap: 'ENDE' },
+  ];
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function scene(c, W, H, t, night) {
+    // Himmel, Sonne, Hügel, Bäume, Wiese
+    const sky = c.createLinearGradient(0, 0, 0, H * 0.7);
+    sky.addColorStop(0, night ? '#2a2f5a' : '#8fd3ff'); sky.addColorStop(1, night ? '#f7a26b' : '#fff1c9');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    c.fillStyle = night ? '#ffd27a' : '#fff6b0'; c.beginPath(); c.arc(W * 0.8, H * 0.2, H * 0.08, 0, TAU); c.fill();
+    c.globalAlpha = 0.35; c.beginPath(); c.arc(W * 0.8, H * 0.2, H * 0.14, 0, TAU); c.fill(); c.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(255,255,255,.85)'; const cx = ((W * (0.15 + i * 0.27) + t * 12 * (i + 1)) % (W + 200)) - 100, cy = H * (0.12 + (i % 2) * 0.08); c.beginPath(); c.arc(cx, cy, H * 0.04, 0, TAU); c.arc(cx + H * 0.05, cy - H * 0.02, H * 0.05, 0, TAU); c.arc(cx + H * 0.1, cy, H * 0.035, 0, TAU); c.fill(); }
+    c.fillStyle = '#8cc47a'; c.beginPath(); c.moveTo(0, H * 0.62); for (let x = 0; x <= W; x += W / 8) c.quadraticCurveTo(x + W / 16, H * (0.5 + 0.04 * Math.sin(x)), x + W / 8, H * 0.6); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+    for (let i = 0; i < 9; i++) { // Bäume im Hintergrund
+      const x = W * (i / 8) + (i % 2) * 30, y = H * 0.6, r = H * (0.1 + (i % 3) * 0.02);
+      c.fillStyle = '#7a5230'; c.fillRect(x - r * 0.12, y - r * 0.4, r * 0.24, r * 0.9);
+      c.fillStyle = ['#3f8a45', '#4f9a4e', '#367a3d'][i % 3]; c.beginPath(); c.arc(x, y - r * 0.8, r, 0, TAU); c.arc(x - r * 0.6, y - r * 0.4, r * 0.7, 0, TAU); c.arc(x + r * 0.6, y - r * 0.45, r * 0.7, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.15)'; c.beginPath(); c.arc(x - r * 0.3, y - r * 1.1, r * 0.4, 0, TAU); c.fill();
+    }
+    const g = c.createLinearGradient(0, H * 0.68, 0, H); g.addColorStop(0, '#6fbf4f'); g.addColorStop(1, '#4a9a3a');
+    c.fillStyle = g; c.fillRect(0, H * 0.68, W, H * 0.32);
+    for (let i = 0; i < 70; i++) { const x = (i * 97.3) % W, y = H * 0.7 + ((i * 53.1) % (H * 0.28)); c.fillStyle = ['#fff6d6', '#ffd34d', '#f2a7c3', '#c9b6ff'][i % 4]; c.beginPath(); c.arc(x, y, H * 0.006, 0, TAU); c.fill(); }
+  }
+  function deer(c, x, y, s, o) { // Seitenansicht, kindlicher Stil; o: {mama, step, look, hurt, bandage, flip, hop}
+    c.save(); c.translate(x, y - (o.hop || 0) * s * 0.3); c.scale(o.flip ? -s : s, s);
+    const body = o.mama ? '#a8652e' : '#c8803e', belly = '#f4dcb8';
+    const leg = (lx, ph) => { const a = Math.sin(ph) * 0.35; c.save(); c.translate(lx, 0.15); c.rotate(a); c.fillStyle = shade2(body, -0.15); rr(c, -0.05, 0, 0.1, 0.5, 0.05); c.fill(); c.fillStyle = '#3a2614'; c.fillRect(-0.05, 0.45, 0.1, 0.06); c.restore(); };
+    if (o.hurt) { c.rotate(0.15); c.translate(0, 0.35); }
+    const st = o.step || 0;
+    if (!o.hurt) { leg(-0.35, st); leg(0.3, st + Math.PI); }
+    c.fillStyle = body; c.beginPath(); c.ellipse(0, 0, 0.55, 0.3, 0, 0, TAU); c.fill(); // Körper
+    c.fillStyle = belly; c.beginPath(); c.ellipse(0.05, 0.12, 0.38, 0.14, 0, 0, TAU); c.fill();
+    if (!o.mama) { c.fillStyle = '#fff6e6'; for (const [sx, sy] of [[-0.25, -0.12], [-0.05, -0.18], [0.15, -0.1], [-0.35, 0], [0.3, -0.15]]) { c.beginPath(); c.arc(sx, sy, 0.05, 0, TAU); c.fill(); } }
+    if (!o.hurt) { leg(-0.2, st + 1); leg(0.42, st + 4); }
+    c.fillStyle = belly; c.beginPath(); c.ellipse(-0.55, -0.1, 0.08, 0.06, -0.5, 0, TAU); c.fill(); // Schwänzchen
+    // Hals und Kopf
+    c.fillStyle = body; c.beginPath(); c.moveTo(0.35, -0.1); c.quadraticCurveTo(0.5, -0.45, 0.55, -0.55); c.lineTo(0.7, -0.45); c.quadraticCurveTo(0.6, -0.2, 0.5, 0); c.fill();
+    const hy = -0.62 + (o.look || 0) * 0.05;
+    c.beginPath(); c.ellipse(0.65, hy, 0.24, 0.2, 0.2, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(0.86, hy + 0.06, 0.12, 0.09, 0.3, 0, TAU); c.fill();
+    c.fillStyle = '#2a1a10'; c.beginPath(); c.arc(0.96, hy + 0.04, 0.035, 0, TAU); c.fill(); // Nase
+    for (const ex of [0.45, 0.6]) { c.fillStyle = body; c.save(); c.translate(ex, hy - 0.15); c.rotate(-0.6 + ex); c.beginPath(); c.ellipse(0, -0.1, 0.07, 0.17, 0, 0, TAU); c.fill(); c.fillStyle = '#f2b8a0'; c.beginPath(); c.ellipse(0, -0.1, 0.035, 0.11, 0, 0, TAU); c.fill(); c.restore(); }
+    if (o.hurt && !o.bandage) { c.strokeStyle = '#2a1a10'; c.lineWidth = 0.03; c.beginPath(); c.moveTo(0.64, hy - 0.06); c.lineTo(0.74, hy + 0.02); c.moveTo(0.74, hy - 0.06); c.lineTo(0.64, hy + 0.02); c.stroke(); }
+    else { c.fillStyle = '#1a1010'; c.beginPath(); c.ellipse(0.7, hy - 0.02, 0.07, 0.085, 0, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(0.72, hy - 0.05, 0.025, 0, TAU); c.fill(); }
+    if (o.mama && o.sad) { c.fillStyle = '#7fd0ff'; c.beginPath(); c.ellipse(0.74, hy + 0.1, 0.02, 0.04, 0, 0, TAU); c.fill(); }
+    if (o.bandage) { c.fillStyle = '#ffffff'; c.save(); c.translate(0.6, hy - 0.12); c.rotate(-0.3); c.fillRect(-0.12, -0.035, 0.24, 0.07); c.fillStyle = '#e5484d'; c.fillRect(-0.02, -0.035, 0.04, 0.07); c.restore(); }
+    if (!o.mama && !o.hurt) { c.fillStyle = 'rgba(240,120,130,.5)'; c.beginPath(); c.arc(0.78, hy + 0.08, 0.04, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function shade2(hex, f) { const n = parseInt(hex.slice(1), 16); let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; r *= 1 + f; g *= 1 + f; b *= 1 + f; return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; }
+  function sideTank(c, x, y, s, o) { // o: {color, baron, flip, odo, aim, laugh, smoke, key}
+    c.save(); c.translate(x, y); c.scale(o.flip ? -s : s, s);
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(0, 0.32, 0.75, 0.08, 0, 0, TAU); c.fill();
+    c.fillStyle = '#2a2a2e'; rr(c, -0.65, 0.05, 1.3, 0.28, 0.14); c.fill(); // Kette
+    c.fillStyle = '#55555c'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(-0.48 + i * 0.24, 0.19, 0.08, 0, TAU); c.fill(); }
+    c.strokeStyle = '#6a6a72'; c.lineWidth = 0.02; const off = ((o.odo || 0) * 0.5) % 0.12; for (let k = -0.6 + off; k < 0.6; k += 0.12) { c.beginPath(); c.moveTo(k, 0.05); c.lineTo(k, 0.09); c.stroke(); }
+    const col = o.color; const g = c.createLinearGradient(0, -0.35, 0, 0.1); g.addColorStop(0, shade2(col, 0.25) === 'x' ? col : lighten(col, 0.3)); g.addColorStop(1, shade2(col, -0.3));
+    c.fillStyle = g; rr(c, -0.6, -0.22, 1.2, 0.3, 0.1); c.fill();
+    c.fillStyle = lighten(col, 0.15); rr(c, -0.28, -0.48, 0.56, 0.3, 0.12); c.fill(); // Turm
+    c.save(); c.translate(0.2, -0.35); c.rotate(o.aim || 0); c.fillStyle = shade2(col, -0.2); rr(c, 0, -0.05, 0.55, 0.1, 0.04); c.fill(); c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(0.55, 0, 0.04, 0, TAU); c.fill(); c.restore();
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-0.5, -0.2, 1.0, 0.04);
+    if (o.key) { c.fillStyle = '#e8c252'; c.save(); c.translate(-0.68, -0.15); c.scale(1, Math.abs(Math.sin((o.odo || 0) * 3)) + 0.2); c.beginPath(); c.ellipse(-0.06, -0.07, 0.05, 0.06, 0, 0, TAU); c.ellipse(-0.06, 0.07, 0.05, 0.06, 0, 0, TAU); c.fill(); c.restore(); }
+    if (o.baron) { // Kopf aus der Luke
+      c.save(); c.translate(0, -0.62);
+      c.fillStyle = '#ffd9b8'; c.beginPath(); c.arc(0, 0, 0.16, 0, TAU); c.fill();
+      c.fillStyle = '#3a2f55'; c.beginPath(); c.arc(0, -0.04, 0.17, Math.PI, 0); c.fill(); c.fillStyle = '#e8c252'; c.beginPath(); c.moveTo(-0.03, -0.2); c.lineTo(0, -0.33); c.lineTo(0.03, -0.2); c.fill();
+      c.fillStyle = '#1a1010'; c.beginPath(); c.arc(0.06, 0.0, 0.025, 0, TAU); c.fill();
+      c.strokeStyle = '#1a1010'; c.lineWidth = 0.03; c.beginPath(); c.moveTo(0.0, -0.06); c.lineTo(0.1, -0.03); c.stroke();
+      c.fillStyle = '#1a1010'; c.beginPath(); c.moveTo(0.02, 0.06); c.quadraticCurveTo(0.12, 0.02, 0.22, 0.08); c.quadraticCurveTo(0.12, 0.1, 0.02, 0.09); c.quadraticCurveTo(-0.08, 0.1, -0.16, 0.08); c.quadraticCurveTo(-0.08, 0.02, 0.02, 0.06); c.fill();
+      if (o.laugh) { c.fillStyle = '#6a1010'; c.beginPath(); c.ellipse(0.04, 0.12, 0.05, 0.03 + 0.02 * Math.abs(Math.sin(o.laugh * 20)), 0, 0, TAU); c.fill(); }
+      if (o.cry) { c.fillStyle = '#7fd0ff'; c.beginPath(); c.arc(0.09, 0.05 + (o.cry * 2 % 0.15), 0.02, 0, TAU); c.fill(); }
+      c.restore();
+    }
+    if (o.smoke) { for (let k = 0; k < 4; k++) { const ph = (o.smoke * 0.6 + k / 4) % 1; c.fillStyle = 'rgba(80,80,85,' + (0.5 * (1 - ph)) + ')'; c.beginPath(); c.arc(-0.2 + k * 0.1 + ph * 0.2, -0.5 - ph * 0.8, 0.08 + ph * 0.15, 0, TAU); c.fill(); } }
+    c.restore();
+  }
+  function lighten(hex, f) { const n = parseInt(hex.slice(1), 16); let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; }
+  function bubble(c, x, y, text, W) {
+    c.save(); c.font = '800 ' + Math.round(W * 0.022) + 'px system-ui, -apple-system, sans-serif';
+    const w = c.measureText(text).width + W * 0.03, h = W * 0.045;
+    c.fillStyle = 'rgba(255,255,255,.95)'; rr(c, x - w / 2, y - h, w, h, h * 0.4); c.fill();
+    c.beginPath(); c.moveTo(x - 10, y); c.lineTo(x, y + 16); c.lineTo(x + 10, y); c.fill();
+    c.fillStyle = '#2a1a10'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y - h / 2); c.restore();
+  }
+  function caption(c, W, H, text, k) {
+    if (!text) return;
+    c.save(); c.globalAlpha = Math.min(1, k * 3);
+    const fs = Math.round(W * 0.024); c.font = '700 ' + fs + 'px system-ui, -apple-system, sans-serif';
+    const g = c.createLinearGradient(0, H * 0.8, 0, H); g.addColorStop(0, 'rgba(10,8,20,0)'); g.addColorStop(0.4, 'rgba(10,8,20,.7)'); g.addColorStop(1, 'rgba(10,8,20,.85)');
+    c.fillStyle = g; c.fillRect(0, H * 0.78, W, H * 0.22);
+    c.fillStyle = '#fff8e8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 8;
+    c.fillText(text, W / 2, H * 0.9); c.restore();
+  }
+  function beatAt(list, t) { let b = list[0]; for (const x of list) if (t >= x.t) b = x; return b; }
+  // Intro: t in Sekunden. colors = Panzerfarben der Spieler
+  function drawIntro(c, W, H, t, colors) {
+    const s = H * 0.16, gy = H * 0.78;
+    let shake = 0; if (t > 13 && t < 16) shake = Math.sin(t * 60) * H * 0.006 * (t - 13);
+    if (t > 20.6 && t < 21.4) shake = Math.sin(t * 80) * H * 0.02;
+    c.save(); c.translate(shake, 0);
+    scene(c, W, H, t, false);
+    // Schmetterling
+    if (t > 8 && t < 16) { const bx = W * 0.62 + Math.sin(t * 1.3) * W * 0.06, by = H * 0.55 + Math.sin(t * 3) * H * 0.04, f = Math.abs(Math.sin(t * 14)); c.fillStyle = '#ff7ab8'; c.beginPath(); c.ellipse(bx - 8 * f, by, 10 * f, 7, 0, 0, TAU); c.ellipse(bx + 8 * f, by, 10 * f, 7, 0, 0, TAU); c.fill(); c.fillStyle = '#3a2030'; c.fillRect(bx - 1.5, by - 7, 3, 14); }
+    // Mama
+    let mx = W * 0.45, mflip = false, mstep = 0, msad = false;
+    if (t > 7 && t < 26) { mx = W * 0.45 + (t - 7) * W * 0.12; mstep = t * 8; }
+    if (t >= 26) { mx = Math.max(W * 0.66, W * 1.1 - (t - 26) * W * 0.25); mflip = true; mstep = mx > W * 0.66 ? t * 8 : 0; msad = mx <= W * 0.67; }
+    if (mx < W * 1.1) deer(c, mx, gy - s * 0.35, s * 1.25, { mama: true, step: mstep, flip: mflip, sad: msad });
+    if (t >= 26 && t < 28 && mx > W * 0.7) { c.fillStyle = '#7a3fa0'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(mx - 40 + i * 12, gy - s * 0.3, 7, 0, TAU); c.fill(); } }
+    if (t >= 27.5) { c.fillStyle = '#7a3fa0'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(W * 0.74 + i * 14, gy + 12 + (i % 2) * 6, 7, 0, TAU); c.fill(); } }
+    // Pünktchen
+    const hurt = t >= 21;
+    const px = W * 0.55 + (t > 9 && t < 13 ? Math.sin((t - 9) * 2) * W * 0.04 : 0), hop = t > 9 && t < 13 ? Math.abs(Math.sin(t * 5)) : 0;
+    deer(c, px, gy - s * 0.2, s * 0.8, { step: t > 9 && t < 13 ? t * 10 : 0, hop, hurt, look: t > 13 && t < 21 ? -1 : 0, flip: t > 15 && t < 21 });
+    if (hurt) for (let k = 0; k < 3; k++) { const a = t * 3 + k * TAU / 3; c.fillStyle = '#fff27a'; c.beginPath(); c.arc(px + s * 0.5 + Math.cos(a) * s * 0.25, gy - s * 0.6 + Math.sin(a) * s * 0.08, 6, 0, TAU); c.fill(); }
+    // Baron
+    if (t > 14 && t < 27) {
+      const bx = t < 18 ? -W * 0.2 + (t - 14) * W * 0.12 : t < 22.5 ? W * 0.28 : W * 0.28 + (t - 22.5) * W * 0.25;
+      const laugh = (t > 16 && t < 20) || t > 22.5 ? t : 0;
+      sideTank(c, bx, gy - s * 0.1, s * 1.3, { color: '#4a3b6b', baron: true, odo: bx / 40, laugh, aim: t > 18 && t < 21 ? -0.05 : 0.08 });
+      if (t > 16 && t < 20) bubble(c, bx + s * 0.2, gy - s * 1.35, 'Hahaha! Ein Reh!', W);
+      if (t > 22.5 && t < 26) bubble(c, bx + s * 0.2, gy - s * 1.35, 'HAHAHA!', W);
+      if (t > 20 && t < 20.6) { const k = (t - 20) / 0.6, sx = bx + s * 1.0 + (px - bx - s * 1.0) * k; c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(sx, gy - s * 0.55, 8, 0, TAU); c.fill(); }
+      if (t > 20.6 && t < 22) { const k = (t - 20.6) / 1.4; c.fillStyle = 'rgba(255,200,80,' + (1 - k) + ')'; c.beginPath(); c.arc(px, gy - s * 0.3, s * (0.4 + k * 0.6), 0, TAU); c.fill(); c.fillStyle = 'rgba(200,200,200,' + (0.8 - k * 0.8) + ')'; c.beginPath(); c.arc(px + 20, gy - s * 0.5 - k * 40, s * (0.3 + k * 0.5), 0, TAU); c.fill(); }
+    }
+    // Die zwei Blechpanzer
+    if (t > 30.5) {
+      const k = Math.min(1, (t - 30.5) / 2.5);
+      sideTank(c, -W * 0.1 + k * W * 0.22, gy + s * 0.15, s * 0.8, { color: colors[0], odo: k * 10, key: true, aim: Math.sin(t * 2) * 0.1 });
+      sideTank(c, -W * 0.2 + k * W * 0.2, gy + s * 0.45, s * 0.8, { color: colors[1], odo: k * 10, key: true, aim: Math.sin(t * 2 + 1) * 0.1 });
+      // Büsche vorne
+      c.fillStyle = '#3f8a45'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(W * 0.02 + i * W * 0.05, H * 0.98, H * 0.07, 0, TAU); c.fill(); }
+      if (t > 33) bubble(c, W * 0.15, gy - s * 0.6, 'Los, hinterher!', W);
+    }
+    c.restore();
+    const b = beatAt(INTRO, t); caption(c, W, H, b.cap, t - b.t);
+  }
+  function drawOutro(c, W, H, t, colors) {
+    const s = H * 0.16, gy = H * 0.78;
+    scene(c, W, H, t, t < 9.5);
+    if (t < 9.5) {
+      c.fillStyle = '#6b4a2a'; c.beginPath(); c.ellipse(W * 0.5, gy + s * 0.2, s * 1.6, s * 0.25, 0, 0, TAU); c.fill(); // Matschpfütze
+      sideTank(c, W * 0.3, gy, s * 1.3, { color: '#3a3040', smoke: t, odo: 0 });
+      // Baron sitzt im Matsch und weint
+      c.save(); c.translate(W * 0.5, gy + s * 0.05);
+      c.fillStyle = '#4a3b6b'; rr(c, -s * 0.25, -s * 0.5, s * 0.5, s * 0.5, s * 0.15); c.fill();
+      c.fillStyle = '#ffd9b8'; c.beginPath(); c.arc(0, -s * 0.7, s * 0.22, 0, TAU); c.fill();
+      c.fillStyle = '#1a1010'; c.beginPath(); c.ellipse(0, -s * 0.6, s * 0.18, s * 0.05, 0, 0, TAU); c.fill();
+      c.strokeStyle = '#1a1010'; c.lineWidth = 3; c.beginPath(); c.arc(-s * 0.08, -s * 0.74, s * 0.04, 0, Math.PI); c.arc(s * 0.08, -s * 0.74, s * 0.04, 0, Math.PI); c.stroke();
+      c.fillStyle = '#7fd0ff'; for (const sx of [-1, 1]) { const ph = (t * 2) % 1; c.beginPath(); c.arc(sx * s * 0.12, -s * 0.7 + ph * s * 0.4, 5, 0, TAU); c.fill(); }
+      c.restore();
+      if (t < 4.5) bubble(c, W * 0.5, gy - s * 1.05, 'Mamaaa!', W);
+      sideTank(c, W * 0.75, gy + s * 0.1, s * 0.8, { color: colors[0], key: true, odo: t, flip: true });
+      sideTank(c, W * 0.88, gy + s * 0.4, s * 0.8, { color: colors[1], key: true, odo: t, flip: true });
+    } else {
+      const k = t - 9.5;
+      deer(c, W * 0.42, gy - s * 0.35, s * 1.25, { mama: true, step: 0 });
+      deer(c, W * 0.58, gy - s * 0.2, s * 0.8, { bandage: true, hop: Math.abs(Math.sin(k * 4)), step: k * 10 });
+      sideTank(c, W * 0.2, gy + s * 0.2, s * 0.8, { color: colors[0], key: true, odo: k, aim: -0.3 });
+      sideTank(c, W * 0.82, gy + s * 0.3, s * 0.8, { color: colors[1], key: true, odo: k, flip: true, aim: -0.3 });
+      for (let i = 0; i < 12; i++) { const a = k * 0.8 + i; c.fillStyle = 'rgba(255,240,150,' + (0.5 + 0.5 * Math.sin(k * 3 + i)) + ')'; c.beginPath(); c.arc(W * (0.1 + (i * 0.077) % 0.8) + Math.sin(a) * 30, H * (0.3 + (i * 0.13) % 0.35) + Math.cos(a) * 20, 5, 0, TAU); c.fill(); }
+      if (t > 15.5) { c.save(); c.fillStyle = 'rgba(0,0,0,' + Math.min(0.6, (t - 15.5) * 0.3) + ')'; c.fillRect(0, 0, W, H); c.font = '900 ' + Math.round(H * 0.14) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff2c0'; c.fillText('ENDE', W / 2, H * 0.45); c.restore(); }
+    }
+    const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
+  }
+  window.TANK_STORY = { ROOMS, UPGRADES, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 37, OUTRO_LEN: 20, drawIntro, drawOutro, beatAt };
+})();

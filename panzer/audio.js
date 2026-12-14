@@ -154,6 +154,35 @@ window.TankAudio = (() => {
   }
   let lastShot = 0;
   const fx = {
+    // ---- neue Geräusche (Story, Rätsel, Menü)
+    lob() { tone(150, 0.18, { to: 60, vol: 0.4 }); noise(0.15, { filter: 'lowpass', freq: 700, vol: 0.3 }); tone(1400, 0.9, { to: 500, vol: 0.05, type: 'sine', at: 0.15 }); },
+    shellboom() { fx.blast(); },
+    empthrow() { tone(600, 0.25, { to: 1400, vol: 0.12, type: 'triangle' }); },
+    emp() { tone(1800, 0.5, { to: 120, vol: 0.18, type: 'sawtooth' }); tone(90, 0.5, { to: 40, vol: 0.4 }); noise(0.45, { filter: 'bandpass', freq: 3000, to: 400, q: 3, vol: 0.3 }); },
+    stun() { [0, 0.07, 0.14].forEach((at) => tone(2600, 0.05, { to: 1800, vol: 0.06, type: 'square', at })); },
+    clang() { tone(1250, 0.35, { to: 1200, vol: 0.16, type: 'triangle' }); tone(2480, 0.25, { vol: 0.06, type: 'sine' }); noise(0.05, { filter: 'highpass', freq: 3000, vol: 0.12 }); },
+    drillhit() { noise(0.12, { filter: 'bandpass', freq: 2200, q: 2, vol: 0.25 }); tone(140, 0.1, { to: 90, vol: 0.2, type: 'sawtooth' }); },
+    drillon() { tone(80, 0.25, { to: 220, vol: 0.2, type: 'sawtooth' }); },
+    drilloff() { tone(220, 0.2, { to: 70, vol: 0.12, type: 'sawtooth' }); },
+    split() { tone(500, 0.08, { to: 900, vol: 0.2, type: 'triangle' }); tone(700, 0.1, { to: 1200, vol: 0.15, type: 'triangle', at: 0.08 }); },
+    summon() { noise(0.8, { filter: 'bandpass', freq: 300, to: 2000, vol: 0.25, attack: 0.3 }); },
+    repair() { [0, 0.06, 0.12, 0.18].forEach((at, i) => tone(900 + i * 150, 0.04, { vol: 0.08, type: 'square', at })); },
+    door() { tone(70, 0.5, { to: 45, vol: 0.4 }); noise(0.6, { filter: 'lowpass', freq: 500, vol: 0.25 }); tone(330, 0.6, { to: 260, vol: 0.06, type: 'sawtooth', at: 0.1 }); },
+    gate() { noise(0.7, { filter: 'bandpass', freq: 1500, to: 800, q: 4, vol: 0.2 }); tone(110, 0.4, { vol: 0.25, at: 0.5 }); },
+    rockbreak() { noise(0.4, { filter: 'lowpass', freq: 1200, to: 200, vol: 0.5 }); tone(90, 0.3, { to: 40, vol: 0.4 }); },
+    wrong() { tone(140, 0.35, { vol: 0.25, type: 'sawtooth' }); tone(147, 0.35, { vol: 0.2, type: 'sawtooth' }); },
+    zap() { tone(3000, 0.06, { to: 1500, vol: 0.06, type: 'square' }); },
+    switchon() { tone(400, 0.3, { to: 1600, vol: 0.12, type: 'triangle' }); },
+    fire() { noise(1.5, { filter: 'lowpass', freq: 600, to: 2500, vol: 0.35, attack: 0.6 }); },
+    nav() { tone(1320, 0.05, { vol: 0.05, type: 'sine' }); tone(2640, 0.03, { vol: 0.02, type: 'sine' }); },
+    select() { tone(880, 0.12, { vol: 0.08, type: 'sine' }); tone(1320, 0.18, { vol: 0.06, type: 'sine', at: 0.05 }); },
+    back() { tone(660, 0.1, { to: 440, vol: 0.06, type: 'sine' }); },
+    boot() {
+      // eigenes Start-Klangbild: tiefer Puls, aufsteigender Flächenklang, glitzernder Akkord
+      noise(3.2, { filter: 'bandpass', freq: 120, to: 2400, q: 1.2, vol: 0.12, attack: 2.4 });
+      tone(41.2, 3.4, { vol: 0.35, attack: 1.2 }); tone(55, 3.6, { vol: 0.22, at: 0.8, attack: 1.4 });
+      [65.4, 98, 130.8, 196, 246.9, 329.6].forEach((f, i) => { tone(f, 4.2 - i * 0.2, { vol: 0.06, type: 'triangle', at: 0.6 + i * 0.25, attack: 1.2 }); tone(f * 1.006, 4 - i * 0.2, { vol: 0.04, type: 'sawtooth', at: 0.6 + i * 0.25, attack: 1.5 }); });
+    },
     shot() {
       const now = ctx.currentTime; if (now - lastShot < 0.03) return; lastShot = now;
       noise(0.11, { filter: 'bandpass', freq: 1800, to: 500, q: 1.0, vol: 0.5 });
@@ -508,7 +537,7 @@ window.TankAudio = (() => {
     if (!ctx) init();
     if (!ctx) return;
     if (mus && mus.name === name) return;
-    stopMusic();
+    stopMusic(); ambient(false);
     const S = SONGS[name]; if (!S) return;
     const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus);
     const m = { name, g, timer: null };
@@ -598,10 +627,54 @@ window.TankAudio = (() => {
     revive() { [60, 64, 67, 72, 76, 79].forEach((m, i) => J('harp', m + 12, i * 0.06, 0.5, 0.6)); },
     perk() { [72, 76, 79, 84].forEach((m, i) => { J('glock', m + 12, i * 0.09, 0.6, 0.4); J('harp', m, i * 0.09, 0.6, 0.45); }); },
     extra() { [76, 79, 84, 88, 91].forEach((m, i) => J('xylo', m + 12, i * 0.07, 0.3, 0.5)); },
+    solved() { [72, 76, 79, 84, 88].forEach((m, i) => { J('glock', m + 12, i * 0.08, 0.8, 0.45); J('harp', m, i * 0.08, 0.8, 0.5); }); H('crash_1', 0.4, 0.2); },
+    door() { fx.door(); [60, 67, 72].forEach((m, i) => J('horn', m, 0.2 + i * 0.12, 0.6, 0.35)); },
+    boot() { fx.boot(); [76, 79, 83, 86, 88, 91].forEach((m, i) => { J('glock', m + 12, 2.6 + i * 0.09, 2.2, 0.32); J('harp', m - 12, 2.6 + i * 0.09, 2.2, 0.4); }); },
+    select() { fx.select(); J('glock', 96, 0, 0.4, 0.15); },
+    upgrade() { [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { J('harp', m, i * 0.06, 0.9, 0.5); J('glock', m + 24, i * 0.06, 0.9, 0.2); }); [60, 64, 67].forEach((m) => J('horn', m, 0.45, 1.2, 0.35)); H('crash_2', 0.45, 0.35); },
   };
+  // Klangsteine: fünf Töne einer Pentatonik
+  const TONE_MIDI = { 3: 72, 4: 74, 5: 76, 6: 79, 7: 81 };
+  function toneNote(nn, wrong) {
+    if (!ctx) return; const m = TONE_MIDI[nn] || 76;
+    if (loaded) { J('glock', m + 12, 0, 1.2, 0.55); J('harp', m, 0, 1.2, 0.45); }
+    else tone(n(m + 12), 0.8, { vol: 0.2, type: 'sine' });
+    if (wrong) fx.wrong();
+  }
+  // Ruhige Flächenmusik fürs Hauptmenü (eigener Klang): weiche Akkordflächen + Glitzertöne
+  let amb = null;
+  function ambient(on) {
+    if (!ctx) return;
+    if (!on) { if (amb) { clearInterval(amb.timer); const g = amb.g; g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.6); setTimeout(() => g.disconnect(), 3000); amb = null; } return; }
+    if (amb) return;
+    stopMusic();
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus); g.gain.setTargetAtTime(0.9, ctx.currentTime, 1.2);
+    const CH = [[48, 55, 64, 67, 71, 74], [45, 52, 60, 64, 67, 71], [41, 48, 57, 64, 67, 69], [43, 50, 59, 62, 69, 74]];
+    let k = 0, next = ctx.currentTime + 0.2, tw = ctx.currentTime + 1;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.5; lp.connect(g);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 450; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    const pad = (m, t0, dur) => {
+      for (const [type, det, vol] of [['sawtooth', -6, 0.018], ['sawtooth', 7, 0.018], ['triangle', 0, 0.03]]) {
+        const o = ctx.createOscillator(), e = ctx.createGain(); o.type = type; o.frequency.value = n(m); o.detune.value = det;
+        e.gain.setValueAtTime(0.0001, t0); e.gain.linearRampToValueAtTime(vol, t0 + 2.2); e.gain.setValueAtTime(vol, t0 + dur - 1); e.gain.linearRampToValueAtTime(0.0001, t0 + dur + 2.5);
+        o.connect(e); e.connect(lp); o.start(t0); o.stop(t0 + dur + 2.6);
+      }
+    };
+    amb = { g, timer: setInterval(() => {
+      while (next < ctx.currentTime + 1) { const ch = CH[k++ % CH.length]; ch.forEach((m) => pad(m, next, 7)); next += 7; }
+      while (tw < ctx.currentTime + 0.5) {
+        const ch = CH[(k + CH.length - 1) % CH.length], m = ch[2 + Math.floor(Math.random() * 4)] + 24;
+        if (loaded) note(Math.random() < 0.6 ? 'glock' : 'harp', Math.random() < 0.6 ? m : m - 12, tw, 2, 0.12 + Math.random() * 0.1, g);
+        tw += 0.9 + Math.random() * 1.8;
+      }
+    }, 200) };
+    amb.lfo = lfo;
+  }
   return {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
     missile(n, c) { try { missile(n, c); } catch (e) {} },
+    toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
+    ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },
     play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
     get ready() { return loaded; },
     testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
