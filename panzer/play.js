@@ -64,7 +64,7 @@
     if (m.t === 'ev' && m.k === 'noguard') { flash('🛡️ Kein Abwehrschild – als Extra einsammeln', 'bad'); return; }
     if (m.t === 'ev' && m.k === 'revived') { flash('⛑️ Wiederbelebt!', 'good'); return; }
     if (m.t === 'ev' && m.k === 'dead') {
-      const txt = m.by === 'mate' ? 'Vom Partner erwischt! 😅' : m.by === 'self' ? 'Eigener Abpraller … 🙈' : m.by === 'mine' ? 'Auf eine Mine gefahren!' : 'Abgeschossen!';
+      const txt = m.by === 'mate' ? 'Vom Partner erwischt! 😅' : m.by === 'self' ? 'Eigener Abpraller … 🙈' : m.by === 'mine' ? 'Auf eine Mine gefahren!' : m.by === 'barrel' ? 'Fass explodiert! 🛢️' : 'Abgeschossen!';
       flash(txt + (S && S.mate && !S.mate.down ? '<small>Dein Partner kann dich am Wrack wiederbeleben</small>' : ''));
       try { navigator.vibrate && navigator.vibrate([80, 40, 120]); } catch (e) {}
     }

@@ -34,6 +34,11 @@ body.tv {
 .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .slot { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 18px; background: rgba(255,255,255,.05); border: 2px dashed rgba(255,255,255,.15); }
 .slot.on { border: 2px solid var(--pc); background: color-mix(in srgb, var(--pc) 18%, transparent); }
+.sws { display: flex; gap: 5px; margin-top: 7px; }
+.sws i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); }
+.sws i.on { outline: 3px solid #fff; outline-offset: 1px; transform: scale(1.15); }
+.sws i.taken { opacity: .25; }
+.swh { display: block; margin-top: 4px; color: #f2c14e; font-size: .85em; font-weight: 700; }
 .slot b { display: block; font-size: 1.3em; } .slot span { color: var(--muted); }
 .save { min-height: 1.2em; color: #f2c14e; }
 .howto { display: grid; gap: 8px; color: #e9e2d0; }
