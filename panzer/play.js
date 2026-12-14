@@ -142,7 +142,8 @@
     const hearts = '<span class="heart">' + '♥'.repeat(Math.max(0, S.lives)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, (S.maxLives || 5) - S.lives)) + '</span>';
     const info = `<span class="me-tag">P${me.idx + 1}</span> Mission ${S.level}/${S.total} <span class="sep">·</span> ${hearts} <span class="sep">·</span> Gegner ${S.enemies}/${S.etotal} <span class="sep">·</span> ${S.kills} ✕${online ? '' : ' <span class="off">· getrennt</span>'}`;
     let msg = '';
-    if (S.phase === 'intro') msg = 'Gleich geht’s los …';
+    $('btnGo').classList.toggle('hidden', !(S.phase === 'intro' && !S.ready && !S.paused));
+    if (S.phase === 'intro') msg = S.ready ? 'Gleich geht’s los …' : '';
     else if (S.phase === 'clear') msg = 'Mission geschafft! 🎉';
     else if (S.phase === 'fail') msg = 'Mission gescheitert';
     else if (S.inGame === false) msg = 'Du steigst in der nächsten Mission ein';
@@ -257,6 +258,7 @@
   };
   tapBtn($('btnMine'), () => { send({ t: 'mine' }); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} });
   tapBtn($('btnPause'), () => send({ t: 'pause' }));
+  tapBtn($('btnGo'), () => { send({ t: 'go' }); $('btnGo').classList.add('hidden'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} });
   tapBtn($('btnGuard'), () => { send({ t: 'guard' }); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} });
   // Rakete: halten zum Laden, loslassen bricht ab
   (() => {

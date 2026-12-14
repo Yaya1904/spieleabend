@@ -153,6 +153,7 @@
       case 'continue': // nach Game Over ab Checkpoint – nur auf Leicht
         if (S.phase === 'over' && S.diff === 'leicht') startCampaign(checkpointOf(S.level), true);
         break;
+      case 'go': goReady(); break;
       case 'pause':
         if (game) game.players.forEach((gp, k) => game.chargeMissile(k, false));
         if (['play', 'intro'].includes(S.phase)) { S.paused = !S.paused; S.pauseWhy = ''; if (S.paused) A.play('beep'); renderAll(); }
@@ -197,19 +198,26 @@
     layout();
     renderer.setGame(game, WORLDS[worldOf(lv)].theme);
     inputs.forEach((x) => { x.s = -1; x.aiming = false; });
-    S.phase = 'intro'; S.phaseT = 0; S.count = 4;
+    S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = localStorage.getItem('bp_autogo') === '1';
     S.levelStart = S.players.map((p) => p.stats.kills);
     save();
     A.music(null); A.stopMusic();
     A.play('start');
+    // Musik läuft schon während der Gegner-Vorschau
+    setTimeout(() => { if (S.level === lv && S.phase === 'intro') A.music(LEVELS[lv].boss ? 'boss' : WORLDS[worldOf(lv)].theme); }, 1700);
     if (S.mGift) setTimeout(() => { if (S.level === lv) toast('🚀 <b>Neue Rakete!</b> L1 am Controller bzw. Raketen-Knopf am Handy <b>2 Sekunden halten</b> – fliegt durch Wände.', 'perk'); }, 2700);
     renderAll();
+  }
+  function goReady() {
+    if (S.phase !== 'intro' || S.ready || S.paused) return;
+    S.ready = true; S.phaseT = 0; A.play('beep'); renderAll(); pushState();
   }
   function phaseTick(dt) {
     if (S.paused) return;
     S.phaseT += dt;
     if (S.phase === 'intro') {
-      const c = S.phaseT < 2.6 ? 4 : 3 - Math.floor((S.phaseT - 2.6) / 0.7);
+      // Vorschau bleibt stehen, bis jemand ✕ (Controller) oder „Los!“ (Handy) drückt
+      const c = !S.ready ? 4 : 3 - Math.floor(S.phaseT / 0.7);
       if (c !== S.count) {
         S.count = c;
         if (c > 0 && c < 4) A.play('beep');
@@ -289,12 +297,16 @@
       }
     });
   }
+  // Hinweise stehen neben dem Spielfeld (oder darunter, wenn seitlich kein Platz ist) und bleiben lange genug zum Lesen
   function toast(html, cls) {
     const box = $('toasts'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'toast ' + (cls || ''); el.innerHTML = html;
-    box.appendChild(el);
-    setTimeout(() => el.classList.add('out'), 4200);
-    setTimeout(() => el.remove(), 4800);
+    const el = document.createElement('div'); el.className = 'toast ' + (cls || ''); el.innerHTML = '<span class="tx">' + html + '</span>';
+    box.prepend(el);
+    const max = box.classList.contains('bottom') ? 2 : 5;
+    while (box.children.length > max) box.lastElementChild.remove();
+    const ms = cls === 'perk' ? 12000 : 9000;
+    setTimeout(() => el.classList.add('out'), ms);
+    setTimeout(() => el.remove(), ms + 600);
   }
 
   // ---------- Darstellung ----------
@@ -304,11 +316,22 @@
     if (id === 'game') layout();
   }
   function layout() {
-    const arena = document.querySelector('.arena');
-    const r = arena.getBoundingClientRect();
+    const arena = document.querySelector('.arena'), box = $('toasts');
+    arena.style.marginBottom = '';
+    let r = arena.getBoundingClientRect();
     if (r.width < 10) return;
-    // Seitenverhältnis Spielfeld + Rahmen
     renderer.resize(Math.floor(r.width), Math.floor(r.height));
+    // Platz für Hinweise: seitlich neben dem Rahmen, sonst unten einen Streifen freihalten
+    const side = (renderer.ox - renderer.ts * 0.55) / (renderer.dpr || 1);
+    if (side >= 200) {
+      box.className = 'toasts side';
+      box.style.width = Math.min(340, side - 16) + 'px'; box.style.top = (r.top + 8) + 'px';
+    } else {
+      arena.style.marginBottom = '74px';
+      r = arena.getBoundingClientRect();
+      renderer.resize(Math.floor(r.width), Math.floor(r.height));
+      box.className = 'toasts bottom'; box.style.width = ''; box.style.top = (r.bottom + 8) + 'px';
+    }
   }
   window.addEventListener('resize', () => { if (S.phase !== 'lobby' && S.phase !== 'splash') layout(); });
 
@@ -365,13 +388,14 @@
       const cnt = {};
       for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t) => `<div class="foe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
+      const goHint = S.ready ? '' : `<div class="go-hint">Bereit? <kbd>✕</kbd> am Controller oder <b>„Los!“</b> am Handy</div>`;
       if (S.count >= 4 && L.boss) {
         const bt = TYPE_ORDER.concat(Object.keys(E.TYPES)).find((t) => E.TYPES[t].boss && cnt[t]);
         const B = E.TYPES[bt];
         h = `<div class="card-ov intro boss"><div class="world">${esc(w.name)} · Mission ${S.level + 1} · Endboss</div><h1>${esc(L.name)}</h1>
-          <div class="boss-pic">${tankIcon(B.color, B.accent, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${Math.round(B.hp * (S.diff === 'leicht' ? 0.75 : S.diff === 'schwer' ? 1.25 : 1))} Treffer</p>
-          <div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div></div>`;
-      } else if (S.count >= 4) h = `<div class="card-ov intro"><div class="world">${esc(w.name)} · Mission ${S.level + 1}</div><h1>${esc(L.name)}</h1><div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div></div>`;
+          <div class="boss-pic">${tankIcon(B.color, B.accent, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${(game && (game.tanks.find((t) => t.T === B) || {}).maxHp) || B.hp} Treffer</p>
+          <div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div>${goHint}</div>`;
+      } else if (S.count >= 4) h = `<div class="card-ov intro"><div class="world">${esc(w.name)} · Mission ${S.level + 1}</div><h1>${esc(L.name)}</h1><div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div>${goHint}</div>`;
       else h = `<div class="count" key="${S.count}">${S.count}</div>`;
     } else if (S.phase === 'clear') {
       const rows = S.players.map((p, i) => `<div class="res" style="--pc:${pc(i)}"><b>${esc(p.name)}</b><span>+${p.stats.kills - (S.levelStart[i] || 0)} Abschüsse</span></div>`).join('');
@@ -452,7 +476,7 @@
     S.players.forEach((p, i) => {
       const o = online.get(p.pid); if (!o) return;
       send(o.conn, {
-        t: 'st', phase: S.phase, idx: i, color: pc(i), paused: S.paused, why: S.pauseWhy,
+        t: 'st', phase: S.phase, ready: !!S.ready, idx: i, color: pc(i), paused: S.paused, why: S.pauseWhy,
         level: S.level + 1, total: LEVELS.length, lname: LEVELS[S.level] ? LEVELS[S.level].name : '',
         lives: S.lives, diff: S.diff, ff: S.ff, music: A.musicOn, sfx: A.sfxOn, names: S.players.map((x) => x.name),
         me: sum && sum.players[i] ? sum.players[i] : null, enemies: sum ? sum.enemies : 0, etotal: sum ? sum.total : 0,
@@ -473,6 +497,8 @@
     requestAnimationFrame(frame);
     let dt = Math.min(0.1, (now - last) / 1000); last = now;
     pollPads(now);
+    A.tick();
+    const sw = $('sndWarn'); if (sw) sw.classList.toggle('hidden', !(A.stalled && !A.muted));
     if (S.phase === 'splash' || S.phase === 'lobby') { A.engine(0, 0); return; }
     if (DEBUG) debugInput();
     phaseTick(dt);
@@ -635,6 +661,7 @@
       if (ph === 'splash') { if (down(0) || down(9)) $('btnEnter').click(); continue; }
       if (i < 0) { if (down(0) && (ph === 'lobby' || S.players.some((p) => !online.has(p.pid)))) padJoin(gp.index); continue; }
       if (ph === 'lobby') {
+        { const ay = (gp.axes || [])[3] || 0; if (Math.abs(ay) > 0.25) $('lobby').scrollBy(0, ay * 18); } // rechter Stick scrollt
         if (down(9)) startCampaign(0);
         else if (down(2) && (loadSave() || {}).level > 0) handlePad(i, { t: 'start', from: 'save' });
         else if (down(14) || down(15)) {
@@ -652,6 +679,7 @@
         continue;
       }
       if (ph !== 'play' && ph !== 'intro') continue;
+      if (ph === 'intro' && !S.ready && !S.paused && (down(0) || down(7) || down(5))) { goReady(); continue; }
       if (S.paused) {
         if (down(9) || down(0)) { S.paused = false; S.pauseWhy = ''; renderAll(); }
         else if (down(3)) { S.paused = false; startLevel(S.level); }
@@ -688,6 +716,9 @@
     const pid = S.players[i].pid, o = online.get(pid);
     if (o) { o.conn = fake; handle(fake, m); o.conn = null; }
   }
+  // Ton wieder freischalten, falls das iPad ihn unterbrochen hat (eine Berührung genügt)
+  ['pointerdown', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, () => { try { A.init(); } catch (e) {} }, { passive: true }));
+  addEventListener('visibilitychange', () => { if (!document.hidden) try { A.init(); } catch (e) {} });
   addEventListener('gamepadconnected', (e) => { if (S.phase === 'lobby') { toast(`🎮 Controller verbunden – <b>✕</b> drücken zum Mitspielen`); } });
   addEventListener('gamepaddisconnected', (e) => {
     const pid = padPid(e.gamepad.index); delete pads[e.gamepad.index];
@@ -710,7 +741,7 @@
     game.setInput(0, mx, my, aim);
   }
   if (DEBUG) {
-    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game) game.layMine(0); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'r' && !e.repeat && game) game.chargeMissile(0, true); if (e.key === 'q' && game) game.activateGuard(0); });
+    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game) game.layMine(0); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'r' && !e.repeat && game) game.chargeMissile(0, true); if (e.key === 'q' && game) game.activateGuard(0); if (e.key === 'Enter') goReady(); });
     addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); if (e.key === 'r' && game) game.chargeMissile(0, false); });
     addEventListener('mousemove', (e) => { mouse = [e.clientX, e.clientY]; });
     addEventListener('mousedown', () => { if (game) game.fire(0); });

@@ -70,9 +70,9 @@
   const LETTER = { f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
-    leicht: { cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
-    normal: { cd: 1.0, bs: 1.0, jit: 0.0, dodge: 1.0, speed: 1.0, lives: 3, respawn: 0, bossHp: 1 },
-    schwer: { cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0, bossHp: 1.25 },
+    leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
+    normal: { cap: 12, cd: 1.0, bs: 1.0, jit: 0.0, dodge: 1.0, speed: 1.0, lives: 3, respawn: 0, bossHp: 1 },
+    schwer: { cap: 15, cd: 0.75, bs: 1.1, jit: 0.0, dodge: 1.25, speed: 1.12, lives: 2, respawn: 0, bossHp: 1.25 },
   };
   const PLAYER_COLORS = ['#2f6fe4', '#ef4f9a'];
   // Wählbare Panzerfarben
@@ -876,7 +876,9 @@
       const d = adiff(goal, t.ta), ts = T.turretSpeed * dt;
       t.ta += clamp(d, -ts, ts);
       // Schießen
-      const myB = this.bullets.filter((b) => b.owner === t.id).length;
+      // Obergrenze für Gegnerschüsse auf dem Feld (Übersicht); Bosse dürfen etwas mehr
+      const eB = this.bullets.reduce((n, b) => n + (b.team === 'e' ? 1 : 0), 0), cap = (this.D.cap || 12) + (T.boss ? 6 : 0);
+      const myB = eB >= cap ? 99 : this.bullets.filter((b) => b.owner === t.id).length;
       if (ai.burst > 0) {
         ai.burstT -= dt;
         if (ai.burstT <= 0 && myB < t.maxB) { this.shoot(t, t.ta + this.r(-0.03, 0.03)); ai.burst--; ai.burstT = T.burstGap; }
