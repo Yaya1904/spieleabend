@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#16110c">
+<meta name="theme-color" content="#030714">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Spieleabend">
@@ -12,69 +12,33 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Blechpanzer – TV</title>
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="host.css?v=20261214c">
+<link rel="stylesheet" href="host.css?v=20261214d">
 </head>
 <body class="tv">
 <div id="banner" class="banner hidden"></div>
 
+<canvas id="bg" class="bgcv"></canvas>
+
 <section id="splash" class="screen">
-  <a class="back-link" href="../">← Spieleauswahl</a>
   <div class="splash-inner">
-    <div class="splash-tank"><canvas id="splashTank" width="320" height="220"></canvas></div>
+    <div class="sp-kicker">Ein Koop-Abenteuer für zwei</div>
     <h1 class="bp-logo">Blechpanzer</h1>
-    <p class="muted">Koop-Panzerschlacht im Spielzimmer – 40 Missionen in 8 Welten</p>
-    <button id="btnEnter" class="btn bp-btn">Los geht's</button>
-    <p class="muted small">Danach steuert ihr alles mit den Handys oder zwei Controllern (PS5/Xbox).</p>
-    <a class="muted small" href="musik.html">🎵 Soundtrack &amp; Geräusche anhören</a>
+    <button id="btnEnter" class="enter"><span class="glyph gx">✕</span> Drücken zum Starten</button>
+    <p class="sp-note">Zwei Controller (PS5 / Xbox) per Bluetooth mit dem iPad koppeln.</p>
   </div>
+  <div class="boot-logo"><div class="bl-mark"><i></i><i></i><i></i></div><div class="bl-name">Blechpanzer</div><div class="bl-sub">Spielzimmer-Studios</div></div>
 </section>
 
-<section id="lobby" class="screen hidden">
-  <header class="topbar">
-    <div class="row"><a class="back-link inline" href="../">←</a><div class="bp-logo h2">Blechpanzer</div></div>
-    <div class="row"><span class="pill">Schwierigkeit: <b id="lDiff">Normal</b></span><span class="pill">Eigenbeschuss: <b id="lFF">an</b></span></div>
+<section id="menu" class="screen hidden">
+  <header class="m-top">
+    <div class="m-logo">Blechpanzer</div>
+    <div id="chips" class="chips"></div>
   </header>
-  <div class="lobby-grid">
-    <div class="panel glass join">
-      <h2>Handys oder Controller</h2>
-      <div id="qr" class="qr"></div>
-      <div class="code-line">Code <b id="roomCode">----</b></div>
-      <div id="joinUrl" class="muted small url"></div>
-      <div class="padinfo">🎮 <b>Controller:</b> per Bluetooth mit dem iPad koppeln, dann <b>✕</b> drücken.</div>
-    </div>
-    <div class="panel glass crew">
-      <h2>Besatzung</h2>
-      <div id="slots" class="slots"></div>
-      <div id="saveInfo" class="muted save"></div>
-      <div class="controls">
-        <span class="ch"></span><span class="ch">🎮 Controller</span><span class="ch">📱 Handy</span>
-        <b>Fahren</b><span>linker Stick</span><span>linker Daumen</span>
-        <b>Zielen</b><span>rechter Stick</span><span>rechter Daumen</span>
-        <b>Schießen</b><span><kbd>R2</kbd> (halten = Dauerfeuer)</span><span>loslassen oder tippen</span>
-        <b>Rakete 🚀</b><span><kbd>L1</kbd> 2 Sekunden halten</span><span>🚀-Knopf 2 Sekunden halten</span>
-        <b>Abwehrschild 🛡️</b><span><kbd>□</kbd></span><span>🛡️-Knopf</span>
-        <b>Mine</b><span><kbd>L2</kbd></span><span>Minen-Knopf</span>
-        <b>Pause</b><span><kbd>Options</kbd></span><span>⏸-Knopf</span>
-        <b>Farbe</b><span><kbd>▲</kbd><kbd>▼</kbd> in der Lobby</span><span>Farbfelder in der Lobby</span>
-      </div>
-      <div class="tips">
-        <div><span>🟡</span>Schüsse prallen von Wänden ab – die Punkte hinter einem Geschoss zeigen, wie oft noch.</div>
-        <div><span>🌊</span>Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.</div>
-        <div><span>🚀</span>Rakete: fliegt durch Wände, riesige Explosion. Jede Welt gibt eine, weitere als Extra (max. 3).</div>
-        <div><span>💥</span>Team-Combo: Nach einer Rakete glüht die Fläche 3 s. Trifft die Rakete des Partners hinein, gibt es eine Mega-Explosion.</div>
-        <div><span>⛑️</span>Wiederbeleben: neben das Wrack des Partners fahren und stehen bleiben.</div>
-        <div><span>❓</span>Goldene ?-Kisten: 2 Treffer, eine Mine oder Rakete – drin steckt ein Extra. Gegner lassen auch welche fallen.</div>
-        <div><span>🪵</span>Helle Holzzäune gehen nach 2 Treffern kaputt.</div>
-      </div>
-      <h3 class="foes-h">Extras <small class="muted">– drüberfahren zum Einsammeln</small></h3>
-      <div id="itemList" class="items"></div>
-      <h3 class="foes-h">Geheime Abzeichen <small class="muted">– schaltet dauerhafte Fähigkeiten frei</small></h3>
-      <div id="perkList" class="perks"></div>
-      <h3 class="foes-h">Die Gegner</h3>
-      <div id="roster" class="roster"></div>
-      <p class="hint">Start am Handy – oder am Controller: <b>Options</b> neues Spiel · <b>□</b> weiterspielen · <b>◀ ▶</b> Schwierigkeit · <b>▲ ▼</b> Farbe · <b>△</b> Eigenbeschuss · <b>○</b> aussteigen</p>
-    </div>
+  <div class="m-body">
+    <nav id="mList" class="m-list"></nav>
+    <aside id="mInfo" class="m-info"></aside>
   </div>
+  <footer id="mHelp" class="m-help"></footer>
 </section>
 
 <section id="game" class="screen hidden">
@@ -87,19 +51,19 @@
     <div id="side1" class="side right"></div>
   </header>
   <div class="arena"><canvas id="cv"></canvas></div>
+  <canvas id="cut" class="cut hidden"></canvas>
   <div id="overlay" class="overlay hidden"></div>
   <div id="toasts" class="toasts"></div>
   <div id="sndWarn" class="snd-warn hidden">🔇 Ton vom iPad unterbrochen – einmal aufs iPad tippen</div>
 </section>
 
-<script src="../vendor/peerjs.min.js"></script>
-<script src="../vendor/qrcode.js"></script>
-<script src="engine.js?v=20261214c"></script>
-<script src="levels.js?v=20261214c"></script>
-<script src="render.js?v=20261214c"></script>
-<script src="samples.js?v=20261214c"></script>
-<script src="audio.js?v=20261214c"></script>
-<script src="net.js?v=20261214c"></script>
-<script src="host.js?v=20261214c"></script>
+<script src="engine.js?v=20261214d"></script>
+<script src="levels.js?v=20261214d"></script>
+<script src="story.js?v=20261214d"></script>
+<script src="render.js?v=20261214d"></script>
+<script src="samples.js?v=20261214d"></script>
+<script src="audio.js?v=20261214d"></script>
+<script src="net.js?v=20261214d"></script>
+<script src="host.js?v=20261214d"></script>
 </body>
 </html>

@@ -1,303 +1,57 @@
-// Blechpanzer – TV/iPad: Lobby, Spielablauf, Darstellung
+// Blechpanzer – iPad/TV: Hauptmenü, Story- und Arcade-Modus, alles mit Controllern (PS5/Xbox über die Gamepad API)
 (() => {
   const E = window.TankEngine, A = window.TankAudio, { esc } = BP;
-  const LEVELS = window.TANK_LEVELS, WORLDS = window.TANK_WORLDS;
+  const LEVELS = window.TANK_LEVELS, WORLDS = window.TANK_WORLDS, ST = window.TANK_STORY;
   const $ = (id) => document.getElementById(id);
   const DEBUG = /[?&]debug/.test(location.search);
 
   // ---------- Zustand ----------
   const S = {
-    phase: 'splash', diff: localStorage.getItem('bp_diff') || 'normal', ff: localStorage.getItem('bp_ff') !== '0',
-    players: [], // {pid, name, stats}
-    level: 0, lives: 3, paused: false, pauseWhy: '', phaseT: 0, count: 0,
-    campaign: null, // {start, t0, lostLives}
+    screen: 'splash', phase: 'none', mode: 'arcade',
+    diff: localStorage.getItem('bp_diff') || 'normal', ff: localStorage.getItem('bp_ff') !== '0', voice: localStorage.getItem('bp_voice') !== '0',
+    players: [], // {pid:'padN', name, stats, perks, missiles, guards}
+    level: 0, room: 0, lives: 3, paused: false, pauseWhy: '', phaseT: 0, count: 0, ready: false,
+    campaign: null, storyT: 0,
   };
   let game = null;
-  const online = new Map(); // pid -> {conn, seen}
-  const inputs = [{ s: -1, aiming: false }, { s: -1, aiming: false }];
-  // Panzerfarben je Platz (gemerkt), Raketen je Spieler
+  const online = new Map(); // pid -> {seen}
+  const inputs = [{ aiming: false }, { aiming: false }];
   const COLORS = E.COLOR_CHOICES.map((c) => c[0]);
   let slotColors = (() => { try { const c = JSON.parse(localStorage.getItem('bp_colors') || 'null'); if (Array.isArray(c) && c.length === 2) return c; } catch (e) {} return E.PLAYER_COLORS.slice(); })();
-  const pc = (i) => slotColors[i] || pc(i);
+  const pc = (i) => slotColors[i] || E.PLAYER_COLORS[i % 2];
+  const colorName = (c) => (E.COLOR_CHOICES.find((x) => x[0] === c) || ['', ''])[1];
   function cycleColor(i, dir) {
     let k = COLORS.indexOf(pc(i));
     do { k = (k + dir + COLORS.length) % COLORS.length; } while (COLORS[k] === pc(1 - i));
-    setColor(i, COLORS[k]);
+    slotColors[i] = COLORS[k]; localStorage.setItem('bp_colors', JSON.stringify(slotColors));
   }
-  function setColor(i, col) {
-    if (!COLORS.includes(col) || col === pc(1 - i)) return;
-    slotColors[i] = col; localStorage.setItem('bp_colors', JSON.stringify(slotColors));
-    A.play('pickup'); renderAll();
-  }
-  function save() {
-    localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) }));
-  }
-  function loadSave() { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } }
+  const newStats = () => E.newStats();
+  // Spielstände
+  function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
+  const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
+  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats) })); }
+  const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
+  const storyCheckpoint = (r) => ST.CHECKPOINTS.filter((c) => c <= r).pop() || 0;
   const maxLives = () => Math.max(5, E.DIFF[S.diff].lives);
-  const hearts = (n) => '<span class="heart">' + '♥'.repeat(Math.max(0, n)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, maxLives() - n)) + '</span>';
+  const storyLives = () => ({ leicht: 5, normal: 4, schwer: 3 })[S.diff] || 4;
+  const hearts = (n, max) => '<span class="heart">' + '♥'.repeat(Math.max(0, n)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, (max || maxLives()) - n)) + '</span>';
+  const fmtTime = (s) => { s = Math.round(s || 0); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0') + ' Min'; };
+  const fmtDate = (t) => { try { return new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   function addLife(why) {
-    if (S.lives >= maxLives()) { toast('♥ ' + why + ' – Leben sind schon voll!'); return; }
+    const max = S.mode === 'story' ? storyLives() + 2 : maxLives();
+    if (S.lives >= max) { toast('♥ ' + why + ' – Leben sind schon voll!'); return; }
     S.lives++; toast('♥ <b>+1 Leben</b> – ' + why, 'perk'); A.play('extra');
   }
 
-  // ---------- Banner ----------
+  // ---------- Hinweise ----------
   let bannerT = null;
   function banner(msg, kind = 'err', ms = 5000) {
     const b = $('banner'); b.textContent = msg; b.className = 'banner' + (kind === 'info' ? ' info' : '');
     clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.add('hidden'), ms);
   }
-
-  // ---------- Verbindung ----------
-  let peer = null, roomCode = localStorage.getItem('bp_room') || BP.randomCode(), idTries = 0;
-  function openRoom() {
-    localStorage.setItem('bp_room', roomCode);
-    $('roomCode').textContent = roomCode;
-    const url = new URL('play.html', location.href); url.search = '?r=' + roomCode;
-    $('joinUrl').textContent = url.href.replace(/^https?:\/\//, '');
-    try { const qr = qrcode(0, 'M'); qr.addData(url.href); qr.make(); $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) {}
-    peer = new Peer(BP.PREFIX + roomCode, BP.peerOpts());
-    peer.on('open', () => { idTries = 0; });
-    peer.on('connection', onConn);
-    peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500));
-    peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') {
-        peer.destroy();
-        if (++idTries > 4) { roomCode = BP.randomCode(); idTries = 0; }
-        setTimeout(openRoom, 2500);
-      } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-        banner('Verbindungsproblem – versuche es erneut …', 'info', 3000);
-      }
-    });
-  }
-  function onConn(conn) {
-    conn.on('data', (m) => { try { handle(conn, m); } catch (e) { console.error(e); } });
-    conn.on('close', () => { for (const [pid, o] of online) if (o.conn === conn) { online.delete(pid); lostPlayer(pid); } });
-  }
-  function send(conn, m) { try { if (conn && conn.open) conn.send(m); } catch (e) {} }
-  setInterval(() => {
-    for (const [pid, o] of online) if (Date.now() - o.seen > 7000) { online.delete(pid); lostPlayer(pid); }
-  }, 2000);
-  function lostPlayer(pid) {
-    const i = S.players.findIndex((p) => p.pid === pid);
-    if (i >= 0 && game) game.setInput(i, 0, 0);
-    if (i >= 0 && S.phase === 'play' && !S.paused) { S.paused = true; S.pauseWhy = S.players[i].name + ' ist nicht mehr verbunden'; }
-    renderAll();
-  }
-  const pIdx = (pid) => S.players.findIndex((p) => p.pid === pid);
-
-  function handle(conn, m) {
-    if (m.t === 'join') {
-      let i = pIdx(m.pid);
-      const name = String(m.name || 'Spieler').slice(0, 16);
-      if (i < 0) {
-        if (S.players.length >= 2) return send(conn, { t: 'reject', msg: 'Es sind schon zwei Panzer besetzt.' });
-        S.players.push({ pid: m.pid, name, stats: newStats(), perks: [] });
-        i = S.players.length - 1;
-        A.play('join');
-      } else S.players[i].name = name;
-      const old = online.get(m.pid);
-      if (old && old.conn !== conn) { try { old.conn.close(); } catch (e) {} }
-      online.set(m.pid, { conn, seen: Date.now() });
-      inputs[i].s = -1;
-      if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = '';
-      send(conn, { t: 'hello', idx: i, color: pc(i) });
-      renderAll();
-      return;
-    }
-    let pid = null;
-    for (const [k, o] of online) if (o.conn === conn) { pid = k; o.seen = Date.now(); }
-    if (!pid) return;
-    const i = pIdx(pid); if (i < 0) return;
-    switch (m.t) {
-      case 'ping': break;
-      case 'in': {
-        const inp = inputs[i];
-        if (typeof m.s === 'number' && m.s <= inp.s && m.s > inp.s - 100000) return; // veraltet (ungeordneter Kanal)
-        inp.s = m.s; inp.aiming = !!m.ai;
-        if (game && i < game.players.length) game.setInput(i, +m.mx || 0, +m.my || 0, typeof m.a === 'number' ? m.a : undefined);
-        break;
-      }
-      case 'fire':
-        if (game && S.phase === 'play' && !S.paused && i < game.players.length) game.fire(i, m.a);
-        break;
-      case 'mine':
-        if (game && S.phase === 'play' && !S.paused && i < game.players.length) game.layMine(i);
-        break;
-      case 'charge':
-        if (game && i < game.players.length) game.chargeMissile(i, !!m.on && S.phase === 'play' && !S.paused);
-        break;
-      case 'guard':
-        if (game && S.phase === 'play' && !S.paused && i < game.players.length) game.activateGuard(i);
-        break;
-      case 'set':
-        if (m.key === 'music') { A.setMusic(!!m.val); renderAll(); break; }
-        if (m.key === 'sfx') { A.setSfx(!!m.val); renderAll(); break; }
-        if (S.phase !== 'lobby') break;
-        if (m.key === 'color') { setColor(i, m.val); break; }
-        if (m.key === 'diff' && E.DIFF[m.val]) { S.diff = m.val; localStorage.setItem('bp_diff', S.diff); }
-        if (m.key === 'ff') { S.ff = !!m.val; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }
-        renderAll();
-        break;
-      case 'start':
-        if (S.phase === 'lobby' || S.phase === 'over' || S.phase === 'victory') {
-          if (m.from === 'save') {
-            const sv = loadSave() || {};
-            (sv.players || []).forEach((sp, k) => { const p = S.players[k]; if (p && sp) { p.stats = Object.assign(newStats(), sp.stats || {}); p.perks = sp.perks || []; p.missiles = sp.missiles || 0; p.guards = sp.guards || 0; p.mWorld = sp.mWorld; } });
-            if (sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
-            startCampaign(sv.level || 0, true, sv.lives);
-          } else startCampaign(0);
-        }
-        break;
-      case 'continue': // nach Game Over ab Checkpoint – nur auf Leicht
-        if (S.phase === 'over' && S.diff === 'leicht') startCampaign(checkpointOf(S.level), true);
-        break;
-      case 'go': goReady(); break;
-      case 'pause':
-        if (game) game.players.forEach((gp, k) => game.chargeMissile(k, false));
-        if (['play', 'intro'].includes(S.phase)) { S.paused = !S.paused; S.pauseWhy = ''; if (S.paused) A.play('beep'); renderAll(); }
-        break;
-      case 'restart':
-        if (S.paused && ['play', 'intro'].includes(S.phase)) { S.paused = false; startLevel(S.level); }
-        break;
-      case 'lobby':
-        toLobby();
-        break;
-    }
-  }
-  function newStats() { return E.newStats(); }
-
-  // ---------- Spielablauf ----------
-  function toLobby() {
-    S.phase = 'lobby'; S.paused = false; game = null;
-    A.music('menu');
-    // Spieler, die nicht mehr da sind, entfernen
-    S.players = S.players.filter((p) => online.has(p.pid));
-    showScreen('lobby'); renderAll();
-  }
-  function startCampaign(from, keepStats, lives) {
-    if (!S.players.length) return;
-    from = Math.max(0, Math.min(LEVELS.length - 1, from | 0));
-    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); p.perks = []; p.missiles = 0; p.guards = 0; p.mWorld = -1; });
-    S.campaign = keepStats && S.campaign ? S.campaign : { start: from, t0: Date.now(), lostLives: 0 };
-    S.lives = lives > 0 ? lives : E.DIFF[S.diff].lives;
-    showScreen('game');
-    startLevel(from);
-  }
-  function startLevel(lv) {
-    S.level = lv; S.paused = false;
-    const L = LEVELS[lv];
-    S.mGift = false;
-    S.players.forEach((p) => { // jede Welt (alle 5 Missionen) gibt eine Rakete
-      if (p.mWorld !== worldOf(lv)) { p.mWorld = worldOf(lv); if ((p.missiles || 0) < E.MISSILE_MAX) { p.missiles = (p.missiles || 0) + 1; S.mGift = true; } }
-      p.mStart = p.missiles || 0; p.gStart = p.guards || 0;
-    });
-    game = new E.Game({ stage: lv, difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: p.perks, color: pc(i), missiles: p.missiles || 0, guards: p.guards || 0 })) });
-    game.load(L);
-    layout();
-    renderer.setGame(game, WORLDS[worldOf(lv)].theme);
-    inputs.forEach((x) => { x.s = -1; x.aiming = false; });
-    S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = localStorage.getItem('bp_autogo') === '1';
-    S.levelStart = S.players.map((p) => p.stats.kills);
-    save();
-    A.music(null); A.stopMusic();
-    A.play('start');
-    // Musik läuft schon während der Gegner-Vorschau
-    setTimeout(() => { if (S.level === lv && S.phase === 'intro') A.music(LEVELS[lv].boss ? 'boss' : WORLDS[worldOf(lv)].theme); }, 1700);
-    if (S.mGift) setTimeout(() => { if (S.level === lv) toast('🚀 <b>Neue Rakete!</b> L1 am Controller bzw. Raketen-Knopf am Handy <b>2 Sekunden halten</b> – fliegt durch Wände.', 'perk'); }, 2700);
-    renderAll();
-  }
-  function goReady() {
-    if (S.phase !== 'intro' || S.ready || S.paused) return;
-    S.ready = true; S.phaseT = 0; A.play('beep'); renderAll(); pushState();
-  }
-  function phaseTick(dt) {
-    if (S.paused) return;
-    S.phaseT += dt;
-    if (S.phase === 'intro') {
-      // Vorschau bleibt stehen, bis jemand ✕ (Controller) oder „Los!“ (Handy) drückt
-      const c = !S.ready ? 4 : 3 - Math.floor(S.phaseT / 0.7);
-      if (c !== S.count) {
-        S.count = c;
-        if (c > 0 && c < 4) A.play('beep');
-        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; A.play('go'); A.music(LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme); }
-        renderAll();
-      }
-    } else if (S.phase === 'play') {
-      if (game.state !== 'play' && game.endT > 1.4) {
-        if (game.state === 'won') levelWon(); else levelLost();
-      }
-    } else if (S.phase === 'clear') {
-      if (S.phaseT > 4.2) {
-        if (S.level + 1 >= LEVELS.length) victory();
-        else startLevel(S.level + 1);
-      }
-    } else if (S.phase === 'fail') {
-      if (S.phaseT > 3.2) {
-        if (S.lives > 0) startLevel(S.level);
-        else gameOver();
-      }
-    }
-  }
-  function streaks(won) {
-    if (!game) return;
-    game.players.forEach((gp, i) => {
-      const st = S.players[i] && S.players[i].stats; if (!st) return;
-      if (gp.hitThisLevel) st.streak = 0; else if (won) st.streak++;
-      st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
-    });
-    checkPerks();
-  }
-  function levelWon() {
-    streaks(true);
-    if (game) game.players.forEach((gp, i) => { if (S.players[i]) { S.players[i].missiles = gp.missiles; S.players[i].guards = gp.guards; } });
-    A.stopMusic(); A.play('won');
-    S.phase = 'clear'; S.phaseT = 0;
-    S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
-    if (S.extra) setTimeout(() => addLife('Welt geschafft!'), 1200);
-    // Team-Serie: Missionen ohne Verlust
-    const perfect = game && game.players.every((gp) => !gp.hitThisLevel);
-    S.teamStreak = perfect ? (S.teamStreak || 0) + 1 : 0;
-    if (S.teamStreak >= 3) { S.teamStreak = 0; setTimeout(() => addLife('3 Missionen ohne Verlust!'), 2200); }
-    if (S.level + 1 < LEVELS.length) { S.level++; save(); S.level--; }
-    renderAll();
-  }
-  function levelLost() {
-    streaks(false);
-    S.players.forEach((p) => { p.missiles = p.mStart || 0; p.guards = p.gStart || 0; }); // verbrauchte Raketen/Schilde gibt es beim neuen Versuch zurück
-    A.stopMusic(); A.play('lost');
-    S.lives--; S.campaign.lostLives++; S.teamStreak = 0;
-    S.phase = 'fail'; S.phaseT = 0;
-    renderAll();
-  }
-  function gameOver() {
-    S.phase = 'over'; game = null; A.play('gameover');
-    if (S.diff !== 'leicht') localStorage.removeItem('bp_save'); // Neustart von vorn
-    showScreen('game'); renderAll();
-  }
-  function victory() {
-    S.phase = 'victory'; A.play('victory');
-    localStorage.removeItem('bp_save');
-    setTimeout(() => { if (S.phase === 'victory') A.music('menu'); }, 3500);
-    renderAll();
-  }
-
-  // ---------- Abzeichen / Fähigkeiten ----------
-  function checkPerks() {
-    S.players.forEach((p, i) => {
-      for (const k in E.PERKS) {
-        if (p.perks.includes(k) || !E.PERKS[k].need(p.stats)) continue;
-        p.perks.push(k);
-        const P = E.PERKS[k];
-        toast(`${P.icon} <b style="color:${pc(i)}">${esc(p.name)}</b> hat <b>${esc(P.name)}</b> freigeschaltet: ${esc(P.desc)}`, 'perk');
-        A.play('perk');
-        const o = online.get(p.pid); if (o) send(o.conn, { t: 'ev', k: 'perk', name: P.name, desc: P.desc, icon: P.icon });
-        if (game && game.players[i]) { game.players[i].mods = E.modsFor(p.perks); game.applyMods(game.players[i]); }
-      }
-    });
-  }
-  // Hinweise stehen neben dem Spielfeld (oder darunter, wenn seitlich kein Platz ist) und bleiben lange genug zum Lesen
+  // Hinweise stehen neben dem Spielfeld (oder darunter) und bleiben lange genug zum Lesen
   function toast(html, cls) {
     const box = $('toasts'); if (!box) return;
     const el = document.createElement('div'); el.className = 'toast ' + (cls || ''); el.innerHTML = '<span class="tx">' + html + '</span>';
@@ -308,12 +62,24 @@
     setTimeout(() => el.classList.add('out'), ms);
     setTimeout(() => el.remove(), ms + 600);
   }
+  // Erzählerstimme für die Zwischensequenzen (Sprachausgabe des Geräts)
+  function say(text, who) {
+    if (!S.voice || !window.speechSynthesis || !text) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text.replace(/[„“]/g, ''));
+      u.lang = 'de-DE';
+      const v = speechSynthesis.getVoices().find((x) => /^de/i.test(x.lang)); if (v) u.voice = v;
+      u.pitch = who === 'baron' ? 0.4 : who === 'mama' ? 1.4 : 1; u.rate = who === 'baron' ? 0.9 : 1.0; u.volume = 1;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
 
   // ---------- Darstellung ----------
   const renderer = new TankRenderer($('cv'));
   function showScreen(id) {
-    ['splash', 'lobby', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
-    if (id === 'game') layout();
+    S.screen = id;
+    ['splash', 'menu', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
+    $('bg').classList.toggle('hidden', id === 'game'); document.body.classList.toggle('ingame', id === 'game');
   }
   function layout() {
     const arena = document.querySelector('.arena'), box = $('toasts');
@@ -321,7 +87,6 @@
     let r = arena.getBoundingClientRect();
     if (r.width < 10) return;
     renderer.resize(Math.floor(r.width), Math.floor(r.height));
-    // Platz für Hinweise: seitlich neben dem Rahmen, sonst unten einen Streifen freihalten
     const side = (renderer.ox - renderer.ts * 0.55) / (renderer.dpr || 1);
     if (side >= 200) {
       box.className = 'toasts side';
@@ -333,121 +98,153 @@
       box.className = 'toasts bottom'; box.style.width = ''; box.style.top = (r.bottom + 8) + 'px';
     }
   }
-  window.addEventListener('resize', () => { if (S.phase !== 'lobby' && S.phase !== 'splash') layout(); });
+  window.addEventListener('resize', () => { if (S.screen === 'game') layout(); });
 
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache'];
+  // ---------- Controller-Tasten (Symbole wie auf dem Controller) ----------
+  const GL = { x: ['✕', 'gx'], o: ['○', 'go'], sq: ['□', 'gsq'], tr: ['△', 'gtr'], l1: ['L1', 'gsh'], r1: ['R1', 'gsh'], l2: ['L2', 'gsh'], r2: ['R2', 'gsh'], opt: ['☰', 'gsh'], ls: ['L', 'gst'], rs: ['R', 'gst'], ud: ['▲▼', 'gdp'], lr: ['◀▶', 'gdp'] };
+  const gk = (k) => `<span class="glyph ${GL[k][1]}">${GL[k][0]}</span>`;
+  const CONTROLS = [
+    ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
+    ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
+    ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten)'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
+  ];
+  const TIPS = [
+    ['🟡', 'Schüsse prallen ab – die Punkte hinter einem Geschoss zeigen, wie oft noch.'],
+    ['⛑️', 'Wiederbeleben: neben das Wrack des Partners fahren und stehen bleiben – der Werkzeugarm repariert.'],
+    ['💥', 'Team-Combo: Rakete in die Glut der Partner-Rakete = Mega-Explosion.'],
+    ['🔴', 'Rote Kreise am Boden: Dort schlägt gleich eine Bombe ein!'],
+    ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
+    ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
+  ];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
-  let lastHud = '';
-  function hud() {
-    if (!game && S.phase !== 'over') return;
-    const L = LEVELS[S.level];
-    const sum = game ? game.summary() : null;
-    let enemies = '';
-    if (game) {
-      const all = []; // alle Gegner der Mission (inkl. zerstörter)
-      for (const ch of L.map.join('')) if (E.LETTER[ch]) all.push(E.LETTER[ch]);
-      all.sort((a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b));
-      const alive = {}; game.tanks.forEach((t) => { if (t.team === 'e' && t.alive) alive[t.type] = (alive[t.type] || 0) + 1; });
-      const boss = sum && sum.boss;
-      enemies = all.filter((ty) => !(boss && E.TYPES[ty].boss)).map((ty) => { const on = alive[ty] > 0; if (on) alive[ty]--; return `<span class="eic ${on ? '' : 'dead'}">${tankIcon(E.TYPES[ty].color, E.TYPES[ty].accent, 28)}</span>`; }).join('');
-      // Boss-Lebensleiste in der Kopfzeile (nicht im Spielfeld)
-      if (boss) enemies = `<div class="bossbar"><span class="bname">👑 ${esc(boss.name)}</span><div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i></div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies;
-    }
-    const key = [S.level, S.lives, enemies, JSON.stringify(sum && sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + p.perks.join()).join()].join('|');
-    if (key === lastHud) return;
-    lastHud = key;
-    $('hMission').textContent = 'Mission ' + (S.level + 1) + ' / ' + LEVELS.length;
-    $('hName').textContent = L.name + ' · ' + WORLDS[worldOf(S.level)].name;
-    $('hEnemies').innerHTML = enemies;
-    $('hLives').innerHTML = hearts(S.lives);
-    [0, 1].forEach((i) => {
-      const el = $('side' + i), p = S.players[i];
-      if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
-      el.classList.remove('empty');
-      const ps = sum && sum.players[i];
-      const dead = ps && !ps.alive;
-      const pips = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${cls} ${k < n ? 'on' : ''}"></i>`).join('');
-      el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
-        ${tankIcon(pc(i), null, 44)}
-        <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span><span class="pkills">${p.stats.kills} ✕</span></div>
-        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${pips(ps ? ps.mines : 2, ps ? ps.maxM : 2, 'min')}<span class="pmis ${(ps ? ps.missiles : p.missiles) ? 'on' : ''}">🚀×${ps ? ps.missiles : (p.missiles || 0)}${ps && ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${(ps ? ps.guards : p.guards) || (ps && ps.guard) ? 'on' : ''}">🛡️×${ps ? ps.guards : (p.guards || 0)}${ps && ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span><span class="pstate">${!online.has(p.pid) ? '📵 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
-        <div class="pperks">${ps && ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${(ps ? ps.buffs : []).map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${p.perks.map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
-      </div>`;
-    });
+  const foeIcon = (t, size) => tankIcon(E.TYPES[t].color, E.TYPES[t].accent, size);
+
+  // ---------- Menüs (Hauptmenü und Pause teilen sich die Logik) ----------
+  // Seite: {title, items:[{label, sub?, val?()->string, change?(dir), act?(), info?()->html, off?()}]}
+  function Menu(listEl, infoEl, onRender) {
+    this.stack = []; this.listEl = listEl; this.infoEl = infoEl; this.onRender = onRender;
   }
-  function overlay() {
-    const o = $('overlay');
-    let h = '';
-    const L = LEVELS[S.level];
-    if (S.paused) {
-      h = `<div class="card-ov"><h1>Pause</h1><p>${esc(S.pauseWhy || 'Weiter: Handy oder ✕ / Options am Controller · △ Mission neu · □ zur Lobby')}</p></div>`;
-    } else if (S.phase === 'intro') {
-      const w = WORLDS[worldOf(S.level)];
-      const cnt = {};
-      for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
-      const list = TYPE_ORDER.filter((t) => cnt[t]).map((t) => `<div class="foe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
-      const goHint = S.ready ? '' : `<div class="go-hint">Bereit? <kbd>✕</kbd> am Controller oder <b>„Los!“</b> am Handy</div>`;
-      if (S.count >= 4 && L.boss) {
-        const bt = TYPE_ORDER.concat(Object.keys(E.TYPES)).find((t) => E.TYPES[t].boss && cnt[t]);
-        const B = E.TYPES[bt];
-        h = `<div class="card-ov intro boss"><div class="world">${esc(w.name)} · Mission ${S.level + 1} · Endboss</div><h1>${esc(L.name)}</h1>
-          <div class="boss-pic">${tankIcon(B.color, B.accent, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${(game && (game.tanks.find((t) => t.T === B) || {}).maxHp) || B.hp} Treffer</p>
-          <div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div>${goHint}</div>`;
-      } else if (S.count >= 4) h = `<div class="card-ov intro"><div class="world">${esc(w.name)} · Mission ${S.level + 1}</div><h1>${esc(L.name)}</h1><div class="foes">${list}</div><div class="lives-big">${hearts(S.lives)}</div>${goHint}</div>`;
-      else h = `<div class="count" key="${S.count}">${S.count}</div>`;
-    } else if (S.phase === 'clear') {
-      const rows = S.players.map((p, i) => `<div class="res" style="--pc:${pc(i)}"><b>${esc(p.name)}</b><span>+${p.stats.kills - (S.levelStart[i] || 0)} Abschüsse</span></div>`).join('');
-      const nextW = S.extra ? WORLDS[worldOf(S.level + 1)] : null;
-      h = `<div class="card-ov clear"><h1>Mission geschafft!</h1><div class="resrow">${rows}</div>${S.extra ? `<div class="extra">♥ +1 Extra-Leben!</div><p>Nächste Welt: <b>${esc(nextW.name)}</b></p>` : ''}</div>`;
-    } else if (S.phase === 'fail') {
-      h = `<div class="card-ov fail"><h1>Mission gescheitert</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> ' + (S.lives === 1 ? 'Leben' : 'Leben') + ' – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
-    } else if (S.phase === 'over') {
-      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}</p>${statsTable()}<p class="muted">${S.diff === 'leicht' ? 'Am Handy oder Controller: □ = ab Mission ' + (checkpointOf(S.level) + 1) + ' weiter, ✕ = neues Spiel, ○ = Lobby.' : 'Alle Leben verbraucht – zurück auf Mission 1. Neu starten am Handy oder mit ✕ am Controller (○ = Lobby).'}</p></div>`;
-    } else if (S.phase === 'victory') {
-      const mins = Math.round((Date.now() - S.campaign.t0) / 60000);
-      h = `<div class="card-ov win big"><h1>Alle ${LEVELS.length} Missionen geschafft! 🏆</h1><p>Spielzeit ${mins} Min · verlorene Leben: ${S.campaign.lostLives}</p>${statsTable()}<p class="muted">Neues Spiel am Handy oder mit ✕ am Controller.</p></div>`;
-    }
-    o.innerHTML = h;
-    o.classList.toggle('hidden', !h);
-  }
-  function statsTable() {
-    const st = S.players.map((p) => p.stats);
-    const acc = (s) => s.shots ? Math.round(s.kills / s.shots * 100) + ' %' : '–';
-    const row = (lbl, f) => `<tr><td>${lbl}</td>${st.map((s) => `<td>${f(s)}</td>`).join('')}</tr>`;
-    const fav = (s) => { const e = Object.entries(s.byType).sort((a, b) => b[1] - a[1])[0]; return e ? E.TYPES[e[0]].name + ' (' + e[1] + ')' : '–'; };
-    let awards = '';
-    if (st.length === 2) {
-      const aw = [];
-      const best = (f, name, icon, low) => { const a = f(st[0]), b = f(st[1]); if (a === b) return; const w = (low ? a < b : a > b) ? 0 : 1; aw.push(`${icon} ${name}: <b style="color:${pc(w)}">${esc(S.players[w].name)}</b>`); };
-      best((s) => s.kills, 'Panzerknacker', '🎯');
-      best((s) => s.shots ? s.kills / s.shots : 0, 'Scharfschütze', '🔭');
-      best((s) => s.deaths, 'Überlebenskünstler', '🛡️', true);
-      if (st[0].team + st[1].team > 0) best((s) => s.team, 'Teamkiller', '😅');
-      awards = `<div class="awards">${aw.join('')}</div>`;
-    }
-    return `<table class="stats"><tr><th></th>${S.players.map((p, i) => `<th style="color:${pc(i)}">${esc(p.name)}</th>`).join('')}</tr>
-      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Minen gelegt', (s) => s.mines)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Wiederbelebt', (s) => s.revives || 0)}${row('Extras gesammelt', (s) => s.pickups || 0)}${row('Schüsse abgewehrt', (s) => s.deflects || 0)}${row('Team-Combos 💥', (s) => s.combos || 0)}${row('Abzeichen', (s) => { const p = S.players[st.indexOf(s)]; return p.perks.length ? p.perks.map((k) => E.PERKS[k].icon).join(' ') : '–'; })}${row('Lieblingsgegner', fav)}</table>${awards}`;
-  }
-  function renderLobby() {
-    $('lDiff').textContent = BP.DIFF_NAMES[S.diff];
-    $('lFF').textContent = S.ff ? 'an' : 'aus';
-    $('slots').innerHTML = [0, 1].map((i) => {
-      const p = S.players[i];
-      return `<div class="slot ${p ? 'on' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? (isPad(p) ? '🎮 bereit' : '📱 bereit') + ' · ' + esc((E.COLOR_CHOICES.find((c) => c[0] === pc(i)) || ['', ''])[1]) : 'getrennt') : 'Handy scannen oder ✕ am Controller'}</span>${p ? `<div class="sws">${COLORS.map((c) => `<i class="${c === pc(i) ? 'on' : ''} ${c === pc(1 - i) ? 'taken' : ''}" style="background:${c}"></i>`).join('')}</div><small class="swh">${isPad(p) ? 'Farbe: ▲ ▼ am Steuerkreuz' : 'Farbe: Farbfelder am Handy'}</small>` : ''}</div></div>`;
+  Menu.prototype.open = function (page, keep) { if (!keep) this.stack = []; page.i = page.i || 0; this.stack.push(page); this.render(true); };
+  Menu.prototype.page = function () { return this.stack[this.stack.length - 1]; };
+  Menu.prototype.items = function () { return this.page().items().filter((it) => !(it.hide && it.hide())); };
+  Menu.prototype.move = function (d) {
+    const its = this.items(), p = this.page(); if (!its.length) return;
+    let i = p.i; for (let k = 0; k < its.length; k++) { i = (i + d + its.length) % its.length; if (!(its[i].off && its[i].off())) break; }
+    if (i !== p.i) { p.i = i; A.play('nav'); this.render(false); }
+  };
+  Menu.prototype.change = function (d) { const it = this.items()[this.page().i]; if (it && it.change) { it.change(d); A.play('nav'); this.render(false); } };
+  Menu.prototype.ok = function () {
+    const it = this.items()[this.page().i]; if (!it || (it.off && it.off())) return;
+    if (it.change && !it.act) { it.change(1); A.play('nav'); this.render(false); return; }
+    if (it.act) { A.play('select'); it.act(); }
+  };
+  Menu.prototype.back = function () { if (this.stack.length > 1) { this.stack.pop(); A.play('back'); this.render(true); return true; } return false; };
+  Menu.prototype.render = function (fresh) {
+    const p = this.page(); if (!p) return;
+    const its = this.items(); if (p.i >= its.length) p.i = Math.max(0, its.length - 1);
+    const h = (p.title ? `<div class="ml-title">${esc(p.title)}</div>` : '') + its.map((it, k) => {
+      const v = it.val ? `<span class="ml-val">${it.change ? '<i>◀</i>' : ''}${it.val()}${it.change ? '<i>▶</i>' : ''}</span>` : '';
+      return `<div class="ml-it ${k === p.i ? 'on' : ''} ${it.off && it.off() ? 'off' : ''} ${fresh ? 'in' : ''}" style="--d:${k * 45}ms"><span class="ml-lbl">${it.icon ? `<span class="ml-ic">${it.icon}</span>` : ''}${it.label}${it.sub ? `<small>${it.sub}</small>` : ''}</span>${v}</div>`;
     }).join('');
-    const got = new Set(); S.players.forEach((p) => p.perks.forEach((k) => got.add(k)));
-    $('perkList').innerHTML = Object.entries(E.PERKS).map(([k, P]) => got.has(k)
-      ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>`
-      : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('');
-    renderItems();
-    const sv = loadSave();
-    $('saveInfo').textContent = sv && sv.level > 0 ? 'Gespeicherter Fortschritt: Mission ' + (sv.level + 1) + ' (am Handy „Weiterspielen“ oder □ am Controller)' : '';
+    this.listEl.innerHTML = h;
+    const cur = its[p.i];
+    if (this.infoEl) { const ih = cur && cur.info ? cur.info() : ''; if (this.infoEl.dataset.k !== ih) { this.infoEl.dataset.k = ih; this.infoEl.innerHTML = ih; this.infoEl.classList.remove('fade'); void this.infoEl.offsetWidth; this.infoEl.classList.add('fade'); } }
+    if (this.onRender) this.onRender();
+  };
+
+  // ---------- Hauptmenü ----------
+  const menu = new Menu($('mList'), $('mInfo'), () => renderChips());
+  function storyInfo() {
+    const sv = loadStory();
+    const st = sv ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Raum ${sv.room + 1} / ${ST.ROOMS.length}</b> · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}</div><div class="sc-r">${hearts(sv.lives, storyLives())} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div><div class="sc-r muted">Spielzeit ${fmtTime(sv.t)} · gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.room / ST.ROOMS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand – startet ein neues Abenteuer!</div>';
+    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Jagt ihn zu zweit durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln, neuen Gegnern und immer besserer Ausrüstung.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
   }
-  // Legende der Extras mit denselben Symbolen wie im Spiel (einmalig gezeichnet)
-  function renderItems() {
-    const box = $('itemList'); if (!box || box.dataset.done) return;
+  function arcadeInfo() {
+    const sv = loadArcade();
+    return `<div class="inf-art arcade">${WORLDS.map((w, i) => `<span class="wchip ${sv && worldOf(sv.level) >= i ? 'on' : ''}">${i + 1}</span>`).join('')}</div><h2>Arcade</h2><p>${LEVELS.length} Missionen in ${WORLDS.length} Welten – jede fünfte mit Endboss. Leben teilen, Abzeichen freischalten, so weit kommen wie möglich.</p>${sv && sv.level > 0 ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Mission ${sv.level + 1}</b> · ${esc(WORLDS[worldOf(sv.level)].name)}</div><div class="sc-r">${hearts(sv.lives)} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div><div class="sc-r muted">gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.level / LEVELS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand.</div>'}`;
+  }
+  const needPlayers = () => !S.players.length;
+  const noPl = () => needPlayers() ? 'Erst ✕ drücken zum Mitspielen' : '';
+  function mainPage() {
+    return { title: '', items: () => [
+      { icon: '📖', label: 'Story', sub: 'Die Jagd auf Baron Krawall', info: storyInfo, act: () => menu.open(storyPage(), true) },
+      { icon: '🕹️', label: 'Arcade', sub: `${LEVELS.length} Missionen`, info: arcadeInfo, act: () => menu.open(arcadePage(), true) },
+      { icon: '⚙️', label: 'Optionen', sub: 'Schwierigkeit, Ton, Farben', info: () => `<h2>Optionen</h2><p>Schwierigkeit, Eigenbeschuss, Musik, Effekte, Erzählerstimme und Panzerfarben.</p><p class="muted">Mit ◀ ▶ ändern.</p>`, act: () => menu.open(optionsPage(), true) },
+      { icon: '📘', label: 'Handbuch', sub: 'Steuerung, Gegner, Extras', info: () => `<h2>Handbuch</h2><p>Alles über Steuerung, Extras, Gegner und geheime Abzeichen.</p>`, act: () => menu.open(manualPage(), true) },
+      { icon: '🎵', label: 'Soundtrack', sub: 'Musik & Geräusche anhören', info: () => '<h2>Soundtrack</h2><p>Alle Marschlieder und Geräusche zum Anhören.</p>', act: () => { location.href = 'musik.html'; } },
+      { icon: '←', label: 'Zur Spieleauswahl', info: () => '<h2>Spieleabend</h2><p>Zurück zur Auswahl aller Spiele.</p>', act: () => { location.href = '../'; } },
+    ] };
+  }
+  function storyPage() {
+    return { title: 'Story', items: () => {
+      const sv = loadStory();
+      return [
+        { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => startStory(sv.room, sv) },
+        { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => startStory(0, null) },
+        { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: storyInfo },
+        { icon: '←', label: 'Zurück', act: () => menu.back() },
+      ];
+    } };
+  }
+  function arcadePage() {
+    return { title: 'Arcade', items: () => {
+      const sv = loadArcade();
+      return [
+        { icon: '▶', label: 'Weiterspielen', sub: sv && sv.level > 0 ? `ab Mission ${sv.level + 1}` : '', hide: () => !(sv && sv.level > 0), off: needPlayers, info: arcadeInfo, act: () => continueArcade() },
+        { icon: '✨', label: 'Neues Spiel', sub: 'ab Mission 1', off: needPlayers, info: arcadeInfo, act: () => startCampaign(0) },
+        { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: arcadeInfo },
+        { icon: '←', label: 'Zurück', act: () => menu.back() },
+      ];
+    } };
+  }
+  function cycleDiff(d) { const ks = Object.keys(E.DIFF), k = ks.indexOf(S.diff); S.diff = ks[(k + d + ks.length) % ks.length]; localStorage.setItem('bp_diff', S.diff); }
+  const onOff = (v) => v ? 'an' : 'aus';
+  function optionItems(inGame) {
+    return [
+      { icon: '🎓', label: 'Schwierigkeit', hide: () => inGame, val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: () => '<h2>Schwierigkeit</h2><p><b>Leicht:</b> mehr Leben, Gegner langsamer, Wiedereinstieg nach Zeit.<br><b>Normal:</b> wie gedacht.<br><b>Schwer:</b> wenig Leben, schnelle Gegner.</p>' },
+      { icon: '🎯', label: 'Eigenbeschuss', hide: () => inGame, val: () => onOff(S.ff), change: () => { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }, info: () => '<h2>Eigenbeschuss</h2><p>Wenn an, können eigene Abpraller und der Partner euch treffen.</p>' },
+      { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
+      { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
+      { icon: '🗣️', label: 'Erzählerstimme', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Erzählerstimme</h2><p>Liest in den Zwischensequenzen die Texte vor (Sprachausgabe des iPads).</p>' },
+      { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
+      { icon: '🎨', label: 'Farbe Spieler 2', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(1)}"></i>${esc(colorName(pc(1)))}`, change: (d) => cycleColor(1, d) },
+      { icon: '🎮', label: 'Controller neu zuordnen', hide: () => inGame, info: () => '<h2>Controller neu zuordnen</h2><p>Alle Spieler verlassen die Runde. Danach drückt jeder wieder ✕.</p>', act: () => { S.players = []; online.clear(); A.play('back'); menu.render(false); } },
+    ];
+  }
+  function optionsPage() { return { title: 'Optionen', items: () => optionItems(false).concat([{ icon: '←', label: 'Zurück', act: () => menu.back() }]) }; }
+  function controlsHtml() {
+    return `<div class="ctl-list">${CONTROLS.map(([k, a, b], i) => `<div class="ctl" style="--d:${i * 60}ms">${gk(k)}<div><b>${a}</b><small>${b}</small></div></div>`).join('')}</div>`;
+  }
+  function manualPage() {
+    const got = new Set(); S.players.forEach((p) => (p.perks || []).forEach((k) => got.add(k)));
+    return { title: 'Handbuch', items: () => [
+      { icon: '🎮', label: 'Steuerung', info: () => `<h2>Steuerung</h2>${controlsHtml()}` },
+      { icon: '💡', label: 'Tipps', info: () => `<h2>Tipps</h2><div class="ctl-list">${TIPS.map(([i, t], k) => `<div class="ctl" style="--d:${k * 60}ms"><span class="tipi">${i}</span><div><small>${t}</small></div></div>`).join('')}</div>` },
+      { icon: '🎁', label: 'Extras', info: () => `<h2>Extras</h2><div class="items" id="itemList"></div>` },
+      { icon: '🪖', label: 'Gegner', info: () => `<h2>Gegner</h2><div class="roster">${TYPE_ORDER.filter((t) => !E.TYPES[t].boss && t !== 'mini').map((t, k) => `<div class="rfoe" style="--d:${k * 30}ms">${foeIcon(t, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('')}</div>` },
+      { icon: '🏅', label: 'Geheime Abzeichen', sub: 'nur Arcade', info: () => `<h2>Geheime Abzeichen</h2><div class="perks">${Object.entries(E.PERKS).map(([k, P]) => got.has(k) ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>` : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('')}</div>` },
+      { icon: '←', label: 'Zurück', act: () => menu.back() },
+    ] };
+  }
+  function renderChips() {
+    $('chips').innerHTML = [0, 1].map((i) => {
+      const p = S.players[i];
+      return `<div class="chip ${p ? 'on' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 30)}<div><b>Spieler ${i + 1}</b><span>${p ? '🎮 bereit' : 'Controller: ✕ drücken'}</span></div></div>`;
+    }).join('');
+    $('mHelp').innerHTML = `${gk('ud')} Auswählen <span class="sep"></span>${gk('x')} Bestätigen <span class="sep"></span>${gk('o')} Zurück <span class="sep"></span>${gk('lr')} Ändern`;
+    const il = $('itemList'); if (il && !il.dataset.done) renderItems(il);
+    const art = $('infArt'); if (art && !art.dataset.done) { art.dataset.done = '1'; drawInfoArt(art); }
+  }
+  function drawInfoArt(cv) { // kleines Standbild aus der Story
+    const c = cv.getContext('2d'); try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
+  }
+  function renderItems(box) {
     box.dataset.done = '1';
     const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 88; return cv; };
     const crate = document.createElement('div'), cv0 = mk();
@@ -461,33 +258,398 @@
       box.appendChild(d);
     });
   }
-  function renderAll() {
-    if (S.phase === 'lobby') renderLobby();
-    if (S.phase !== 'splash' && S.phase !== 'lobby') { lastHud = ''; hud(); overlay(); }
-    pushState();
+  function toMenu() {
+    S.paused = false; game = null; S.phase = 'none'; pauseMenu.stack = [];
+    $('overlay').innerHTML = ''; $('overlay').classList.add('hidden'); $('cut').classList.add('hidden');
+    try { speechSynthesis.cancel(); } catch (e) {}
+    A.stopMusic(); A.engine(0, 0); A.missile(0, 0); A.ambient(true);
+    showScreen('menu'); menu.open(mainPage());
   }
 
-  // ---------- Status an die Handys ----------
-  let lastPush = 0;
-  function pushState() {
-    lastPush = performance.now();
-    const sum = game ? game.summary() : null;
-    const sv = loadSave();
-    S.players.forEach((p, i) => {
-      const o = online.get(p.pid); if (!o) return;
-      send(o.conn, {
-        t: 'st', phase: S.phase, ready: !!S.ready, idx: i, color: pc(i), paused: S.paused, why: S.pauseWhy,
-        level: S.level + 1, total: LEVELS.length, lname: LEVELS[S.level] ? LEVELS[S.level].name : '',
-        lives: S.lives, diff: S.diff, ff: S.ff, music: A.musicOn, sfx: A.sfxOn, names: S.players.map((x) => x.name),
-        me: sum && sum.players[i] ? sum.players[i] : null, enemies: sum ? sum.enemies : 0, etotal: sum ? sum.total : 0,
-        save: sv && sv.level > 0 ? sv.level + 1 : 0, cp: S.diff === 'leicht' ? checkpointOf(S.level) + 1 : 0, maxLives: maxLives(),
-        kills: p.stats.kills, inGame: !game || i < game.players.length,
-        mate: sum && sum.players[1 - i] ? { down: sum.players[1 - i].down, revive: sum.players[1 - i].revive, name: S.players[1 - i] ? S.players[1 - i].name : '' } : null,
-        perks: p.perks.map((k) => E.PERKS[k].icon),
-        colors: COLORS, mateColor: pc(1 - i), missiles: sum && sum.players[i] ? sum.players[i].missiles : (p.missiles || 0), charge: sum && sum.players[i] ? sum.players[i].charge : 0,
-        guards: sum && sum.players[i] ? sum.players[i].guards : (p.guards || 0), guard: sum && sum.players[i] ? sum.players[i].guard : 0,
-      });
+  // ---------- Pausenmenü ----------
+  const pauseMenu = new Menu(document.createElement('div'), null);
+  function openPause() {
+    if (game) game.players.forEach((gp, k) => { game.chargeMissile(k, false); game.setDrill(k, false); });
+    S.paused = true; A.play('beep');
+    pauseMenu.listEl = document.createElement('div');
+    pauseMenu.open({ title: 'Pause', items: () => [
+      { icon: '▶', label: 'Weiter', act: () => resume() },
+      { icon: '↺', label: S.mode === 'story' ? 'Raum neu starten' : 'Mission neu starten', sub: 'kostet kein Leben', act: () => { S.paused = false; if (S.mode === 'story') startRoom(S.room); else startLevel(S.level); } },
+      { icon: '🎮', label: 'Steuerung', act: () => pauseMenu.open({ title: 'Steuerung', items: () => [{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }], extra: controlsHtml }, true) },
+      { icon: '⚙️', label: 'Optionen', act: () => pauseMenu.open({ title: 'Optionen', items: () => optionItems(true).concat([{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }]) }, true) },
+      { icon: '💾', label: 'Speichern & Hauptmenü', sub: S.mode === 'story' ? 'Spielstand: Beginn dieses Raums' : 'Spielstand: Beginn dieser Mission', act: () => { if (S.mode === 'story') saveStory(); else saveArcade(); toMenu(); } },
+    ] });
+    renderAll();
+  }
+  function resume() { S.paused = false; S.pauseWhy = ''; pauseMenu.stack = []; A.play('select'); renderAll(); }
+
+  // ---------- Spielablauf: Arcade ----------
+  function playerOpts(lo, abil) {
+    return S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: S.mode === 'story' ? [] : p.perks, color: pc(i), missiles: S.mode === 'story' ? (lo.missiles || 0) : p.missiles || 0, guards: S.mode === 'story' ? (lo.guards || 0) : p.guards || 0,
+      abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] }));
+  }
+  function startCampaign(from, keepStats, lives) {
+    if (!S.players.length) return;
+    S.mode = 'arcade';
+    from = Math.max(0, Math.min(LEVELS.length - 1, from | 0));
+    if (!keepStats) S.players.forEach((p) => { p.stats = newStats(); p.perks = []; p.missiles = 0; p.guards = 0; p.mWorld = -1; });
+    S.campaign = keepStats && S.campaign ? S.campaign : { start: from, t0: Date.now(), lostLives: 0 };
+    S.lives = lives > 0 ? lives : E.DIFF[S.diff].lives;
+    A.ambient(false); showScreen('game');
+    startLevel(from);
+  }
+  function continueArcade() {
+    const sv = loadArcade() || {};
+    (sv.players || []).forEach((sp, k) => { const p = S.players[k]; if (p && sp) { p.stats = Object.assign(newStats(), sp.stats || {}); p.perks = sp.perks || []; p.missiles = sp.missiles || 0; p.guards = sp.guards || 0; p.mWorld = sp.mWorld; } });
+    if (sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
+    S.players.forEach((p) => { if (!p.stats) p.stats = newStats(); if (!p.perks) p.perks = []; });
+    startCampaign(sv.level || 0, true, sv.lives);
+  }
+  function beginLevel(L, theme, stage, lo, abil, song) {
+    S.paused = false;
+    game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, players: playerOpts(lo || {}, abil) });
+    game.load(L);
+    layout();
+    renderer.setGame(game, theme);
+    inputs.forEach((x) => { x.aiming = false; });
+    S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = localStorage.getItem('bp_autogo') === '1';
+    A.music(null); A.stopMusic(); A.play('start');
+    const id = S.levelId = (S.levelId || 0) + 1;
+    setTimeout(() => { if (S.levelId === id && S.phase === 'intro') A.music(song); }, 1700);
+    if (L.cameo) setTimeout(() => { if (S.levelId === id) say('Hahaha!', 'baron'); }, 900);
+    renderAll();
+  }
+  function startLevel(lv) {
+    S.mode = 'arcade'; S.level = lv;
+    const L = LEVELS[lv];
+    S.mGift = false;
+    S.players.forEach((p) => { // jede Welt (alle 5 Missionen) gibt eine Rakete
+      if (p.mWorld !== worldOf(lv)) { p.mWorld = worldOf(lv); if ((p.missiles || 0) < E.MISSILE_MAX) { p.missiles = (p.missiles || 0) + 1; S.mGift = true; } }
+      p.mStart = p.missiles || 0; p.gStart = p.guards || 0;
     });
+    beginLevel(L, WORLDS[worldOf(lv)].theme, lv, null, false, L.boss ? 'boss' : WORLDS[worldOf(lv)].theme);
+    saveArcade();
+    if (S.mGift) setTimeout(() => { if (S.level === lv && S.mode === 'arcade') toast('🚀 <b>Neue Rakete!</b> <b>L1</b> 2 Sekunden halten – fliegt durch Wände.', 'perk'); }, 2700);
+  }
+  // ---------- Spielablauf: Story ----------
+  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall' };
+  function startStory(room, sv) {
+    if (!S.players.length) return;
+    S.mode = 'story';
+    S.players.forEach((p, i) => { p.stats = sv && sv.stats && sv.stats[i] ? Object.assign(newStats(), sv.stats[i]) : newStats(); });
+    if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
+    S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
+    S.storyT = sv ? sv.t || 0 : 0; S.room = room;
+    A.ambient(false); showScreen('game');
+    if (room === 0 && !sv) playCut('intro'); else startRoom(room);
+  }
+  function startRoom(r) {
+    S.mode = 'story'; S.room = r;
+    const R = ST.ROOMS[r], { lo, abil } = ST.loadoutFor(r);
+    beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss ? 'boss' : SONG_FOR[R.theme] || 'rug');
+    saveStory();
+  }
+  function playCut(which) {
+    S.phase = 'cut'; S.cutWhich = which; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
+    $('cut').classList.remove('hidden');
+    A.stopMusic(); A.ambient(true);
+    renderAll();
+  }
+  function endCut() {
+    $('cut').classList.add('hidden'); try { speechSynthesis.cancel(); } catch (e) {}
+    A.ambient(false);
+    if (S.cutWhich === 'intro') startRoom(0);
+    else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
+  }
+  function cutTick(dt) {
+    S.cutT += dt;
+    const list = S.cutWhich === 'intro' ? ST.INTRO : ST.OUTRO, len = S.cutWhich === 'intro' ? ST.INTRO_LEN : ST.OUTRO_LEN;
+    const k = list.findIndex((b) => b === ST.beatAt(list, S.cutT));
+    if (k !== S.cutBeat) { S.cutBeat = k; const b = list[k]; if (b.cap && b.cap !== 'ENDE') say(b.cap, b.say); }
+    if (S.cutWhich === 'intro') { // Geräusche zur Szene
+      const at = (t) => S.cutT >= t && S.cutT - dt < t;
+      if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(31)) A.play('respawn');
+    } else if (S.cutT >= 9.5 && S.cutT - dt < 9.5) A.play('won');
+    const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
+    if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
+    const c = cv.getContext('2d');
+    try { (S.cutWhich === 'intro' ? ST.drawIntro : ST.drawOutro)(c, cv.width, cv.height, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); }
+    if (S.cutT > len) endCut();
+  }
+
+  function goReady() {
+    if (S.phase === 'cut') { endCut(); return; }
+    if (S.phase === 'upgrade') { S.phase = 'none'; startRoom(S.room + 1); return; }
+    if (S.phase !== 'intro' || S.ready || S.paused) return;
+    S.ready = true; S.phaseT = 0; A.play('beep'); renderAll();
+  }
+  const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
+  function phaseTick(dt) {
+    if (S.paused) return;
+    S.phaseT += dt;
+    if (S.phase === 'intro') {
+      const c = !S.ready ? 4 : 3 - Math.floor(S.phaseT / 0.7);
+      if (c !== S.count) {
+        S.count = c;
+        if (c > 0 && c < 4) A.play('beep');
+        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; A.play('go'); A.music(curSong()); }
+        renderAll();
+      }
+    } else if (S.phase === 'play') {
+      if (S.mode === 'story') S.storyT += dt;
+      if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
+    } else if (S.phase === 'clear') {
+      if (S.phaseT > (S.mode === 'story' ? 3 : 4.2)) {
+        if (S.mode === 'story') {
+          if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
+          const up = ST.UPGRADES.find((u) => u.after === S.room);
+          if (up) { S.phase = 'upgrade'; S.upgrade = up; A.play('upgrade'); renderAll(); }
+          else startRoom(S.room + 1);
+        } else if (S.level + 1 >= LEVELS.length) victory();
+        else startLevel(S.level + 1);
+      }
+    } else if (S.phase === 'fail') {
+      if (S.phaseT > 3.2) {
+        if (S.lives > 0) { if (S.mode === 'story') startRoom(S.room); else startLevel(S.level); }
+        else gameOver();
+      }
+    }
+  }
+  function streaks(won) {
+    if (!game || S.mode === 'story') return;
+    game.players.forEach((gp, i) => {
+      const st = S.players[i] && S.players[i].stats; if (!st) return;
+      if (gp.hitThisLevel) st.streak = 0; else if (won) st.streak++;
+      st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
+    });
+    checkPerks();
+  }
+  function levelWon() {
+    streaks(true);
+    S.lk = game ? game.players.map((gp) => gp.lk || 0) : []; S.ok = game ? game.otherKills || 0 : 0;
+    if (S.mode === 'arcade' && game) game.players.forEach((gp, i) => { if (S.players[i]) { S.players[i].missiles = gp.missiles; S.players[i].guards = gp.guards; } });
+    A.stopMusic(); A.play('won');
+    S.phase = 'clear'; S.phaseT = 0;
+    if (S.mode === 'story') {
+      S.extra = false;
+      if (!ST.ROOMS[S.room].boss) { S.room++; saveStory(); S.room--; }
+    } else {
+      S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
+      if (S.extra) setTimeout(() => addLife('Welt geschafft!'), 1200);
+      const perfect = game && game.players.every((gp) => !gp.hitThisLevel);
+      S.teamStreak = perfect ? (S.teamStreak || 0) + 1 : 0;
+      if (S.teamStreak >= 3) { S.teamStreak = 0; setTimeout(() => addLife('3 Missionen ohne Verlust!'), 2200); }
+      if (S.level + 1 < LEVELS.length) { S.level++; saveArcade(); S.level--; }
+    }
+    renderAll();
+  }
+  function levelLost() {
+    streaks(false);
+    if (S.mode === 'arcade') S.players.forEach((p) => { p.missiles = p.mStart || 0; p.guards = p.gStart || 0; });
+    A.stopMusic(); A.play('lost');
+    S.lives--; if (S.campaign) S.campaign.lostLives++; S.teamStreak = 0;
+    S.phase = 'fail'; S.phaseT = 0;
+    renderAll();
+  }
+  function gameOver() {
+    S.phase = 'over'; game = null; A.play('gameover');
+    if (S.mode === 'story') { S.room = storyCheckpoint(S.room); S.lives = storyLives(); saveStory(); }
+    else if (S.diff !== 'leicht') localStorage.removeItem('bp_save');
+    endMenu.open({ title: '', items: () => S.mode === 'story' ? [
+      { icon: '▶', label: `Ab Raum ${S.room + 1} weiter`, sub: 'letzter Rastplatz', act: () => startRoom(S.room) },
+      { icon: '🏠', label: 'Hauptmenü', act: () => toMenu() },
+    ] : [
+      { icon: '▶', label: `Ab Mission ${checkpointOf(S.level) + 1} weiter`, hide: () => S.diff !== 'leicht', act: () => startCampaign(checkpointOf(S.level), true) },
+      { icon: '↺', label: 'Neues Spiel ab Mission 1', act: () => startCampaign(0) },
+      { icon: '🏠', label: 'Hauptmenü', act: () => toMenu() },
+    ] });
+    renderAll();
+  }
+  function victory() {
+    S.phase = 'victory'; A.play('victory');
+    localStorage.removeItem('bp_save');
+    setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500);
+    renderAll();
+  }
+  const endMenu = new Menu(document.createElement('div'), null);
+
+  // ---------- Abzeichen (nur Arcade) ----------
+  function checkPerks() {
+    if (S.mode === 'story') return;
+    S.players.forEach((p, i) => {
+      for (const k in E.PERKS) {
+        if (p.perks.includes(k) || !E.PERKS[k].need(p.stats)) continue;
+        p.perks.push(k);
+        const P = E.PERKS[k];
+        toast(`${P.icon} <b style="color:${pc(i)}">${esc(p.name)}</b> hat <b>${esc(P.name)}</b> freigeschaltet: ${esc(P.desc)}`, 'perk');
+        A.play('perk');
+        if (game && game.players[i]) { game.players[i].mods = E.modsFor(p.perks); game.applyMods(game.players[i]); }
+      }
+    });
+  }
+
+  // ---------- HUD und Overlays ----------
+  let lastHud = '';
+  function hud() {
+    if (!game) return;
+    const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
+    const sum = game.summary();
+    let enemies = '';
+    const all = [];
+    for (const ch of L.map.join('')) if (E.LETTER[ch]) all.push(E.LETTER[ch]);
+    all.sort((a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b));
+    const alive = {}; game.tanks.forEach((t) => { if (t.team === 'e' && t.alive) alive[t.type] = (alive[t.type] || 0) + 1; });
+    const boss = sum.boss;
+    enemies = all.filter((ty) => !(boss && E.TYPES[ty].boss)).map((ty) => { const on = alive[ty] > 0; if (on) alive[ty]--; return `<span class="eic ${on ? '' : 'dead'}">${foeIcon(ty, 28)}</span>`; }).join('');
+    if (boss) enemies = `<div class="bossbar"><span class="bname">👑 ${esc(boss.name)}</span><div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i></div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies;
+    // Aufgabe (Tür, Rätsel, Flagge, Feuer)
+    let goal = '';
+    if (sum.mode === 'goal') goal = '🏁 Fahrt beide zur Zielflagge!';
+    else if (sum.mode === 'exit') goal = sum.doorsOpen ? '🚪 Die Tür ist offen – fahrt hindurch!' : !sum.solved ? puzzleHint() : sum.enemies ? '⚔️ Besiegt alle Gegner – dann öffnet sich die Tür' : '';
+    if (sum.fire) goal = sum.doorsOpen ? '🔥 Feuer! Schnell durch die Tür!' : '🔥 Der Wald brennt – weiter nach rechts!';
+    const key = [S.mode, S.level, S.room, S.lives, enemies, goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join()).join()].join('|');
+    if (key === lastHud) return;
+    lastHud = key;
+    $('hMission').textContent = story ? 'Raum ' + (S.room + 1) + ' / ' + ST.ROOMS.length : 'Mission ' + (S.level + 1) + ' / ' + LEVELS.length;
+    $('hName').textContent = story ? L.name : L.name + ' · ' + WORLDS[worldOf(S.level)].name;
+    $('hEnemies').innerHTML = (goal ? `<span class="hgoal">${goal}</span>` : '') + enemies;
+    $('hLives').innerHTML = hearts(S.lives, story ? storyLives() : maxLives());
+    [0, 1].forEach((i) => {
+      const el = $('side' + i), p = S.players[i];
+      if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
+      el.classList.remove('empty');
+      const ps = sum.players[i];
+      const dead = ps && !ps.alive;
+      const pips = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${cls} ${k < n ? 'on' : ''}"></i>`).join('');
+      const abil = ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk('tr')}🔩</span>` : '';
+      el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
+        ${tankIcon(pc(i), null, 44)}
+        <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span><span class="pkills">${p.stats.kills} ✕</span></div>
+        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
+        <div class="pperks">${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
+      </div>`;
+    });
+  }
+  function puzzleHint() {
+    const pz = game.puzzles.find((q) => !q.solved); if (!pz) return '';
+    if (pz.kind === 'tones') return pz.demo >= 0 ? '🎵 Gut zuhören …' : `🎵 Klangsteine in der richtigen Reihenfolge abschießen (${pz.pos}/${pz.seq.length})`;
+    if (pz.kind === 'plates') return `🟨 Beide gleichzeitig auf die gelben Platten (${pz.on || 0}/${Math.min(game.plates.length, game.players.filter((p) => p.tank && p.tank.alive).length)})`;
+    if (pz.kind === 'switches') return `⚡ Beide Strom-Schalter mit EMP treffen (${game.switches.filter((s) => s.on > 0).length}/${game.switches.length})`;
+    return '';
+  }
+  function menuHtml(m) {
+    const p = m.page(), its = m.items();
+    return `<div class="pm-list">${p.title ? `<div class="ml-title">${esc(p.title)}</div>` : ''}${its.map((it, k) => {
+      const v = it.val ? `<span class="ml-val">${it.change ? '<i>◀</i>' : ''}${it.val()}${it.change ? '<i>▶</i>' : ''}</span>` : '';
+      return `<div class="ml-it ${k === p.i ? 'on' : ''}" style="--d:${k * 40}ms"><span class="ml-lbl">${it.icon ? `<span class="ml-ic">${it.icon}</span>` : ''}${it.label}${it.sub ? `<small>${it.sub}</small>` : ''}</span>${v}</div>`;
+    }).join('')}</div>${p.extra ? p.extra() : ''}<div class="pm-help">${gk('ud')} Auswählen ${gk('x')} Bestätigen ${gk('o')} Zurück</div>`;
+  }
+  function overlay() {
+    const o = $('overlay');
+    let h = '';
+    const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
+    if (S.paused && pauseMenu.page()) {
+      h = `<div class="card-ov pause">${S.pauseWhy ? `<div class="why">🎮 ${esc(S.pauseWhy)}</div>` : ''}${menuHtml(pauseMenu)}</div>`;
+    } else if (S.phase === 'intro' && game) {
+      const cnt = {};
+      for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
+      const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${L.newFoe === t ? 'new' : ''}" style="--d:${k * 70}ms">${L.newFoe === t ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
+      const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
+      const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
+      const tip = story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '';
+      const lv = hearts(S.lives, story ? storyLives() : maxLives());
+      if (S.count >= 4 && L.boss) {
+        const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
+        const B = E.TYPES[bt];
+        h = `<div class="card-ov intro boss">${head}<h1>${esc(L.name)}</h1>
+          <div class="boss-pic">${foeIcon(bt, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${(game.tanks.find((t) => t.T === B) || {}).maxHp || B.hp} Treffer</p>
+          ${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}</div>`;
+      } else if (S.count >= 4) h = `<div class="card-ov intro">${head}<h1>${esc(L.name)}</h1>${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}</div>`;
+      else h = `<div class="count" key="${S.count}">${S.count}</div>`;
+    } else if (S.phase === 'clear') {
+      const rows = S.players.map((p, i) => `<div class="res" style="--pc:${pc(i)}"><b>${esc(p.name)}</b><span>${S.lk[i] || 0} ${S.lk[i] === 1 ? 'Abschuss' : 'Abschüsse'}</span></div>`).join('');
+      const other = S.ok ? `<p class="muted">+${S.ok} durch Fässer, Feuer oder eigene Querschläger der Gegner</p>` : '';
+      const nextW = S.extra ? WORLDS[worldOf(S.level + 1)] : null;
+      h = `<div class="card-ov clear"><h1>${story ? (L.boss ? 'Baron Krawall ist besiegt!' : 'Raum geschafft!') : 'Mission geschafft!'}</h1><div class="resrow">${rows}</div>${other}${S.extra ? `<div class="extra">♥ +1 Extra-Leben!</div><p>Nächste Welt: <b>${esc(nextW.name)}</b></p>` : ''}${story && !L.boss ? '<p class="muted">💾 Gespeichert</p>' : ''}</div>`;
+    } else if (S.phase === 'upgrade' && S.upgrade) {
+      const u = S.upgrade;
+      h = `<div class="card-ov upgrade"><div class="world">Neue Ausrüstung</div><div class="up-ic">${u.icon}</div><h1>${esc(u.name)}</h1><p class="up-d">${esc(u.desc)}</p><div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
+    } else if (S.phase === 'fail') {
+      h = `<div class="card-ov fail"><h1>${story ? 'Raum gescheitert' : 'Mission gescheitert'}</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> Leben – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
+    } else if (S.phase === 'over') {
+      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>${story ? `Zurück zum Rastplatz: <b>Raum ${S.room + 1}</b>` : `Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}`}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
+    } else if (S.phase === 'victory') {
+      const mins = story ? fmtTime(S.storyT) : Math.round((Date.now() - S.campaign.t0) / 60000) + ' Min';
+      if (!endMenu.page() || endMenu.page().v !== 1) endMenu.open({ v: 1, title: '', items: () => [{ icon: '🏠', label: 'Hauptmenü', act: () => toMenu() }, { icon: '↺', label: story ? 'Story nochmal' : 'Nochmal spielen', act: () => (story ? startStory(0, null) : startCampaign(0)) }] });
+      h = `<div class="card-ov win big"><h1>${story ? 'Pünktchen ist gerettet! 🦌' : `Alle ${LEVELS.length} Missionen geschafft! 🏆`}</h1><p>Spielzeit ${mins}${S.campaign && !story ? ' · verlorene Leben: ' + S.campaign.lostLives : ''}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
+    }
+    if (o.dataset.h !== h) {
+      // gleiche Karte erneut zeichnen (z. B. Auswahl im Pausenmenü bewegt) -> nicht neu hereinanimieren
+      const kind = (h.match(/class="card-ov ([^"]*)"/) || [])[1] || '', pg = (S.paused ? pauseMenu : endMenu).stack.length;
+      const same = kind && o.dataset.kind === kind && +o.dataset.pg === pg;
+      o.dataset.h = h; o.dataset.kind = kind; o.dataset.pg = pg;
+      o.innerHTML = same ? h.replace('class="card-ov ', 'class="still card-ov ') : h;
+    }
+    o.classList.toggle('hidden', !h);
+  }
+  function statsTable() {
+    const st = S.players.map((p) => p.stats);
+    const acc = (s) => s.shots ? Math.round(s.kills / s.shots * 100) + ' %' : '–';
+    const row = (lbl, f) => `<tr><td>${lbl}</td>${st.map((s) => `<td>${f(s)}</td>`).join('')}</tr>`;
+    const fav = (s) => { const e = Object.entries(s.byType || {}).sort((a, b) => b[1] - a[1])[0]; return e ? E.TYPES[e[0]].name + ' (' + e[1] + ')' : '–'; };
+    let awards = '';
+    if (st.length === 2) {
+      const aw = [];
+      const best = (f, name, icon, low) => { const a = f(st[0]), b = f(st[1]); if (a === b) return; const w = (low ? a < b : a > b) ? 0 : 1; aw.push(`${icon} ${name}: <b style="color:${pc(w)}">${esc(S.players[w].name)}</b>`); };
+      best((s) => s.kills, 'Panzerknacker', '🎯');
+      best((s) => s.shots ? s.kills / s.shots : 0, 'Scharfschütze', '🔭');
+      best((s) => s.deaths, 'Überlebenskünstler', '🛡️', true);
+      if (st[0].team + st[1].team > 0) best((s) => s.team, 'Teamkiller', '😅');
+      awards = `<div class="awards">${aw.join('')}</div>`;
+    }
+    return `<table class="stats"><tr><th></th>${S.players.map((p, i) => `<th style="color:${pc(i)}">${esc(p.name)}</th>`).join('')}</tr>
+      ${row('Abschüsse', (s) => s.kills)}${row('Schüsse', (s) => s.shots)}${row('Trefferquote', acc)}${row('Zerstört worden', (s) => s.deaths)}${row('Partner getroffen', (s) => s.team)}${row('Wiederbelebt', (s) => s.revives || 0)}${row('Extras gesammelt', (s) => s.pickups || 0)}${row('Schüsse abgewehrt', (s) => s.deflects || 0)}${row('Team-Combos 💥', (s) => s.combos || 0)}${row('Lieblingsgegner', fav)}</table>${awards}`;
+  }
+  function renderAll() {
+    if (S.screen === 'game') { lastHud = ''; hud(); overlay(); }
+  }
+
+  // ---------- Hintergrund: schwebende Lichtwürfel (eigenes Design) ----------
+  const bg = $('bg'), bgc = bg.getContext('2d');
+  const TOW = []; (() => { let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { if (Math.abs(x) < 2 && Math.abs(z) < 2) continue; TOW.push({ x, z, h: 1 + Math.floor(r() * r() * 6), ph: r() * 6.28, lit: r() < 0.25 }); } })();
+  let bgT = 0;
+  function drawBg(dt) {
+    bgT += dt;
+    const w = bg.clientWidth, h = bg.clientHeight; if (bg.width !== w) { bg.width = w; bg.height = h; }
+    const c = bgc, boot = S.bootT !== undefined && S.bootT < 6 ? S.bootT : 6;
+    const g = c.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+    g.addColorStop(0, '#0b1a38'); g.addColorStop(0.6, '#050a1a'); g.addColorStop(1, '#010206');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const rot = bgT * 0.05 + (6 - boot) * 0.25, cam = { y: 3.2 + (6 - boot) * 0.9, d: 13 - (6 - boot) * 0.8 };
+    const proj = (x, y, z) => { const cx = x * Math.cos(rot) - z * Math.sin(rot), cz = x * Math.sin(rot) + z * Math.cos(rot) + cam.d; const f = h * 0.9 / Math.max(0.5, cz); return [w / 2 + cx * f, h * 0.62 - (y - cam.y) * f * 0.55 - cz * f * 0.18, cz]; };
+    const cubes = [];
+    for (const t of TOW) { const pulse = 0.5 + 0.5 * Math.sin(bgT * 0.8 + t.ph); for (let k = 0; k < t.h; k++) cubes.push({ x: t.x, y: k, z: t.z, glow: t.lit && k === t.h - 1 ? pulse : 0, d: 0 }); }
+    for (const q of cubes) q.d = proj(q.x, q.y + 0.5, q.z)[2];
+    cubes.sort((a, b) => b.d - a.d);
+    const appear = Math.min(1, boot / 2.2);
+    c.lineJoin = 'round';
+    for (const q of cubes) {
+      const fog = Math.max(0, Math.min(1, 1 - (q.d - 6) / 14));
+      if (fog <= 0) continue;
+      const P = (a, b, cc) => proj(q.x + a - 0.45, q.y * 0.9 + b, q.z + cc - 0.45);
+      const s = 0.9, v = [P(0, 0, 0), P(s, 0, 0), P(s, 0, s), P(0, 0, s), P(0, s * 0.9, 0), P(s, s * 0.9, 0), P(s, s * 0.9, s), P(0, s * 0.9, s)];
+      const face = (ids, col) => { c.beginPath(); ids.forEach((i, k) => k ? c.lineTo(v[i][0], v[i][1]) : c.moveTo(v[i][0], v[i][1])); c.closePath(); c.fillStyle = col; c.fill(); };
+      const a = fog * appear;
+      face([4, 5, 6, 7], `rgba(${80 + q.glow * 120},${150 + q.glow * 90},${230},${0.16 * a + q.glow * 0.35 * a})`);
+      face([0, 1, 5, 4], `rgba(40,90,170,${0.1 * a})`); face([1, 2, 6, 5], `rgba(30,70,140,${0.08 * a})`);
+      c.strokeStyle = `rgba(140,200,255,${0.22 * a + q.glow * 0.4 * a})`; c.lineWidth = 1;
+      c.beginPath(); [[4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6]].forEach(([i, j]) => { c.moveTo(v[i][0], v[i][1]); c.lineTo(v[j][0], v[j][1]); }); c.stroke();
+    }
+    // Lichtpartikel
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 40; i++) { const px = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1, py = ((i * 0.137 + bgT * (0.01 + (i % 5) * 0.004)) % 1); const x = px * w, y = h - py * h, r = 1 + (i % 3); c.fillStyle = `rgba(150,210,255,${0.25 + 0.25 * Math.sin(bgT + i)})`; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); }
+    c.globalCompositeOperation = 'source-over';
+    if (boot < 6) { const f = Math.max(0, 1 - boot / 1.2); if (f > 0) { c.fillStyle = `rgba(0,0,0,${f})`; c.fillRect(0, 0, w, h); } }
   }
 
   // ---------- Hauptschleife ----------
@@ -499,7 +661,12 @@
     pollPads(now);
     A.tick();
     const sw = $('sndWarn'); if (sw) sw.classList.toggle('hidden', !(A.stalled && !A.muted));
-    if (S.phase === 'splash' || S.phase === 'lobby') { A.engine(0, 0); return; }
+    if (S.screen !== 'game') {
+      drawBg(dt);
+      if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
+      A.engine(0, 0); return;
+    }
+    if (S.phase === 'cut') { if (!S.paused) cutTick(dt); return; }
     if (DEBUG) debugInput();
     phaseTick(dt);
     if (game && S.phase === 'play' && !S.paused) {
@@ -515,7 +682,6 @@
         const sx = t.x + Math.cos(t.ta) * E.BARREL, sy = t.y + Math.sin(t.ta) * E.BARREL;
         if (game.solidBAt(sx, sy)) return;
         const tr = game.trace(sx, sy, t.ta, 1, 30, t.id, { noTanks: true });
-        // bis zum ersten Abprall + ein Stück danach
         const pts = [tr.pts[0]];
         for (let k = 1; k < tr.pts.length; k++) {
           const [px, py] = tr.pts[k], [qx, qy] = pts[pts.length - 1];
@@ -527,7 +693,6 @@
       renderer.draw(S.paused ? 0 : dt, aims);
       if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
       if (renderer.firework) { renderer.firework = false; A.play('firework'); }
-      // Fahrgeräusch
       if (S.phase === 'play' && !S.paused) {
         let lv = 0, pv = 0, np = 0;
         for (const t of game.tanks) {
@@ -539,7 +704,7 @@
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
       } else { A.engine(0, 0); A.missile(0, 0); }
     }
-    if (now - lastPush > 250 && (S.phase === 'play' || S.phase === 'intro')) { hud(); pushState(); }
+    if (S.phase === 'play' || S.phase === 'intro') hud();
   }
   requestAnimationFrame(frame);
 
@@ -562,11 +727,11 @@
         case 'empty': A.play('empty'); break;
         case 'respawn': A.play('respawn'); hudDirty = true; break;
         case 'drop': A.play('drop'); break;
-        case 'hurt': A.play(ev.boss ? 'bosshit' : 'hurt'); if (ev.boss) hudDirty = true; break;
+        case 'hurt': A.play(ev.boss ? 'bosshit' : 'hurt'); if (ev.boss) hudDirty = true; if (ev.p !== undefined) rumble(ev.p, 0.8, 0.8, 250); break;
         case 'wallhit': A.play('wallhit'); break;
         case 'charge': A.play('charge'); rumble(ev.p, 0.1, 0.3, 120); break;
         case 'chargeoff': A.play('chargeoff'); break;
-        case 'nomissile': A.play('empty'); { const p = S.players[ev.p], o = p && online.get(p.pid); if (o) send(o.conn, { t: 'ev', k: 'nomissile' }); } break;
+        case 'nomissile': A.play('empty'); break;
         case 'mlaunch': A.play('mlaunch'); rumble(ev.p, 0.9, 0.9, 380); hudDirty = true; break;
         case 'mboom': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 500)); hudDirty = true; break;
         case 'wallbreak': A.play('crate'); break;
@@ -575,8 +740,29 @@
         case 'shield': A.play('shieldbreak'); break;
         case 'guard': A.play('guard'); rumble(ev.p, 0.3, 0.6, 200); hudDirty = true; break;
         case 'guardend': A.play('guardend'); hudDirty = true; break;
-        case 'noguard': A.play('empty'); { const p = S.players[ev.p], o = p && online.get(p.pid); if (o) send(o.conn, { t: 'ev', k: 'noguard' }); } break;
+        case 'noguard': A.play('empty'); break;
         case 'deflect': A.play('deflect'); rumble(ev.p, 0.2, 0.5, 80); break;
+        case 'lob': A.play('lob'); break;
+        case 'empthrow': A.play('empthrow'); hudDirty = true; break;
+        case 'shellboom': A.play('shellboom'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
+        case 'emp': A.play('emp'); break;
+        case 'stun': A.play('stun'); break;
+        case 'clang': A.play('clang'); break;
+        case 'drillon': A.play('drillon'); rumble(ev.p, 0.2, 0.4, 150); hudDirty = true; break;
+        case 'drilloff': A.play('drilloff'); hudDirty = true; break;
+        case 'drillhit': A.play('drillhit'); break;
+        case 'split': A.play('split'); break;
+        case 'summon': A.play('summon'); toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;
+        case 'repair': A.play('repair'); break;
+        case 'tone': A.toneNote(ev.note); break;
+        case 'wrong': A.play('wrong'); toast('🎵 Falsche Reihenfolge – hört noch einmal zu!'); break;
+        case 'solved': A.play('solved'); toast('✨ <b>Rätsel gelöst!</b>', 'perk'); hudDirty = true; break;
+        case 'gate': A.play('gate'); break;
+        case 'door': A.play('door'); toast('🚪 <b>Die Tür ist offen!</b> Fahrt hindurch.', 'perk'); hudDirty = true; break;
+        case 'rockbreak': A.play('rockbreak'); break;
+        case 'zap': A.play('zap'); break;
+        case 'switch': A.play('switchon'); hudDirty = true; break;
+        case 'fire': A.play('fire'); toast('🔥 <b>Der Wald brennt!</b> Schnell nach rechts!', 'perk'); hudDirty = true; break;
         case 'mega': {
           A.play('mega'); S.players.forEach((p, k) => rumble(k, 1, 1, 1200)); hudDirty = true;
           const a = S.players[ev.ps[0]], b = S.players[ev.ps[1]];
@@ -588,36 +774,30 @@
           const P = E.PICKUPS[ev.kind], p = S.players[ev.p];
           if (ev.kind !== 'life') A.play('pickup');
           if (ev.kind === 'life') addLife('Extra gefunden!');
-          if (p) toast(`${P.icon} <b style="color:${pc(ev.p)}">${esc(p.name)}</b>: ${esc(P.name)} – ${ev.full ? 'schon voll (max. ' + (ev.kind === 'missile' ? E.MISSILE_MAX : E.GUARD_MAX) + ')' : esc(P.desc)}`);
+          if (p) toast(`${P.icon} <b style="color:${pc(ev.p)}">${esc(p.name)}</b>: ${esc(P.name)} – ${ev.full ? 'schon voll' : esc(P.desc)}`);
           checkPerks(); hudDirty = true; break;
         }
         case 'revive': {
           A.play('revive'); rumble(ev.p, 0.5, 0.8, 250);
           const a = S.players[ev.by], b = S.players[ev.p];
-          if (a && b) toast(`⛑️ <b style="color:${pc(ev.by)}">${esc(a.name)}</b> hat <b style="color:${pc(ev.p)}">${esc(b.name)}</b> wiederbelebt!`);
-          const o = b && online.get(b.pid); if (o) send(o.conn, { t: 'ev', k: 'revived' });
+          if (a && b) toast(`⛑️ <b style="color:${pc(ev.by)}">${esc(a.name)}</b> hat <b style="color:${pc(ev.p)}">${esc(b.name)}</b> repariert!`);
           checkPerks(); hudDirty = true; break;
         }
-        case 'pdead': {
-          A.play('pdead'); rumble(ev.p, 1, 1, 450);
-          const p = S.players[ev.p], o = p && online.get(p.pid);
-          if (o) send(o.conn, { t: 'ev', k: 'dead', by: ev.by });
-          hudDirty = true; break;
-        }
+        case 'pdead': A.play('pdead'); rumble(ev.p, 1, 1, 450); hudDirty = true; break;
       }
     }
     if (perkCheckSoon) { perkCheckSoon = false; checkPerks(); }
     if (game && S.phase === 'play') { const left = game.tanks.filter((t) => t.alive && t.team === 'e').length; A.setIntense(left === 1 && game.enemyCount > 1); }
-    if (hudDirty) { hud(); }
+    if (hudDirty) hud();
   }
 
-  // ---------- PS5-/Xbox-Controller direkt am iPad/Mac (Gamepad API) ----------
-  // Standard-Belegung: 0 ✕, 1 ○, 2 □, 3 △, 4 L1, 5 R1, 6 L2, 7 R2, 9 Options, 14 ◀, 15 ▶
+  // ---------- Controller (Gamepad API) ----------
+  // Standard-Belegung: 0 ✕, 1 ○, 2 □, 3 △, 4 L1, 5 R1, 6 L2, 7 R2, 9 Options, 12 ▲, 13 ▼, 14 ◀, 15 ▶
   const pads = {};
   const padPid = (idx) => 'pad' + idx;
-  const isPad = (p) => p && String(p.pid).startsWith('pad');
+  const pIdx = (pid) => S.players.findIndex((p) => p.pid === pid);
   function gpFor(i) {
-    const p = S.players[i]; if (!isPad(p) || !navigator.getGamepads) return null;
+    const p = S.players[i]; if (!p || !navigator.getGamepads) return null;
     return navigator.getGamepads()[+String(p.pid).slice(3)] || null;
   }
   function rumble(i, strong, weak, ms) {
@@ -631,16 +811,24 @@
   }
   function padJoin(idx) {
     const pid = padPid(idx);
-    // freien oder getrennten Platz übernehmen
     let i = S.players.findIndex((p) => !online.has(p.pid));
     if (i >= 0) S.players[i].pid = pid;
-    else if (S.players.length < 2 && S.phase === 'lobby') { S.players.push({ pid, name: 'Spieler ' + (S.players.length + 1), stats: newStats(), perks: [] }); i = S.players.length - 1; }
-    else return;
-    online.set(pid, { conn: null, seen: Date.now(), pad: true });
-    inputs[i].s = -1;
+    else if (S.players.length < 2 && S.screen === 'menu') { S.players.push({ pid, name: 'Spieler ' + (S.players.length + 1), stats: newStats(), perks: [] }); i = S.players.length - 1; }
+    else return false;
+    online.set(pid, { seen: Date.now() });
     A.play('join'); rumble(i, 0.4, 0.6, 180);
     if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = '';
-    renderAll();
+    if (S.screen === 'menu') menu.render(false); else renderAll();
+    return true;
+  }
+  // Menü-Navigation mit Steuerkreuz oder Stick (mit Wiederholung beim Halten)
+  function navInput(st, gp, now, m) {
+    const ax = gp.axes || [], pr = st.prev;
+    const dirY = pr[12] ? -1 : pr[13] ? 1 : ax[1] < -0.55 ? -1 : ax[1] > 0.55 ? 1 : 0;
+    const dirX = pr[14] ? -1 : pr[15] ? 1 : ax[0] < -0.55 ? -1 : ax[0] > 0.55 ? 1 : 0;
+    const key = dirY * 3 + dirX;
+    if (key !== st.navKey) { st.navKey = key; st.navNext = now + 380; if (dirY) m.move(dirY); else if (dirX) m.change(dirX); }
+    else if (key && now >= st.navNext) { st.navNext = now + 110; if (dirY) m.move(dirY); else if (dirX) m.change(dirX); }
   }
   function pollPads(now) {
     if (!navigator.getGamepads) return;
@@ -648,123 +836,107 @@
     for (const gp of list) {
       if (!gp || gp.connected === false) continue;
       const st = pads[gp.index] || (pads[gp.index] = { prev: [], nextFire: 0 });
+      const old = st.prev;
       const pr = gp.buttons.map((b) => !!(b && (b.pressed || b.value > 0.5)));
-      const old = st.prev; st.prev = pr;
+      st.prev = pr;
       const btn = (b) => !!pr[b], down = (b) => pr[b] && !old[b];
-      const pid = padPid(gp.index), i = pIdx(pid);
-      if (i >= 0) {
-        const o = online.get(pid);
-        if (o) o.seen = Date.now();
-        else { online.set(pid, { conn: null, seen: Date.now(), pad: true }); if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = ''; renderAll(); }
+      const pid = padPid(gp.index); let i = pIdx(pid);
+      if (i >= 0) { if (!online.has(pid)) { online.set(pid, { seen: Date.now() }); if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = ''; renderAll(); } online.get(pid).seen = Date.now(); }
+      if (S.screen === 'splash') { if (down(0) || down(9)) enter(); continue; }
+      if (S.screen === 'menu') {
+        if (i < 0) { if (down(0)) padJoin(gp.index); else if (S.players.length) continue; else { navInput(st, gp, now, menu); } continue; }
+        navInput(st, gp, now, menu);
+        if (down(0)) menu.ok(); else if (down(1)) menu.back();
+        continue;
       }
+      // im Spiel
+      if (i < 0) { if (down(0) && S.players.some((p) => !online.has(p.pid))) padJoin(gp.index); continue; }
       const ph = S.phase;
-      if (ph === 'splash') { if (down(0) || down(9)) $('btnEnter').click(); continue; }
-      if (i < 0) { if (down(0) && (ph === 'lobby' || S.players.some((p) => !online.has(p.pid)))) padJoin(gp.index); continue; }
-      if (ph === 'lobby') {
-        { const ay = (gp.axes || [])[3] || 0; if (Math.abs(ay) > 0.25) $('lobby').scrollBy(0, ay * 18); } // rechter Stick scrollt
-        if (down(9)) startCampaign(0);
-        else if (down(2) && (loadSave() || {}).level > 0) handlePad(i, { t: 'start', from: 'save' });
-        else if (down(14) || down(15)) {
-          const ks = Object.keys(E.DIFF), k = ks.indexOf(S.diff);
-          S.diff = ks[(k + (down(15) ? 1 : ks.length - 1)) % ks.length]; localStorage.setItem('bp_diff', S.diff); A.play('beep'); renderAll();
-        } else if (down(12) || down(13)) cycleColor(i, down(12) ? -1 : 1);
-        else if (down(3)) { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); A.play('beep'); renderAll(); }
-        else if (down(1)) { S.players.splice(i, 1); online.delete(pid); renderAll(); }
-        continue;
-      }
-      if (ph === 'over' || ph === 'victory') {
-        if (down(0) || down(9)) startCampaign(0);
-        else if (down(2) && ph === 'over' && S.diff === 'leicht') startCampaign(checkpointOf(S.level), true);
-        else if (down(1)) toLobby();
-        continue;
-      }
+      if (ph === 'cut' || ph === 'upgrade') { if (down(0) || down(9)) goReady(); continue; }
+      if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
-      if (ph === 'intro' && !S.ready && !S.paused && (down(0) || down(7) || down(5))) { goReady(); continue; }
       if (S.paused) {
-        if (down(9) || down(0)) { S.paused = false; S.pauseWhy = ''; renderAll(); }
-        else if (down(3)) { S.paused = false; startLevel(S.level); }
-        else if (down(2)) toLobby();
+        const before = JSON.stringify([pauseMenu.page() && pauseMenu.page().i, pauseMenu.stack.length]);
+        navInput(st, gp, now, pauseMenu);
+        if (down(0)) pauseMenu.ok(); else if (down(1)) { if (!pauseMenu.back()) resume(); } else if (down(9)) resume();
+        if (S.paused && JSON.stringify([pauseMenu.page() && pauseMenu.page().i, pauseMenu.stack.length]) !== before) renderAll();
+        else if (S.paused && (down(0) || down(14) || down(15))) renderAll();
         continue;
       }
-      if (down(9)) { if (game) game.players.forEach((gp, k) => game.chargeMissile(k, false)); S.paused = true; S.pauseWhy = ''; A.play('beep'); renderAll(); continue; }
+      if (ph === 'intro' && !S.ready && (down(0) || down(7) || down(5))) { goReady(); continue; }
+      if (down(9)) { openPause(); continue; }
       if (!game || i >= game.players.length) continue;
       const ax = gp.axes || [];
       const [mx, my] = stick(ax[0] || 0, ax[1] || 0);
       const [rx, ry, rm] = stick(ax[2] || 0, ax[3] || 0);
       const aiming = rm > 0.3;
       inputs[i].aiming = aiming;
-      // Stick-Rauschen glätten (das Nachziehen des Turms macht die Engine)
       const kf = 1 - Math.exp(-Math.min(0.1, (now - (st.lastT || now)) / 1000) / 0.045); st.lastT = now;
       if (aiming) { if (st.avx == null) { st.avx = rx; st.avy = ry; } else { st.avx += (rx - st.avx) * kf; st.avy += (ry - st.avy) * kf; } } else st.avx = st.avy = null;
       game.setInput(i, mx, my, aiming ? Math.atan2(st.avy, st.avx) : undefined);
       if (ph === 'play') {
         const fireBtn = btn(7) || btn(5);
-        if (fireBtn && (!st.held || now >= st.nextFire)) { // drücken = Schuss, halten = Dauerfeuer
+        if (fireBtn && (!st.held || now >= st.nextFire)) {
           if (game.fire(i)) rumble(i, 0.15, 0.35, 60);
           st.nextFire = now + 320;
         }
         st.held = fireBtn;
         if (down(6)) game.layMine(i);
-        if (down(2)) game.activateGuard(i); // □ = Abwehrschild
-        if (down(4)) game.chargeMissile(i, true); // L1 halten = Rakete laden
+        if (down(2)) game.activateGuard(i);
+        if (down(4)) game.chargeMissile(i, true);
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);
+        // Spezialfähigkeit: △ (allein: △ = EMP, ○ = Bohrer)
+        const ab = game.players[i].abilities || [];
+        if (ab.length) {
+          const empBtn = 3, drillBtn = ab.includes('emp') ? 1 : 3;
+          if (ab.includes('emp') && down(empBtn)) game.useAbility(i, 'emp');
+          if (ab.includes('drill')) game.setDrill(i, btn(drillBtn));
+        }
       }
     }
   }
-  function handlePad(i, m) { // gleiche Wege wie das Handy
-    const fake = { open: false };
-    const pid = S.players[i].pid, o = online.get(pid);
-    if (o) { o.conn = fake; handle(fake, m); o.conn = null; }
-  }
+  addEventListener('gamepadconnected', () => { if (S.screen === 'menu') toast('🎮 Controller verbunden – <b>✕</b> drücken zum Mitspielen'); });
+  addEventListener('gamepaddisconnected', (e) => {
+    const pid = padPid(e.gamepad.index); delete pads[e.gamepad.index];
+    if (online.has(pid)) {
+      online.delete(pid);
+      const i = pIdx(pid);
+      if (i >= 0 && game) game.setInput(i, 0, 0);
+      if (i >= 0 && S.phase === 'play' && !S.paused) { openPause(); S.pauseWhy = S.players[i].name + ': Controller getrennt'; toast('🎮 ' + esc(S.players[i].name) + ': Controller getrennt – ✕ drücken zum Wiederverbinden'); }
+      renderAll();
+    }
+  });
   // Ton wieder freischalten, falls das iPad ihn unterbrochen hat (eine Berührung genügt)
   ['pointerdown', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, () => { try { A.init(); } catch (e) {} }, { passive: true }));
   addEventListener('visibilitychange', () => { if (!document.hidden) try { A.init(); } catch (e) {} });
-  addEventListener('gamepadconnected', (e) => { if (S.phase === 'lobby') { toast(`🎮 Controller verbunden – <b>✕</b> drücken zum Mitspielen`); } });
-  addEventListener('gamepaddisconnected', (e) => {
-    const pid = padPid(e.gamepad.index); delete pads[e.gamepad.index];
-    if (online.has(pid)) { online.delete(pid); lostPlayer(pid); }
-  });
 
-  // ---------- Debug: Tastatur/Maus für P1 am Rechner ----------
+  // ---------- Debug: Tastatur für Tests am Rechner ----------
   const keys = new Set();
-  let mouse = null;
   function debugInput() {
     if (!game || !S.players.length) return;
     const mx = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), my = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
-    let aim;
-    const t = game.players[0] && game.players[0].tank;
-    if (mouse && t) {
-      const r = $('cv').getBoundingClientRect();
-      const x = (mouse[0] - r.left) * renderer.dpr - renderer.ox, y = (mouse[1] - r.top) * renderer.dpr - renderer.oy;
-      aim = Math.atan2(y / renderer.ts - t.y, x / renderer.ts - t.x);
-    }
-    game.setInput(0, mx, my, aim);
+    game.setInput(0, mx, my);
   }
   if (DEBUG) {
-    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game) game.layMine(0); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'r' && !e.repeat && game) game.chargeMissile(0, true); if (e.key === 'q' && game) game.activateGuard(0); if (e.key === 'Enter') goReady(); });
-    addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); if (e.key === 'r' && game) game.chargeMissile(0, false); });
-    addEventListener('mousemove', (e) => { mouse = [e.clientX, e.clientY]; });
-    addEventListener('mousedown', () => { if (game) game.fire(0); });
+    addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (e.key === 'n' && game) game.tanks.forEach((t) => { if (t.team === 'e') game.kill(t); }); if (e.key === 'Enter') goReady(); });
+    addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); });
   }
 
   // ---------- Start ----------
-  function drawSplashTank() {
-    const c = $('splashTank').getContext('2d');
-    const fake = { x: 0, y: 0, a: -0.35, ta: -0.6, color: pc(0), odo: 0 };
-    const r = new TankRenderer(document.createElement('canvas'));
-    r.ts = 150; r.time = 0;
-    c.save(); c.translate(160, 115); c.translate(-0, -0);
-    r.drawTank(c, fake, 1);
-    c.restore();
-  }
-  drawSplashTank();
-  $('roster').innerHTML = TYPE_ORDER.filter((t) => !E.TYPES[t].boss).map((t) => `<div class="rfoe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('') + '<div class="rfoe"><span style="font-size:28px">👑</span><div><b>${WORLDS.length} Endbosse</b><span>am Ende jeder Welt</span></div></div>';
-  $('btnEnter').onclick = () => {
+  function enter() {
+    if (S.bootT !== undefined) return;
     A.init(); BP.keepAwake();
+    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
     try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}
-    S.phase = 'lobby'; showScreen('lobby'); A.music('menu');
-    renderAll();
-  };
-  openRoom();
-  window.__bp = { S, get game() { return game; }, startCampaign, startLevel, renderer };
+    S.bootT = 0; document.body.classList.add('booting'); A.play('boot');
+    if (localStorage.getItem('bp_fastboot') === '1') S.bootT = 3.2;
+  }
+  function bootToMenu() {
+    document.body.classList.remove('booting');
+    showScreen('menu'); menu.open(mainPage());
+    setTimeout(() => A.ambient(true), 600);
+  }
+  $('btnEnter').onclick = enter;
+  $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
+  window.__bp = { S, get game() { return game; }, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();
