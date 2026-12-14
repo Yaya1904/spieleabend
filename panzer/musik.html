@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Blechpanzer – Soundtrack</title>
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="host.css">
+<link rel="stylesheet" href="host.css?v=20261214">
 <style>
   body.tv { overflow: auto; padding: 24px; height: auto; min-height: 100vh; background-attachment: fixed; }
   .wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
@@ -27,11 +27,11 @@
   <div class="panel glass"><h2>Geräusche</h2><div id="sfx" class="grid"></div>
     <div class="muted">Fahrgeräusch</div><input id="eng" type="range" min="0" max="100" value="0"></div>
 </div>
-<script src="samples.js"></script>
-<script src="audio.js"></script>
+<script src="samples.js?v=20261214"></script>
+<script src="audio.js?v=20261214"></script>
 <script>
   const A = TankAudio;
-  const SONGS = [['sand', 'Sandkasten'], ['rug', 'Kinderzimmer'], ['hall', 'Hörsaal'], ['pitch', 'Fußballstadion'], ['snow', 'Altstadt im Winter'], ['boss', 'Endboss'], ['menu', 'Lobby']];
+  const SONGS = [['sand', 'Sandkasten'], ['rug', 'Kinderzimmer'], ['hall', 'Hörsaal'], ['pitch', 'Fußballstadion'], ['snow', 'Altstadt im Winter'], ['mine', 'Bergwerk'], ['beach', 'Strand im Sturm'], ['fair', 'Jahrmarkt bei Nacht'], ['boss', 'Endboss'], ['menu', 'Lobby']];
   const FX = [['start', 'Trommelwirbel (Missionsstart)'], ['beep', 'Countdown'], ['go', 'Los!'], ['shot', 'Schuss'], ['rocket', 'Rakete'], ['bounce', 'Abpraller'], ['clash', 'Geschosse prallen zusammen'], ['boom', 'Panzer explodiert'], ['blast', 'Mine explodiert'], ['mine', 'Mine legen'], ['armed', 'Mine scharf'], ['wallhit', 'Wand getroffen'], ['crate', 'Karton zerstört'], ['pickup', 'Extra eingesammelt'], ['shieldbreak', 'Schild bricht'], ['revive', 'Wiederbelebt'], ['perk', 'Abzeichen'], ['extra', 'Extra-Leben'], ['bosshit', 'Boss getroffen'], ['bossdown', 'Boss besiegt'], ['mlaunch', 'Rakete abfeuern'], ['mboom', 'Raketen-Einschlag'], ['won', 'Mission geschafft'], ['lost', 'Mission gescheitert'], ['gameover', 'Game Over'], ['victory', 'Sieg']];
   let cur = null;
   const st = document.getElementById('st');

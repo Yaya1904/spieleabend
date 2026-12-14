@@ -192,7 +192,7 @@
       if (p.mWorld !== worldOf(lv)) { p.mWorld = worldOf(lv); if ((p.missiles || 0) < E.MISSILE_MAX) { p.missiles = (p.missiles || 0) + 1; S.mGift = true; } }
       p.mStart = p.missiles || 0; p.gStart = p.guards || 0;
     });
-    game = new E.Game({ difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: p.perks, color: pc(i), missiles: p.missiles || 0, guards: p.guards || 0 })) });
+    game = new E.Game({ stage: lv, difficulty: S.diff, friendlyFire: S.ff, players: S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: p.perks, color: pc(i), missiles: p.missiles || 0, guards: p.guards || 0 })) });
     game.load(L);
     layout();
     renderer.setGame(game, WORLDS[worldOf(lv)].theme);
@@ -312,7 +312,7 @@
   }
   window.addEventListener('resize', () => { if (S.phase !== 'lobby' && S.phase !== 'splash') layout(); });
 
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -411,7 +411,7 @@
     $('lFF').textContent = S.ff ? 'an' : 'aus';
     $('slots').innerHTML = [0, 1].map((i) => {
       const p = S.players[i];
-      return `<div class="slot ${p ? 'on' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? (isPad(p) ? '🎮 bereit' : '📱 bereit') + ' · ' + esc((E.COLOR_CHOICES.find((c) => c[0] === pc(i)) || ['', ''])[1]) : 'getrennt') : 'Handy scannen oder ✕ am Controller'}</span></div></div>`;
+      return `<div class="slot ${p ? 'on' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 56)}<div><b>${p ? esc(p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (online.has(p.pid) ? (isPad(p) ? '🎮 bereit' : '📱 bereit') + ' · ' + esc((E.COLOR_CHOICES.find((c) => c[0] === pc(i)) || ['', ''])[1]) : 'getrennt') : 'Handy scannen oder ✕ am Controller'}</span>${p ? `<div class="sws">${COLORS.map((c) => `<i class="${c === pc(i) ? 'on' : ''} ${c === pc(1 - i) ? 'taken' : ''}" style="background:${c}"></i>`).join('')}</div><small class="swh">${isPad(p) ? 'Farbe: ▲ ▼ am Steuerkreuz' : 'Farbe: Farbfelder am Handy'}</small>` : ''}</div></div>`;
     }).join('');
     const got = new Set(); S.players.forEach((p) => p.perks.forEach((k) => got.add(k)));
     $('perkList').innerHTML = Object.entries(E.PERKS).map(([k, P]) => got.has(k)
@@ -499,6 +499,8 @@
         aims.push({ pts, color: p.color, strong: inputs[i].aiming });
       });
       renderer.draw(S.paused ? 0 : dt, aims);
+      if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
+      if (renderer.firework) { renderer.firework = false; A.play('firework'); }
       // Fahrgeräusch
       if (S.phase === 'play' && !S.paused) {
         let lv = 0, pv = 0, np = 0;
@@ -542,6 +544,7 @@
         case 'mlaunch': A.play('mlaunch'); rumble(ev.p, 0.9, 0.9, 380); hudDirty = true; break;
         case 'mboom': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 500)); hudDirty = true; break;
         case 'wallbreak': A.play('crate'); break;
+        case 'barrel': A.play('barrel'); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 300)); hudDirty = true; break;
         case 'ring': A.play('ring'); break;
         case 'shield': A.play('shieldbreak'); break;
         case 'guard': A.play('guard'); rumble(ev.p, 0.3, 0.6, 200); hudDirty = true; break;
@@ -662,7 +665,10 @@
       const [rx, ry, rm] = stick(ax[2] || 0, ax[3] || 0);
       const aiming = rm > 0.3;
       inputs[i].aiming = aiming;
-      game.setInput(i, mx, my, aiming ? Math.atan2(ry, rx) : undefined);
+      // Stick-Rauschen glätten (das Nachziehen des Turms macht die Engine)
+      const kf = 1 - Math.exp(-Math.min(0.1, (now - (st.lastT || now)) / 1000) / 0.045); st.lastT = now;
+      if (aiming) { if (st.avx == null) { st.avx = rx; st.avy = ry; } else { st.avx += (rx - st.avx) * kf; st.avy += (ry - st.avy) * kf; } } else st.avx = st.avy = null;
+      game.setInput(i, mx, my, aiming ? Math.atan2(st.avy, st.avx) : undefined);
       if (ph === 'play') {
         const fireBtn = btn(7) || btn(5);
         if (fireBtn && (!st.held || now >= st.nextFire)) { // drücken = Schuss, halten = Dauerfeuer
@@ -721,7 +727,7 @@
     c.restore();
   }
   drawSplashTank();
-  $('roster').innerHTML = TYPE_ORDER.filter((t) => !E.TYPES[t].boss).map((t) => `<div class="rfoe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('') + '<div class="rfoe"><span style="font-size:28px">👑</span><div><b>5 Endbosse</b><span>am Ende jeder Welt</span></div></div>';
+  $('roster').innerHTML = TYPE_ORDER.filter((t) => !E.TYPES[t].boss).map((t) => `<div class="rfoe">${tankIcon(E.TYPES[t].color, E.TYPES[t].accent, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('') + '<div class="rfoe"><span style="font-size:28px">👑</span><div><b>${WORLDS.length} Endbosse</b><span>am Ende jeder Welt</span></div></div>';
   $('btnEnter').onclick = () => {
     A.init(); BP.keepAwake();
     try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}

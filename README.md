@@ -31,7 +31,7 @@ Quiz über deutsches YouTube von 2010 bis heute, mit Schwerpunkt auf den letzten
 Thumbnails und Songs kommen zur Laufzeit direkt von YouTube, es gibt keinen API-Schlüssel. Bereits gespielte Videos merkt sich das iPad, damit sich Fragen an späteren Abenden kaum wiederholen. Technik: `klickbait/data.js` (Kanäle + Videos), `questions.js` (Trivia, Fake-Titel, Gedankenleser, Songs), `engine.js` (Fragen-Generatoren + Punkte), `host.js` (TV), `play.js` (Handy).
 
 ## Blechpanzer – Koop-Panzerschlacht
-Zwei Spielzeugpanzer gegen 9 KI-Gegnertypen und 5 Endbosse in 25 Missionen (5 Welten: Sandkasten, Kinderzimmer, Hörsaal, Fußballstadion, Altstadt im Winter – jede 5. Mission ist ein Endboss). Schüsse prallen ab, Minen sprengen Kartons, Holzlatten-Wände lassen sich zerschießen.
+Zwei Spielzeugpanzer gegen 10 KI-Gegnertypen und 8 Endbosse in 40 Missionen (8 Welten: Sandkasten, Kinderzimmer, Hörsaal, Fußballstadion, Altstadt im Winter, Bergwerk, Strand im Sturm, Jahrmarkt bei Nacht – jede 5. Mission ist ein Endboss; die Gegner werden über die Kampagne stärker). Schüsse prallen ab, Minen sprengen Kartons, Holzlatten-Wände lassen sich zerschießen, Sprengfässer reißen alles in der Nähe mit. Jede Welt hat eigenes Wetter und Licht (Staub, Sonnenlicht, Beamer, Nieselregen, Schnee, Dunkelheit mit Scheinwerfern, Gewitter, Feuerwerk). Der Turm folgt dem Zielen weich, eine leichte Zielhilfe hilft auf große Entfernung.
 
 - **Leben**: 3 von 5 (Leicht: 5). +1 nach jeder Welt, für 3 Missionen am Stück ohne Verlust und als seltenes Extra. Bei 0 Leben geht es zurück auf Mission 1 (nur auf Leicht ab Weltbeginn).
 - **Koop**: zerstörten Partner am Wrack wiederbeleben (kurz daneben stehen bleiben).
