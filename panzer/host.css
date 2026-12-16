@@ -47,7 +47,7 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .bl-sub { color: var(--ink2); letter-spacing: .4em; font-size: .85em; text-transform: uppercase; margin-right: -.4em; }
 
 /* Hauptmenü */
-#menu { display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
+#menu { background: linear-gradient(90deg, rgba(3,4,14,.82) 0%, rgba(3,4,14,.55) 38%, rgba(3,4,14,.25) 70%, rgba(3,4,14,.45) 100%); display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
 @keyframes menuin { from { opacity: 0; } }
 .m-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .m-logo { font-size: 2.3em; font-weight: 900; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff, #c7d6f2 55%, #8da3c8); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(108,195,255,.35)); }
@@ -264,3 +264,11 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .hud-c { min-width: 0; max-width: 58vw; }
 .enemies { max-width: 100%; overflow: hidden; }
 .hgoal { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.cut-cap { position: fixed; left: 0; right: 0; bottom: 5vh; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+.cc-tx { max-width: 80vw; padding: 12px 26px; border-radius: 16px; background: rgba(8,10,20,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; font-size: clamp(1.1em, 2.4vw, 1.7em); font-weight: 650; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.5); animation: capin .6s ease both; }
+.cc-tx.baron { color: #ffd3a8; font-style: italic; }
+.cc-end { font-size: clamp(3em, 9vw, 7em); font-weight: 900; letter-spacing: .2em; color: #fff; text-shadow: 0 0 40px rgba(255,200,140,.8); animation: capin 1.6s ease both; margin-bottom: 30vh; }
+@keyframes capin { from { opacity: 0; transform: translateY(10px); } }
+.up-box { display: flex; align-items: center; gap: 16px; text-align: left; margin: 8px auto 6px; max-width: 760px; padding: 12px 18px; border-radius: 16px; background: linear-gradient(135deg, rgba(108,195,255,.18), rgba(181,140,255,.12)); border: 1px solid rgba(108,195,255,.5); box-shadow: 0 0 40px rgba(108,195,255,.25); animation: pop .6s .2s both; }
+.up-box b { display: block; font-size: 1.35em; color: #fff; } .up-box small { display: block; color: #dfeaff; font-size: 1em; } .up-box .world { margin-bottom: 2px; }
+.up-ic.sm { font-size: 3em; }

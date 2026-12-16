@@ -1,0 +1,490 @@
+// Blechpanzer – Zwischensequenzen in 3D (Three.js, alles selbst modelliert)
+// Wald-Lichtung mit Mama Reh, Rehkitz Pünktchen, Baron Krawall in seinem Panzer und zwei kleinen Mäusen,
+// die alles beobachten und dann in ihre Blechpanzer springen.
+// API: Cut3D.ok · Cut3D.init(canvas) · Cut3D.render('intro'|'outro', t, colors) · Cut3D.still(which, t, w, h, colors) -> Canvas
+(() => {
+  const T = window.THREE;
+  const api = { ok: false, init, render, still };
+  window.Cut3D = api;
+  if (!T) return;
+  try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
+  api.ok = true;
+
+  // ---------- Helfer ----------
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const sm = (x) => x * x * (3 - 2 * x);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+  let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const fur = (c, sheen) => new T.MeshPhysicalMaterial({ color: c, roughness: 0.85, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color(sheen || c).offsetHSL(0, -0.1, 0.25) });
+  const mat = (c, r = 0.7, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const shiny = (c) => new T.MeshPhysicalMaterial({ color: c, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 });
+  function mesh(geo, m, parent, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+    const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; o.receiveShadow = true; if (parent) parent.add(o); return o;
+  }
+  const SPH = new T.SphereGeometry(1, 32, 24), SPH_LO = new T.SphereGeometry(1, 16, 12), CYL = new T.CylinderGeometry(1, 1, 1, 24), CONE = new T.ConeGeometry(1, 1, 24);
+  const cap = (r, l) => new T.CapsuleGeometry(r, l, 8, 16);
+  function rbox(w, h, d, r) { // abgerundeter Quader
+    const s = new T.Shape(), x = -w / 2 + r, y = -d / 2 + r, W = w - 2 * r, D = d - 2 * r;
+    s.moveTo(x, y - r); s.lineTo(x + W, y - r); s.quadraticCurveTo(x + W + r, y - r, x + W + r, y); s.lineTo(x + W + r, y + D); s.quadraticCurveTo(x + W + r, y + D + r, x + W, y + D + r);
+    s.lineTo(x, y + D + r); s.quadraticCurveTo(x - r, y + D + r, x - r, y + D); s.lineTo(x - r, y); s.quadraticCurveTo(x - r, y - r, x, y - r);
+    const g = new T.ExtrudeGeometry(s, { depth: Math.max(0.001, h - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r * 0.9, bevelSegments: 4, curveSegments: 6 });
+    g.rotateX(-Math.PI / 2); g.translate(0, -(h - 2 * r) / 2, 0); g.computeVertexNormals(); return g;
+  }
+  function blob(r, detail, amp, sd) { // organische Kugel (Baumkronen, Steine)
+    let g = new T.IcosahedronGeometry(r, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = T.BufferGeometryUtils.mergeVertices(g);
+    const p = g.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 3.1 + sd) * Math.cos(v.y * 2.7 + sd * 1.3) * Math.sin(v.z * 3.3 + sd * 0.7); v.multiplyScalar(1 + n * amp); p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); return g;
+  }
+  function glowTex(inner, outer) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+
+  // ---------- Figuren ----------
+  function makeDeer(s, kid) {
+    const root = new T.Group(), body = new T.Group(); root.add(body); body.position.y = 0.95 * s;
+    const coat = fur(kid ? 0xb8703c : 0xa0613a), light = fur(0xf3e2c8), dark = mat(0x2a1a12, 0.5), pink = fur(0xe8a3a0);
+    mesh(cap(0.27 * s, 0.62 * s), coat, body, 0, 0, 0).rotation.z = Math.PI / 2;
+    mesh(SPH, light, body, 0.05 * s, -0.12 * s, 0, 0.42 * s, 0.17 * s, 0.22 * s);
+    mesh(SPH, light, body, -0.52 * s, 0.1 * s, 0, 0.08 * s, 0.1 * s, 0.06 * s); // Schwänzchen
+    if (kid) for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, u = rnd(); mesh(SPH_LO, light, body, (-0.35 + u * 0.7) * s, (0.18 + Math.sin(a) * 0.05) * s, (Math.cos(a) * 0.16) * s, 0.04 * s, 0.022 * s, 0.04 * s); }
+    const neck = new T.Group(); body.add(neck); neck.position.set(0.38 * s, 0.12 * s, 0);
+    mesh(cap(0.12 * s, 0.4 * s), coat, neck, 0.06 * s, 0.22 * s, 0).rotation.z = -0.35;
+    const head = new T.Group(); neck.add(head); head.position.set(0.16 * s, 0.5 * s, 0);
+    const hk = kid ? 1.25 : 1; // Kitz: größerer Kopf
+    mesh(SPH, coat, head, 0, 0, 0, 0.17 * s * hk, 0.15 * s * hk, 0.14 * s * hk);
+    mesh(SPH, coat, head, 0.15 * s * hk, -0.05 * s * hk, 0, 0.12 * s * hk, 0.08 * s * hk, 0.085 * s * hk);
+    mesh(SPH, light, head, 0.17 * s * hk, -0.1 * s * hk, 0, 0.08 * s * hk, 0.04 * s * hk, 0.07 * s * hk);
+    mesh(SPH, dark, head, 0.26 * s * hk, -0.035 * s * hk, 0, 0.035 * s * hk, 0.03 * s * hk, 0.04 * s * hk); // Nase
+    const eyes = [], xs = [], ears = [];
+    for (const k of [-1, 1]) {
+      const e = new T.Group(); head.add(e); e.position.set(0.07 * s * hk, 0.03 * s * hk, 0.11 * s * hk * k);
+      mesh(SPH, shiny(0x140c08), e, 0, 0, 0, 0.045 * s * hk, 0.05 * s * hk, 0.03 * s * hk);
+      mesh(SPH_LO, mat(0xffffff, 0.2), e, 0.025 * s * hk, 0.02 * s * hk, 0.016 * k * s * hk, 0.012 * s * hk, 0.012 * s * hk, 0.012 * s * hk);
+      eyes.push(e);
+      const x = new T.Group(); head.add(x); x.position.copy(e.position); x.visible = false;
+      for (const r of [0.7, -0.7]) { const b = mesh(new T.BoxGeometry(1, 1, 1), dark, x, 0.01 * s, 0, 0, 0.012 * s * hk, 0.08 * s * hk, 0.02 * s * hk); b.rotation.x = r; }
+      xs.push(x);
+      const ear = new T.Group(); head.add(ear); ear.position.set(-0.06 * s * hk, 0.11 * s * hk, 0.09 * s * hk * k); ear.rotation.x = -0.5 * k;
+      mesh(SPH, coat, ear, 0, 0.1 * s * hk, 0, 0.05 * s * hk, 0.13 * s * hk, 0.03 * s * hk);
+      mesh(SPH, pink, ear, 0.012 * s, 0.1 * s * hk, 0.005 * k, 0.035 * s * hk, 0.1 * s * hk, 0.018 * s * hk);
+      ears.push(ear);
+    }
+    const legs = [];
+    for (const [x, z] of [[0.3, 0.13], [0.3, -0.13], [-0.32, 0.13], [-0.32, -0.13]]) {
+      const l = new T.Group(); body.add(l); l.position.set(x * s, -0.12 * s, z * s);
+      mesh(cap(0.05 * s, 0.62 * s), coat, l, 0, -0.38 * s, 0);
+      mesh(SPH_LO, dark, l, 0.01 * s, -0.78 * s, 0, 0.05 * s, 0.04 * s, 0.05 * s);
+      legs.push(l);
+    }
+    const band = mesh(CYL, mat(0xffffff, 0.9), legs[0], 0, -0.48 * s, 0, 0.065 * s, 0.09 * s, 0.065 * s); band.visible = false; // Verband (Outro)
+    return { root, body, neck, head, eyes, xs, ears, legs, band, s };
+  }
+  function poseDeer(d, t, walk, graze, opt = {}) {
+    const s = d.s, ph = t * 9 * (walk || 0);
+    d.legs.forEach((l, i) => { l.rotation.z = walk ? Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45 * walk : 0; });
+    d.body.position.y = 0.95 * s + (walk ? Math.abs(Math.sin(ph)) * 0.04 * s : Math.sin(t * 2) * 0.006 * s);
+    d.neck.rotation.z = -(graze || 0) * 1.15 + (opt.sad ? -0.5 : 0) + (opt.look || 0);
+    d.head.rotation.z = (graze || 0) * 0.4 + (opt.sad ? -0.3 : 0);
+    const blink = (t % 3.7) < 0.12;
+    d.eyes.forEach((e, k) => { e.visible = !opt.x; e.scale.y = blink ? 0.15 : 1; });
+    d.xs.forEach((x) => { x.visible = !!opt.x; });
+    d.ears.forEach((e, k) => { e.rotation.x = (k ? 1 : -1) * (opt.scared ? -0.2 : 0.5 + Math.sin(t * 1.3 + k) * 0.08) + (opt.sad ? (k ? -0.6 : 0.6) : 0); e.rotation.z = opt.scared ? 0.9 : 0; });
+    d.root.rotation.x = 0;
+  }
+
+  function makeMouse(furCol, scarfCol) {
+    const root = new T.Group(), body = new T.Group(); root.add(body);
+    const f = fur(furCol), belly = fur(0xfaf1ea), pink = fur(0xf4a6b8), eyeM = shiny(0x0d0a12), white = mat(0xffffff, 0.15);
+    mesh(SPH, f, body, 0, 0.07, 0, 0.062, 0.07, 0.056);
+    mesh(SPH, belly, body, 0.03, 0.06, 0, 0.04, 0.05, 0.042);
+    const head = new T.Group(); body.add(head); head.position.set(0.025, 0.15, 0);
+    mesh(SPH, f, head, 0, 0, 0, 0.058, 0.054, 0.056);
+    mesh(SPH, f, head, 0.045, -0.012, 0, 0.034, 0.028, 0.03); // Schnäuzchen
+    mesh(SPH, pink, head, 0.078, -0.006, 0, 0.011, 0.01, 0.012); // Nase
+    const eyes = [], brows = [], ears = [];
+    for (const k of [-1, 1]) {
+      const e = new T.Group(); head.add(e); e.position.set(0.036, 0.012, 0.03 * k);
+      mesh(SPH, eyeM, e, 0, 0, 0, 0.016, 0.019, 0.014);
+      mesh(SPH_LO, white, e, 0.011, 0.007, 0.004 * k, 0.005, 0.005, 0.005);
+      mesh(SPH_LO, white, e, 0.012, -0.004, 0.008 * k, 0.0025, 0.0025, 0.0025);
+      eyes.push(e);
+      const b = mesh(cap(0.003, 0.016), mat(0x3a2a2a), head, 0.042, 0.04, 0.03 * k); b.rotation.x = Math.PI / 2; brows.push(b);
+      const ear = new T.Group(); head.add(ear); ear.position.set(-0.005, 0.03, 0.04 * k); ear.rotation.set(-0.8 * k, 0.55 * k, 0);
+      mesh(SPH, f, ear, 0, 0.04, 0, 0.012, 0.046, 0.046);
+      mesh(SPH, pink, ear, 0.007, 0.04, 0, 0.007, 0.035, 0.035);
+      ears.push(ear);
+      for (const a of [-0.25, 0, 0.25]) { const w = mesh(CYL, mat(0xf0e8e0, 0.6), head, 0.07, -0.012, 0.012 * k, 0.0012, 0.05, 0.0012); w.rotation.set(Math.PI / 2, 0, a); w.position.z += 0.02 * k; }
+      const cheek = mesh(SPH_LO, new T.MeshStandardMaterial({ color: 0xff8fa8, transparent: true, opacity: 0.45 }), head, 0.04, -0.016, 0.042 * k, 0.012, 0.008, 0.006);
+      cheek.castShadow = false;
+    }
+    const mouth = mesh(new T.TorusGeometry(0.008, 0.0018, 6, 12, Math.PI), mat(0x5a2a2a), head, 0.064, -0.03, 0); mouth.rotation.set(0, Math.PI / 2, Math.PI);
+    // Schal in Spielerfarbe
+    const scarf = mat(scarfCol, 0.8);
+    mesh(new T.TorusGeometry(0.04, 0.012, 10, 24), scarf, body, 0.02, 0.12, 0, 1, 1, 1).rotation.x = Math.PI / 2;
+    const tailS = mesh(rbox(0.02, 0.006, 0.05, 0.002), scarf, body, -0.03, 0.1, 0.035); tailS.rotation.set(0.4, 0.3, 1.1);
+    const arms = [], legs = [];
+    for (const k of [-1, 1]) {
+      const a = new T.Group(); body.add(a); a.position.set(0.02, 0.1, 0.05 * k); mesh(cap(0.011, 0.03), f, a, 0, -0.022, 0); mesh(SPH_LO, pink, a, 0, -0.045, 0, 0.012, 0.01, 0.012); arms.push(a);
+      const l = new T.Group(); body.add(l); l.position.set(0, 0.03, 0.03 * k); mesh(SPH, pink, l, 0.02, -0.025, 0, 0.026, 0.008, 0.014); legs.push(l);
+    }
+    const curve = new T.CatmullRomCurve3([V(-0.05, 0.03, 0), V(-0.11, 0.02, 0.02), V(-0.16, 0.06, -0.02), V(-0.19, 0.12, 0.01)]);
+    const tail = mesh(new T.TubeGeometry(curve, 20, 0.004, 6), pink, body);
+    return { root, body, head, eyes, brows, ears, arms, legs, mouth, tail };
+  }
+  function poseMouse(m, t, o = {}) {
+    const blink = ((t + (o.ph || 0)) % 3.1) < 0.1;
+    m.eyes.forEach((e) => { e.scale.y = blink ? 0.15 : 1; });
+    m.brows.forEach((b, k) => { b.rotation.y = o.angry ? (k ? -0.6 : 0.6) : 0; b.position.y = o.angry ? 0.034 : 0.044; });
+    m.mouth.rotation.z = o.angry ? 0 : Math.PI; m.mouth.position.y = o.angry ? -0.034 : -0.03;
+    m.ears.forEach((e, k) => { e.rotation.z = Math.sin(t * 2.3 + k * 2 + (o.ph || 0)) * 0.12; });
+    const run = o.run || 0;
+    m.body.position.y = run ? Math.abs(Math.sin(t * 18)) * 0.03 : Math.sin(t * 3 + (o.ph || 0)) * 0.002;
+    m.legs.forEach((l, k) => { l.rotation.z = run ? Math.sin(t * 18 + k * Math.PI) * 0.8 : 0; });
+    m.arms.forEach((a, k) => { a.rotation.z = o.wave && k ? -2.4 + Math.sin(t * 10) * 0.4 : run ? Math.sin(t * 18 + k * Math.PI) * 0.6 : 0.2; a.rotation.x = (k ? -1 : 1) * 0.2; });
+    m.head.rotation.z = o.nod ? Math.sin(t * 8) * 0.15 : 0;
+    m.body.scale.setScalar(1);
+  }
+
+  function makeTank(col, sc, opts = {}) {
+    const root = new T.Group(), body = new T.Group(); root.add(body); body.scale.setScalar(sc);
+    const paint = new T.MeshPhysicalMaterial({ color: col, roughness: 0.35, metalness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+    const dark = mat(0x26242a, 0.6, 0.3), steel = mat(0x9aa0a8, 0.35, 0.8), gold = mat(0xd8a637, 0.3, 0.9);
+    mesh(rbox(1.1, 0.28, 0.62, 0.07), paint, body, 0, 0.3, 0);
+    const wheels = [];
+    for (const k of [-1, 1]) {
+      mesh(rbox(1.24, 0.22, 0.2, 0.09), dark, body, 0, 0.13, 0.36 * k);
+      for (let i = 0; i < 5; i++) { const w = mesh(CYL, steel, body, -0.44 + i * 0.22, 0.12, 0.47 * k, 0.075, 0.03, 0.075); w.rotation.x = Math.PI / 2; wheels.push(w); }
+      for (let i = 0; i < 10; i++) mesh(new T.BoxGeometry(0.04, 0.025, 0.21), mat(0x3a3840, 0.8), body, -0.56 + i * 0.125, 0.245, 0.36 * k);
+    }
+    const tur = new T.Group(); body.add(tur); tur.position.set(-0.05, 0.44, 0);
+    mesh(SPH, paint, tur, 0, 0, 0, 0.27, 0.16, 0.25);
+    mesh(CYL, paint, tur, 0, -0.03, 0, 0.27, 0.08, 0.25);
+    const barrel = new T.Group(); tur.add(barrel); barrel.position.set(0.18, 0.03, 0);
+    mesh(CYL, paint, barrel, 0.25, 0, 0, 0.045, 0.5, 0.045).rotation.z = Math.PI / 2;
+    mesh(CYL, dark, barrel, 0.5, 0, 0, 0.055, 0.06, 0.055).rotation.z = Math.PI / 2;
+    const hatch = new T.Group(); tur.add(hatch); hatch.position.set(-0.12, 0.15, 0);
+    const lid = mesh(CYL, paint, hatch, 0.12, 0.01, 0, 0.12, 0.025, 0.12);
+    mesh(CYL, dark, tur, 0, 0.15, 0, 0.11, 0.012, 0.11);
+    // Aufziehschlüssel hinten – es sind ja Blechpanzer!
+    const key = new T.Group(); body.add(key); key.position.set(-0.62, 0.36, 0);
+    mesh(CYL, gold, key, -0.06, 0, 0, 0.018, 0.12, 0.018).rotation.z = Math.PI / 2;
+    for (const k of [-1, 1]) mesh(new T.TorusGeometry(0.06, 0.018, 10, 24), gold, key, -0.13, 0, 0.06 * k).rotation.y = Math.PI / 2;
+    if (opts.spikes) for (const k of [-1, 1]) for (let i = 0; i < 3; i++) mesh(CONE, steel, body, -0.3 + i * 0.3, 0.46, 0.27 * k, 0.04, 0.12, 0.04);
+    return { root, body, tur, barrel, hatch, lid, key, wheels, sc };
+  }
+  function makeBaron() {
+    const g = new T.Group(), skin = fur(0xf2c4a0), uni = mat(0x3b2a5a, 0.7), gold = mat(0xe0b040, 0.25, 0.9), black = mat(0x1a1418, 0.5);
+    mesh(cap(0.16, 0.22), uni, g, 0, 0.12, 0);
+    for (let i = 0; i < 3; i++) mesh(SPH_LO, gold, g, 0.15, 0.06 + i * 0.07, 0, 0.018, 0.018, 0.018);
+    const head = new T.Group(); g.add(head); head.position.set(0, 0.42, 0);
+    mesh(SPH, skin, head, 0, 0, 0, 0.16, 0.17, 0.15);
+    mesh(SPH, fur(0xe8a888), head, 0.15, -0.01, 0, 0.055, 0.05, 0.05); // Knollennase
+    const mo = new T.CatmullRomCurve3([V(0.14, -0.05, -0.14), V(0.16, -0.08, -0.05), V(0.17, -0.06, 0), V(0.16, -0.08, 0.05), V(0.14, -0.05, 0.14)]);
+    mesh(new T.TubeGeometry(mo, 24, 0.022, 8), black, head);
+    for (const k of [-1, 1]) {
+      mesh(SPH, shiny(0x120c10), head, 0.12, 0.05, 0.06 * k, 0.025, 0.028, 0.02);
+      const br = mesh(cap(0.012, 0.06), black, head, 0.13, 0.1, 0.06 * k); br.rotation.set(Math.PI / 2, 0.5 * k, 0);
+    }
+    const mono = mesh(new T.TorusGeometry(0.04, 0.006, 8, 24), gold, head, 0.14, 0.05, 0.06); mono.rotation.y = Math.PI / 2;
+    const mouth = mesh(SPH, mat(0x5a1a20), head, 0.13, -0.11, 0, 0.03, 0.02, 0.06);
+    const helm = new T.Group(); head.add(helm); helm.position.y = 0.06;
+    mesh(new T.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), black, helm, 0, 0.02, 0, 0.17, 0.15, 0.16);
+    mesh(CYL, black, helm, 0.03, 0.01, 0, 0.2, 0.012, 0.18);
+    mesh(CONE, gold, helm, 0, 0.24, 0, 0.03, 0.14, 0.03);
+    const arm = new T.Group(); g.add(arm); arm.position.set(0.05, 0.24, 0.16);
+    mesh(cap(0.04, 0.16), uni, arm, 0, 0.1, 0); mesh(SPH_LO, skin, arm, 0, 0.22, 0, 0.05, 0.05, 0.05);
+    return { g, head, mouth, arm };
+  }
+
+  // ---------- Welt ----------
+  let R, scene, cam, sun, hemi, sky, world = null, cvs = null, sizeKey = '';
+  function init(canvas) {
+    if (R && cvs === canvas) return true;
+    cvs = canvas;
+    try {
+      R = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace;
+      build();
+    } catch (e) { console.warn('3D-Szene nicht verfügbar', e); api.ok = false; return false; }
+    return true;
+  }
+  function build() {
+    seed = 5;
+    scene = new T.Scene();
+    cam = new T.PerspectiveCamera(42, 16 / 9, 0.02, 300);
+    const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
+    scene.fog = new T.Fog(0xcfe3f0, 14, 55);
+    // Himmel
+    sky = new T.Mesh(new T.SphereGeometry(150, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new T.Color(0x3f86d8) }, hor: { value: new T.Color(0xd6ecf7) }, sunDir: { value: V(0.5, 0.35, -0.8).normalize() }, sunCol: { value: new T.Color(0xfff2c8) } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, top, pow(h,0.6)); float s = max(dot(vP, sunDir),0.0); c += sunCol * (pow(s,200.0)*1.5 + pow(s,8.0)*0.25); gl_FragColor = vec4(c,1.0); }' }));
+    scene.add(sky);
+    hemi = new T.HemisphereLight(0xcfe4ff, 0x4f6a2a, 1.1); scene.add(hemi);
+    sun = new T.DirectionalLight(0xfff0d0, 3.0); sun.position.set(9, 14, 7); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 50; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+    scene.add(sun); scene.add(sun.target);
+    // Boden mit Gras-Textur
+    const gc = document.createElement('canvas'); gc.width = gc.height = 512; const g2 = gc.getContext('2d');
+    g2.fillStyle = '#4f7a2c'; g2.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 9000; i++) { const h = 80 + rnd() * 30, l = 22 + rnd() * 22; g2.fillStyle = `hsla(${h},55%,${l}%,.55)`; g2.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 6); }
+    const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(30, 30); gt.colorSpace = T.SRGBColorSpace; gt.anisotropy = 8;
+    const ground = mesh(new T.PlaneGeometry(240, 240), new T.MeshStandardMaterial({ map: gt, roughness: 0.95 }), scene); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+    // Gräser (Instanzen) rund um die Lichtung
+    const blade = new T.PlaneGeometry(0.035, 0.22, 1, 3); blade.translate(0, 0.11, 0);
+    { const p = blade.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y / 0.24)); p.setZ(i, y * y * 0.8); } blade.computeVertexNormals(); }
+    const N = 14000, grass = new T.InstancedMesh(blade, new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: T.DoubleSide }), N);
+    const mm = new T.Matrix4(), q = new T.Quaternion(), cc = new T.Color();
+    for (let i = 0; i < N; i++) {
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 11, x = Math.cos(a) * r - 1, z = Math.sin(a) * r * 0.8 + 1;
+      if (Math.hypot(x + 3.3, z - 2.7) < 1.1 || (z > 2.15 && z < 3.25 && x > -4.6 && x < 6)) { grass.setMatrixAt(i, mm.makeScale(0, 0, 0)); grass.setColorAt(i, cc.set(0)); continue; } // Mäuse-Versteck und Trampelpfad
+      q.setFromEuler(new T.Euler(0, rnd() * 6.283, (rnd() - 0.5) * 0.3)); const s = 0.6 + rnd() * 1.1;
+      mm.compose(V(x, 0, z), q, V(s, s * (0.7 + rnd() * 0.8), s)); grass.setMatrixAt(i, mm);
+      grass.setColorAt(i, cc.setHSL(0.22 + rnd() * 0.07, 0.55, 0.22 + rnd() * 0.16));
+    }
+    grass.receiveShadow = true; scene.add(grass);
+    const path = mesh(new T.PlaneGeometry(11, 1.0), new T.MeshStandardMaterial({ color: 0x7a6040, roughness: 1, transparent: true, opacity: 0.55 }), scene, 0.7, 0.006, 2.7); path.rotation.x = -Math.PI / 2; path.castShadow = false;
+    // Blumen
+    const fl = new T.InstancedMesh(new T.SphereGeometry(0.022, 8, 6), new T.MeshStandardMaterial({ roughness: 0.6 }), 500);
+    for (let i = 0; i < 500; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 10, fx = Math.cos(a) * r - 1, fz = Math.sin(a) * r * 0.8 + 1; mm.makeTranslation(fx, 0.13 + rnd() * 0.08, fz); if (Math.hypot(fx + 3.3, fz - 2.7) < 1.3 || (fz > 2 && fz < 3.4 && fx > -4.8)) mm.makeScale(0, 0, 0); fl.setMatrixAt(i, mm); fl.setColorAt(i, cc.set([0xffffff, 0xffe15a, 0xff8ab0, 0xb79bff, 0xffb347][i % 5])); }
+    scene.add(fl);
+    // Bäume
+    const bark = mat(0x5a3d26, 0.95);
+    for (let i = 0; i < 70; i++) {
+      const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3;
+      if (z > 6 && Math.abs(x) < 8) continue; // Blick der Kamera frei lassen
+      const h = 2.4 + rnd() * 2.6, tr = new T.Group(); tr.position.set(x, 0, z); scene.add(tr);
+      const trunk = mesh(new T.CylinderGeometry(0.12, 0.22, h, 10), bark, tr, 0, h / 2, 0);
+      const leafC = new T.Color().setHSL(0.24 + rnd() * 0.08, 0.5, 0.2 + rnd() * 0.1);
+      const leaf = new T.MeshStandardMaterial({ color: leafC, roughness: 0.85 });
+      for (let k = 0; k < 4; k++) mesh(blob(1, 3, 0.18, rnd() * 10), leaf, tr, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7);
+      trunk.castShadow = true;
+    }
+    for (let i = 0; i < 60; i++) { // ferne Bäume
+      const a = (i / 60) * 6.283, r = 27 + rnd() * 10, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3, h = 3 + rnd() * 3, tr = new T.Group(); tr.position.set(x, 0, z); scene.add(tr);
+      mesh(new T.CylinderGeometry(0.15, 0.25, h, 8), bark, tr, 0, h / 2, 0);
+      const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(0.25 + rnd() * 0.06, 0.45, 0.22), roughness: 0.9 });
+      for (let k = 0; k < 2; k++) mesh(blob(1.4, 2, 0.15, rnd() * 10), leaf, tr, (rnd() - 0.5), h + k * 0.8, (rnd() - 0.5), 1.1, 1, 1.1);
+    }
+    // Steine, Farne, Pilze
+    for (let i = 0; i < 18; i++) { const a = rnd() * 6.283, r = 5.5 + rnd() * 5; if (Math.sin(a) * r * 0.7 - 1 > 1.4) continue; mesh(blob(0.25 + rnd() * 0.3, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), scene, Math.cos(a) * r, 0.05, Math.sin(a) * r * 0.7 - 1, 1, 0.6, 1); }
+    function mushroom(x, z, s, col) {
+      const m = new T.Group(); m.position.set(x, 0, z); m.scale.setScalar(s); scene.add(m);
+      mesh(new T.CylinderGeometry(0.07, 0.09, 0.28, 16), mat(0xf3ead8, 0.8), m, 0, 0.14, 0);
+      mesh(new T.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat(col, 0.5), m, 0, 0.26, 0, 0.22, 0.16, 0.22);
+      for (let k = 0; k < 7; k++) { const a = rnd() * 6.28, u = 0.3 + rnd() * 0.6; mesh(SPH_LO, mat(0xffffff, 0.6), m, Math.cos(a) * 0.19 * u, 0.26 + Math.sqrt(1 - u * u) * 0.15, Math.sin(a) * 0.19 * u, 0.025, 0.012, 0.025); }
+      return m;
+    }
+    mushroom(-3.02, 2.42, 1.0, 0xd8352a); mushroom(-3.5, 2.2, 0.6, 0xd8352a); mushroom(2.6, -1.6, 0.7, 0xc48a3a); mushroom(-1.8, -2.2, 0.5, 0xd8352a);
+    // Beeren-Strauch für Mama
+    const bush = new T.Group(); bush.position.set(5.6, 0, -5.4); scene.add(bush);
+    mesh(blob(0.7, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.5, 0, 1.2, 0.8, 1);
+
+    // Figuren
+    world = {};
+    world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
+    world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
+    world.mice = [makeMouse(0xc9c3c8, 0x2f6dff), makeMouse(0xd8b08a, 0xff4f9a)];
+    world.mice.forEach((m) => scene.add(m.root));
+    world.mtanks = [makeTank(0x2f6dff, 0.32), makeTank(0xff4f9a, 0.32)];
+    world.mtanks.forEach((t) => scene.add(t.root));
+    world.btank = makeTank(0x4a3a6a, 1.9, { spikes: true }); scene.add(world.btank.root);
+    world.baron = makeBaron(); world.btank.tur.add(world.baron.g); world.baron.g.position.set(-0.12 / 1, 0.06, 0); world.baron.g.scale.setScalar(0.55);
+    // Beeren, die Mama fallen lässt
+    world.berries = new T.Group(); scene.add(world.berries);
+    for (let i = 0; i < 6; i++) mesh(SPH_LO, shiny(0x6a1a6a), world.berries, (rnd() - 0.5) * 0.12, 0, (rnd() - 0.5) * 0.12, 0.035, 0.035, 0.035);
+    // Schmetterling
+    const bf = new T.Group(); scene.add(bf); const wingM = new T.MeshStandardMaterial({ color: 0xffb347, side: T.DoubleSide, roughness: 0.6, emissive: 0x442200 });
+    world.wings = [-1, 1].map((k) => { const w = new T.Group(); bf.add(w); const m = mesh(new T.CircleGeometry(0.05, 12), wingM, w, 0, 0, 0.04 * k); m.scale.set(1, 0.8, 1); m.rotation.y = Math.PI / 2; return w; });
+    world.bf = bf;
+    // Effekte: Mündungsblitz, Geschoss, Rauch, Sterne, Tränen, Vögel, Matsch
+    const glow = glowTex('rgba(255,240,180,1)', 'rgba(255,140,40,0)');
+    world.flash = new T.Sprite(new T.SpriteMaterial({ map: glow, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); scene.add(world.flash);
+    world.flashL = new T.PointLight(0xffb060, 0, 8, 1.5); scene.add(world.flashL);
+    world.ball = mesh(SPH, mat(0x2a2a2e, 0.3, 0.8), scene, 0, 0, 0, 0.07, 0.07, 0.07);
+    const smokeT = glowTex('rgba(230,230,230,.9)', 'rgba(200,200,200,0)');
+    world.puffs = Array.from({ length: 26 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: smokeT, transparent: true, depthWrite: false, opacity: 0 })); scene.add(s); return s; });
+    world.stars = Array.from({ length: 4 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,240,120,1)', 'rgba(255,200,0,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.setScalar(0.09); scene.add(s); return s; });
+    world.tears = Array.from({ length: 2 }, () => mesh(SPH_LO, new T.MeshPhysicalMaterial({ color: 0x8fd0ff, roughness: 0, transmission: 0.6, transparent: true, opacity: 0.85 }), scene, 0, -5, 0, 0.03, 0.045, 0.03));
+    world.birds = Array.from({ length: 7 }, () => { const b = new T.Group(); for (const k of [-1, 1]) { const w = mesh(new T.PlaneGeometry(0.18, 0.05), mat(0x2a2a30), b, 0, 0, 0.08 * k); w.rotation.x = Math.PI / 2; } scene.add(b); return b; });
+    world.mud = mesh(new T.CircleGeometry(1, 32), new T.MeshPhysicalMaterial({ color: 0x4a3420, roughness: 0.2, clearcoat: 1 }), scene, -1.6, 0.012, -0.9, 1.3, 1.3, 1); world.mud.rotation.x = -Math.PI / 2;
+    world.dust = Array.from({ length: 40 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,250,220,.9)', 'rgba(255,250,220,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 })); s.scale.setScalar(0.03); s.userData = { x: (rnd() - 0.5) * 8, y: 0.3 + rnd() * 2.5, z: (rnd() - 0.5) * 5, p: rnd() * 6 }; scene.add(s); return s; });
+  }
+
+  // ---------- Animation ----------
+  function placeTank(tk, x, z, a, t, moving) {
+    tk.root.position.set(x, 0, z); tk.root.rotation.y = -a;
+    tk.body.position.y = moving ? Math.abs(Math.sin(t * 22)) * 0.012 * tk.sc : 0;
+    tk.wheels.forEach((w) => { w.rotation.y = moving ? t * 12 : 0; });
+    tk.key.rotation.x = t * (moving ? 6 : 1.2);
+  }
+  function puff(i, x, y, z, k, s, op) { const p = world.puffs[i]; p.position.set(x, y + k * 0.6, z); p.scale.setScalar(s * (0.4 + k)); p.material.opacity = (1 - k) * op; }
+  function camShot(shots, t) {
+    let s = shots[0]; for (const x of shots) if (t >= x.t) s = x;
+    const k = sm(seg(t, s.t, s.t + s.d)), f = s.from, to = s.to || s.from;
+    cam.position.set(lerp(f[0], to[0], k), lerp(f[1], to[1], k), lerp(f[2], to[2], k));
+    cam.lookAt(lerp(f[3], to[3], k), lerp(f[4], to[4], k), lerp(f[5], to[5], k));
+    if (s.follow && world.followX != null) { const fx = world.followX; cam.position.x = fx + 1.2; cam.lookAt(fx + 0.6, 0.15, 2.65); }
+    cam.fov = s.fov || 42; cam.updateProjectionMatrix();
+    if (s.shake) { const a = s.shake * Math.max(0, 1 - (t - s.t) / s.d); cam.position.x += Math.sin(t * 61) * a; cam.position.y += Math.sin(t * 47) * a; }
+  }
+  const INTRO_SHOTS = [
+    { t: 0, d: 9.5, from: [0.4, 2.3, 9.5, 0, 0.8, 0], to: [1.6, 1.7, 6.8, 0.4, 0.7, 0] },
+    { t: 9.5, d: 2.2, from: [2.6, 0.9, 3.3, 0.7, 0.5, 0.2], to: [2.1, 0.75, 2.8, 0.8, 0.45, 0.3] },
+    { t: 11.7, d: 1.3, from: [-2.45, 0.2, 3.35, -3.18, 0.14, 2.62], to: [-2.5, 0.17, 3.25, -3.18, 0.14, 2.62], fov: 34 },
+    { t: 13, d: 3, from: [2.4, 2.4, 8.5, -3, 0.9, -1], to: [2, 2.2, 8, -3.5, 0.9, -1], shake: 0.05 },
+    { t: 16, d: 4, from: [-2.6, 1.55, 0.6, -4.5, 1.42, -0.95], to: [-2.9, 1.5, 0.35, -4.5, 1.42, -0.95], fov: 36 },
+    { t: 20, d: 2.5, from: [-7.6, 2.8, -0.6, 0.7, 0.4, 0.2], to: [-7.2, 2.6, -0.4, 0.7, 0.4, 0.2] },
+    { t: 22.5, d: 3.5, from: [1.2, 2.2, 8, -2, 1, -1.5], to: [2.2, 2.4, 8, 6, 1, -3] },
+    { t: 26, d: 4.5, from: [3.0, 1.3, 3.2, 1.5, 0.45, 0.0], to: [2.6, 1.1, 2.8, 1.5, 0.4, 0.0] },
+    { t: 30.5, d: 4.5, from: [-2.48, 0.18, 3.3, -3.18, 0.14, 2.64], to: [-2.6, 0.16, 3.1, -3.18, 0.15, 2.64], fov: 32 },
+    { t: 35, d: 3.6, from: [-2.5, 0.5, 4.3, -3.75, 0.12, 2.65], to: [-2.7, 0.45, 4.1, -3.85, 0.12, 2.65], fov: 40 },
+    { t: 38.6, d: 4, follow: true, from: [-2.6, 0.55, 4.3, -3.7, 0.12, 2.65], to: [1.5, 0.8, 4.7, 3.5, 0.15, 2.6], fov: 40 },
+  ];
+  const OUTRO_SHOTS = [
+    { t: 0, d: 4.5, from: [-0.5, 1.0, 1.3, -1.6, 0.55, -0.9], to: [-0.7, 0.95, 1.1, -1.6, 0.55, -0.9], fov: 38 },
+    { t: 4.5, d: 5, from: [2.4, 2.4, 7.5, -0.5, 0.6, -0.5], to: [1.6, 2.0, 6.5, -0.5, 0.6, -0.3] },
+    { t: 9.5, d: 6, from: [2.1, 0.55, 3.2, 1.2, 0.3, 1.1], to: [1.7, 0.5, 2.9, 1.2, 0.28, 1.1], fov: 40 },
+    { t: 15.5, d: 5.5, from: [0.9, 1.0, 4.4, 0.8, 0.5, 1], to: [0.4, 4.2, 8.6, 0.4, 0.4, 0.6] },
+  ];
+
+  function hideFx() {
+    world.flash.visible = false; world.flashL.intensity = 0; world.ball.visible = false;
+    world.puffs.forEach((p) => { p.material.opacity = 0; }); world.stars.forEach((s) => { s.visible = false; }); world.tears.forEach((s) => { s.visible = false; });
+    world.birds.forEach((b) => { b.visible = false; }); world.mud.visible = false; world.berries.visible = false; world.kitz.band.visible = false;
+  }
+  function setLight(evening) {
+    sun.color.set(evening ? 0xffc890 : 0xfff0d0); sun.intensity = evening ? 2.4 : 3.0; sun.position.set(evening ? -10 : 9, evening ? 6 : 14, evening ? 4 : 7);
+    hemi.intensity = evening ? 0.8 : 1.1; scene.fog.color.set(evening ? 0xf0c9a8 : 0xcfe3f0);
+    sky.material.uniforms.top.value.set(evening ? 0x5a6fc0 : 0x3f86d8); sky.material.uniforms.hor.value.set(evening ? 0xffc9a0 : 0xd6ecf7);
+    sky.material.uniforms.sunDir.value.set(evening ? -0.8 : 0.5, evening ? 0.12 : 0.35, evening ? -0.5 : -0.8).normalize();
+  }
+  function tint(colors) {
+    if (!colors) return;
+    world.mtanks.forEach((tk, i) => tk.body.traverse((o) => { if (o.material && o.material.clearcoat === 0.6 && colors[i]) o.material.color.set(colors[i]); }));
+  }
+
+  function intro(t) {
+    setLight(false); hideFx();
+    const { mama, kitz, mice, mtanks, btank, baron } = world;
+    // Mama: grast, geht Beeren holen, kommt traurig zurück
+    let mx = -0.6, mz = 0.25, ma = 0, mw = 0, mg = 0.5 + 0.5 * Math.sin(t * 0.8);
+    if (t > 5 && t < 26) { const k = seg(t, 6.2, 9.5); mx = lerp(-0.6, 6, k); mz = lerp(0.25, -6.5, k); ma = Math.atan2(-6.75, 6.6); mw = t < 9.5 && t > 6.2 ? 1 : 0; mg = 0; if (t < 6.2) { ma = lerp(0, Math.atan2(-6.75, 6.6), seg(t, 5.2, 6.2)); mw = 0.4; } }
+    if (t >= 26) { const k = seg(t, 26, 28.4); mx = lerp(5.4, 2.15, k); mz = lerp(-5.8, -0.35, k); ma = Math.atan2(-0.35 + 5.8, 2.15 - 5.4); mw = k < 1 ? 1 : 0; mg = 0; if (k >= 1) ma = Math.PI + 0.45; }
+    mama.root.position.set(mx, 0, mz); mama.root.rotation.y = -ma;
+    poseDeer(mama, t, mw, mg, { sad: t > 28.4, look: t > 5 && t < 6.2 ? 0.2 : 0 });
+    if (t > 27.6) { world.berries.visible = true; const k = seg(t, 28.2, 28.6); world.berries.position.set(mx + Math.cos(ma) * 0.75, lerp(0.95, 0.03, k * k), mz + Math.sin(ma) * 0.75); }
+    // Kitz: spielt, erschrickt, wird getroffen (X-Augen, Sternchen)
+    let kx = 0.65, kz = 0.25, ka = Math.PI, kw = 0, hit = t > 20.9;
+    if (t > 9.5 && t < 13) { const a = (t - 9.5) * 1.6; kx = 0.85 + Math.cos(a) * 0.4; kz = 0.35 + Math.sin(a) * 0.3; ka = a + Math.PI / 2; kw = 1; }
+    if (t >= 13 && !hit) { kx = 0.85 + 0.4; kz = 0.35; ka = Math.atan2(-1.0 - kz, -4.6 - kx); }
+    if (hit) { kx = 1.25; kz = 0.35; ka = Math.atan2(-1.0 - 0.35, -4.6 - 1.25); }
+    kitz.root.position.set(kx, t > 9.5 && t < 13 ? Math.abs(Math.sin((t - 9.5) * 5)) * 0.12 : 0, kz); kitz.root.rotation.y = -ka;
+    poseDeer(kitz, t, kw, t < 5 ? 0.3 : 0, { scared: t > 13 && !hit, x: hit });
+    kitz.root.rotation.x = hit ? -sm(seg(t, 20.9, 21.4)) * 1.35 : 0;
+    if (hit) kitz.root.position.y = 0.04;
+    if (hit) world.stars.forEach((s, i) => { s.visible = true; const a = t * 3 + i * 1.57; s.position.set(kx + Math.cos(a) * 0.18, 0.42 + Math.sin(t * 5 + i) * 0.02, kz + 0.35 + Math.sin(a) * 0.14); });
+    if (t > 28.6 && t < 30.5) { const tr = world.tears[0]; tr.visible = true; const k = ((t - 28.6) % 0.9) / 0.9; const hp = new T.Vector3(); mama.head.getWorldPosition(hp); tr.position.set(hp.x + 0.08, hp.y - 0.05 - k * 0.6, hp.z + 0.12); }
+    // Schmetterling
+    const ba = t * 1.6; world.bf.visible = t < 14; world.bf.position.set(0.9 + Math.cos(ba) * 0.55, 0.55 + Math.sin(t * 3) * 0.12, 0.35 + Math.sin(ba) * 0.4); world.bf.rotation.y = -ba;
+    world.wings.forEach((w, k) => { w.rotation.x = (k ? 1 : -1) * Math.abs(Math.sin(t * 24)) * 1.1; });
+    // Vögel fliegen auf
+    if (t > 13 && t < 18) world.birds.forEach((b, i) => { b.visible = true; const k = t - 13; b.position.set(-6 + i * 0.7 + k * 2.2, 3 + k * 1.5 + i * 0.2, -8 + i * 0.4); b.children.forEach((w, j) => { w.rotation.x = Math.PI / 2 + (j ? 1 : -1) * Math.sin(t * 20 + i) * 0.7; }); });
+    // Baron: rollt heran, lacht, schießt, fährt lachend davon
+    let bx = -18, bz = -1.0, bang = 0, bmov = 0;
+    if (t >= 13 && t < 22.5) { const k = sm(seg(t, 13, 16)); bx = lerp(-14, -4.6, k); bmov = k < 1 ? 1 : 0; }
+    if (t >= 22.5) { const k = seg(t, 23, 26.5); bx = lerp(-4.6, 16, k * k); bz = lerp(-1.0, -3.5, k); bang = Math.atan2(-2.5, 20.6) * (k > 0 ? 1 : 0); bmov = k > 0 && k < 1 ? 1 : 0; }
+    placeTank(btank, bx, bz, bang, t, bmov);
+    const aim = Math.atan2(0.35 - bz, 1.25 - bx) - bang;
+    btank.tur.rotation.y = t > 17 && t < 22.5 ? -aim * sm(seg(t, 17, 19)) : 0;
+    const laugh = (t > 16 && t < 20) || (t > 22.5 && t < 26.5);
+    baron.head.rotation.z = laugh ? Math.sin(t * 14) * 0.12 : 0; baron.head.position.y = 0.42 + (laugh ? Math.abs(Math.sin(t * 14)) * 0.03 : 0);
+    baron.mouth.scale.y = laugh ? 0.02 + Math.abs(Math.sin(t * 14)) * 0.035 : 0.01;
+    baron.arm.rotation.z = laugh ? -0.6 + Math.sin(t * 10) * 0.5 : 0.2;
+    btank.lid.parent.rotation.z = 1.4;
+    // Schuss
+    if (t > 20.55 && t < 20.75) { const bp = new T.Vector3(0.78, 0, 0); btank.barrel.localToWorld(bp); world.flash.visible = true; world.flash.position.copy(bp); world.flash.scale.setScalar(1.2); world.flashL.position.copy(bp); world.flashL.intensity = 30; }
+    if (t > 20.6 && t < 20.9) { const k = seg(t, 20.6, 20.9), bp = new T.Vector3(0.8, 0, 0); btank.barrel.localToWorld(bp); world.ball.visible = true; world.ball.position.set(lerp(bp.x, kx, k), lerp(bp.y, 0.45, k) + Math.sin(k * Math.PI) * 0.3, lerp(bp.z, kz, k)); }
+    for (let i = 0; i < 8; i++) { const k = seg(t, 20.9 + i * 0.03, 22.4 + i * 0.05); if (k > 0 && k < 1) puff(i, kx + Math.sin(i * 2.1) * 0.25, 0.3, kz + Math.cos(i * 1.7) * 0.2, k, 0.6, 0.8); }
+    // Staub hinter dem Panzer
+    for (let i = 0; i < 10; i++) { const k = ((t * 1.2 + i * 0.1) % 1); if (bmov) puff(10 + i, bx - 2 - k * 1.5, 0.15, bz + Math.sin(i * 3) * 0.6, k, 1.0, 0.45); }
+    // Mäuse: hinter dem Pilz, werden wütend, rennen zu ihren Panzern und fahren los
+    const hide = [[-3.28, 2.7], [-3.12, 2.76]], face = Math.atan2(0.3 - 2.7, 1.2 + 3.2);
+    mice.forEach((m, i) => {
+      let x = hide[i][0], z = hide[i][1], a = face, run = 0, y = 0, vis = true;
+      const runK = seg(t, 35.6 + i * 0.25, 36.9 + i * 0.25), tx = -3.95, tz = 2.5 + i * 0.36;
+      if (runK > 0) { a = Math.atan2(tz - z, tx - x); x = lerp(x, tx, runK); z = lerp(z, tz, runK); run = runK < 1 ? 1 : 0; }
+      const jk = seg(t, 37.1 + i * 0.25, 37.6 + i * 0.25);
+      if (jk > 0) { y = Math.sin(jk * Math.PI) * 0.22 + jk * 0.04; }
+      if (jk >= 1) { const tk = mtanks[i], hp = new T.Vector3(); tk.hatch.getWorldPosition(hp); x = hp.x + 0.02; z = hp.z; y = hp.y - 0.11; a = 0; run = 0; }
+      m.root.visible = vis; m.root.position.set(x, y, z); m.root.rotation.y = -a;
+      m.root.scale.setScalar(1);
+      poseMouse(m, t, { ph: i * 1.3, angry: t > 30.5, run, nod: t > 33.5 && t < 35, wave: false });
+      m.head.rotation.y = t > 32 && t < 33.5 ? (i ? 0.7 : -0.7) : 0; // schauen sich an
+    });
+    // Panzer der Mäuse: geparkt unter dem Farn, dann Klappe zu und los!
+    mtanks.forEach((tk, i) => {
+      const go = seg(t, 38.6 + i * 0.2, 42), x = lerp(-3.95, 4.5, go * go), z = 2.5 + i * 0.36;
+      placeTank(tk, x, z, 0, t, go > 0 && go < 1); if (i === 1) world.followX = x;
+      tk.hatch.rotation.z = 1.9;
+      tk.tur.rotation.y = 0;
+      if (go > 0) for (let j = 0; j < 3; j++) { const k = ((t * 2 + j * 0.33 + i * 0.2) % 1); puff(20 + i * 3 + j, x - 0.25 - k * 0.3, 0.06, z, k, 0.18, 0.5); }
+    });
+    world.dust.forEach((d, i) => { const u = d.userData; d.position.set(u.x + Math.sin(t * 0.3 + u.p) * 0.3, u.y + Math.sin(t * 0.5 + u.p) * 0.2, u.z); d.material.opacity = 0.25 + 0.25 * Math.sin(t + u.p); });
+    camShot(INTRO_SHOTS, t);
+  }
+
+  function outro(t) {
+    setLight(true); hideFx();
+    const { mama, kitz, mice, mtanks, btank, baron } = world;
+    // Baron sitzt im Matsch neben seinem kaputten Panzer und heult
+    world.mud.visible = true;
+    placeTank(btank, -3.4, -2.2, 0.5, t, 0); btank.tur.rotation.y = 0.9; btank.root.rotation.z = 0.12;
+    btank.tur.remove(baron.g); scene.add(baron.g);
+    baron.g.scale.setScalar(1); baron.g.position.set(-1.6, -0.05, -0.9); baron.g.rotation.y = -0.4;
+    baron.head.rotation.z = Math.sin(t * 9) * 0.08; baron.mouth.scale.y = 0.03 + Math.abs(Math.sin(t * 6)) * 0.03; baron.arm.rotation.z = 0.2;
+    for (let i = 0; i < 6; i++) { const k = ((t * 0.5 + i / 6) % 1); puff(i, -3.6 + Math.sin(i) * 0.4, 1.3, -2.2, k, 1.6, 0.6); }
+    world.tears.forEach((tr, k) => { tr.visible = t < 9.5; const u = ((t + k * 0.4) % 0.8) / 0.8, hp = new T.Vector3(); baron.head.getWorldPosition(hp); tr.position.set(hp.x + 0.1, hp.y - u * 0.4, hp.z + (k ? 0.08 : -0.08)); });
+    // Pünktchen ist wieder gesund (mit Verband), Mama ist dabei
+    kitz.band.visible = true; kitz.root.rotation.x = 0;
+    const hop = t > 9.5 ? Math.abs(Math.sin(t * 4)) * 0.1 : 0;
+    kitz.root.position.set(0.9, hop, 0.9); kitz.root.rotation.y = -0.4; poseDeer(kitz, t, 0, 0, {});
+    mama.root.position.set(0.15, 0, 1.45); mama.root.rotation.y = 0.2; poseDeer(mama, t, 0, 0.15 + 0.15 * Math.sin(t), {});
+    // Mäuse steigen aus und winken, Pünktchen stupst sie an
+    mtanks.forEach((tk, i) => { placeTank(tk, 1.9 + i * 0.5, 1.6 - i * 0.3, Math.PI + 0.4, t, 0); tk.hatch.rotation.z = 1.6; });
+    mice.forEach((m, i) => {
+      const out = seg(t, 9.8 + i * 0.3, 10.5 + i * 0.3), tk = mtanks[i];
+      const hx = tk.root.position.x, hz = tk.root.position.z;
+      const x = lerp(hx, 1.35 + i * 0.22, out), z = lerp(hz, 1.35 + i * 0.12, out), y = out < 1 ? 0.16 + Math.sin(out * Math.PI) * 0.15 - out * 0.16 : 0;
+      m.root.visible = t > 9.8 + i * 0.3; m.root.position.set(x, y, z); m.root.rotation.y = -Math.atan2(4 - z, 0.5 - x);
+      poseMouse(m, t, { ph: i, wave: t > 11 && t < 16, run: out > 0 && out < 1 ? 1 : 0 });
+    });
+    kitz.neck.rotation.z = t > 12 && t < 14 ? -0.6 : 0;
+    world.dust.forEach((d) => { const u = d.userData; d.position.set(u.x + Math.sin(t * 0.3 + u.p) * 0.3, u.y + Math.sin(t * 0.5 + u.p) * 0.2, u.z); });
+    camShot(OUTRO_SHOTS, t);
+  }
+
+  function resetBaron() { const { btank, baron } = world; if (baron.g.parent !== btank.tur) { scene.remove(baron.g); btank.tur.add(baron.g); } baron.g.position.set(-0.12, 0.06, 0); baron.g.scale.setScalar(0.55); baron.g.rotation.set(0, 0, 0); btank.root.rotation.z = 0; }
+  function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
+  function render(which, t, colors) {
+    if (!R) return;
+    const w = cvs.clientWidth || 1280, h = cvs.clientHeight || 720;
+    R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(w, h);
+    tint(colors);
+    if (which === 'outro') outro(t); else { resetBaron(); intro(t); }
+    R.render(scene, cam);
+  }
+  function still(which, t, w, h, colors) {
+    if (!R) return null;
+    R.setPixelRatio(1); size(w, h); tint(colors);
+    if (which === 'outro') outro(t); else { resetBaron(); intro(t); }
+    R.render(scene, cam);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(R.domElement, 0, 0, w, h);
+    sizeKey = ''; return c;
+  }
+})();

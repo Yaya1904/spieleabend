@@ -80,6 +80,7 @@
     S.screen = id;
     ['splash', 'menu', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
     $('bg').classList.toggle('hidden', id === 'game'); document.body.classList.toggle('ingame', id === 'game');
+    if (window.Bg3D && Bg3D.ok) Bg3D.pause(id === 'game');
   }
   function layout() {
     const arena = document.querySelector('.arena'), box = $('toasts');
@@ -162,7 +163,7 @@
   function storyInfo() {
     const sv = loadStory();
     const st = sv ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Raum ${sv.room + 1} / ${ST.ROOMS.length}</b> · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}</div><div class="sc-r">${hearts(sv.lives, storyLives())} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div><div class="sc-r muted">Spielzeit ${fmtTime(sv.t)} · gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.room / ST.ROOMS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand – startet ein neues Abenteuer!</div>';
-    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Jagt ihn zu zweit durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln, neuen Gegnern und immer besserer Ausrüstung.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
+    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Zwei mutige Mäuse springen in ihre Blechpanzer und jagen ihn durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln, neuen Gegnern und immer besserer Ausrüstung.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
   }
   function arcadeInfo() {
     const sv = loadArcade();
@@ -241,7 +242,9 @@
     const art = $('infArt'); if (art && !art.dataset.done) { art.dataset.done = '1'; drawInfoArt(art); }
   }
   function drawInfoArt(cv) { // kleines Standbild aus der Story
-    const c = cv.getContext('2d'); try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
+    const c = cv.getContext('2d');
+    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) { try { const s = Cut3D.still('intro', 31.5, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); } }
+    try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
   }
   function renderItems(box) {
@@ -351,12 +354,13 @@
   }
   function playCut(which) {
     S.phase = 'cut'; S.cutWhich = which; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
-    $('cut').classList.remove('hidden');
+    S.cut3d = !!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')));
+    $(S.cut3d ? 'cut3d' : 'cut').classList.remove('hidden'); $('cutCap').classList.remove('hidden'); $('cutCap').innerHTML = '';
     A.stopMusic(); A.ambient(true);
     renderAll();
   }
   function endCut() {
-    $('cut').classList.add('hidden'); try { speechSynthesis.cancel(); } catch (e) {}
+    ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); try { speechSynthesis.cancel(); } catch (e) {}
     A.ambient(false);
     if (S.cutWhich === 'intro') startRoom(0);
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
@@ -365,11 +369,15 @@
     S.cutT += dt;
     const list = S.cutWhich === 'intro' ? ST.INTRO : ST.OUTRO, len = S.cutWhich === 'intro' ? ST.INTRO_LEN : ST.OUTRO_LEN;
     const k = list.findIndex((b) => b === ST.beatAt(list, S.cutT));
-    if (k !== S.cutBeat) { S.cutBeat = k; const b = list[k]; if (b.cap && b.cap !== 'ENDE') say(b.cap, b.say); }
+    if (k !== S.cutBeat) {
+      S.cutBeat = k; const b = list[k]; if (b.cap && b.cap !== 'ENDE') say(b.cap, b.say);
+      if (S.cut3d) $('cutCap').innerHTML = b.cap === 'ENDE' ? '<div class="cc-end">Ende</div>' : b.cap ? `<div class="cc-tx ${b.say === 'baron' ? 'baron' : ''}">${esc(b.cap)}</div>` : '';
+    }
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
-      if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(31)) A.play('respawn');
+      if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(37.8)) A.play('drillon'); if (at(38.6)) A.play('respawn');
     } else if (S.cutT >= 9.5 && S.cutT - dt < 9.5) A.play('won');
+    if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
     const c = cv.getContext('2d');
@@ -383,6 +391,22 @@
     if (S.phase !== 'intro' || S.ready || S.paused) return;
     S.ready = true; S.phaseT = 0; A.play('beep'); renderAll();
   }
+  // Raumwechsel: Das alte Bild fährt nach links hinaus, der neue Raum kommt von rechts
+  function slideTo(next) {
+    const cv = $('cv'), r = cv.getBoundingClientRect(), shot = document.createElement('canvas');
+    shot.width = cv.width; shot.height = cv.height; shot.getContext('2d').drawImage(cv, 0, 0);
+    Object.assign(shot.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 3, transition: 'transform 1.15s cubic-bezier(.65,0,.35,1)', pointerEvents: 'none' });
+    document.body.appendChild(shot);
+    S.sliding = true; $('overlay').classList.add('hidden');
+    next();
+    S.sliding = true;
+    cv.style.transition = 'none'; cv.style.transform = `translateX(${innerWidth}px)`;
+    void cv.offsetWidth;
+    cv.style.transition = 'transform 1.15s cubic-bezier(.65,0,.35,1)';
+    requestAnimationFrame(() => { cv.style.transform = 'translateX(0)'; shot.style.transform = `translateX(${-innerWidth}px)`; });
+    A.play('nav');
+    setTimeout(() => { shot.remove(); cv.style.transition = ''; cv.style.transform = ''; S.sliding = false; renderAll(); }, 1200);
+  }
   const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
   function phaseTick(dt) {
     if (S.paused) return;
@@ -392,21 +416,22 @@
       if (c !== S.count) {
         S.count = c;
         if (c > 0 && c < 4) A.play('beep');
-        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; A.play('go'); A.music(curSong()); }
+        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; S.pendingUp = null; A.play('go'); A.music(curSong()); }
         renderAll();
       }
     } else if (S.phase === 'play') {
       if (S.mode === 'story') S.storyT += dt;
       if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
     } else if (S.phase === 'clear') {
-      if (S.phaseT > (S.mode === 'story' ? 3 : 4.2)) {
+      if (S.phaseT > (S.mode === 'story' ? 2.4 : 3.6)) {
         if (S.mode === 'story') {
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
           const up = ST.UPGRADES.find((u) => u.after === S.room);
-          if (up) { S.phase = 'upgrade'; S.upgrade = up; A.play('upgrade'); renderAll(); }
-          else startRoom(S.room + 1);
+          S.pendingUp = up || null;
+          slideTo(() => startRoom(S.room + 1));
+          if (up) setTimeout(() => A.play('upgrade'), 1300);
         } else if (S.level + 1 >= LEVELS.length) victory();
-        else startLevel(S.level + 1);
+        else slideTo(() => startLevel(S.level + 1));
       }
     } else if (S.phase === 'fail') {
       if (S.phaseT > 3.2) {
@@ -548,6 +573,7 @@
     const o = $('overlay');
     let h = '';
     const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
+    if (S.sliding) { o.classList.add('hidden'); return; }
     if (S.paused && pauseMenu.page()) {
       h = `<div class="card-ov pause">${S.pauseWhy ? `<div class="why">🎮 ${esc(S.pauseWhy)}</div>` : ''}${menuHtml(pauseMenu)}</div>`;
     } else if (S.phase === 'intro' && game) {
@@ -556,7 +582,7 @@
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${L.newFoe === t ? 'new' : ''}" style="--d:${k * 70}ms">${L.newFoe === t ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
       const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
       const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
-      const tip = story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '';
+      const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(S.pendingUp.desc)}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
       if (S.count >= 4 && L.boss) {
         const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
@@ -615,11 +641,12 @@
   }
 
   // ---------- Hintergrund: schwebende Lichtwürfel (eigenes Design) ----------
-  const bg = $('bg'), bgc = bg.getContext('2d');
+  const bg = $('bg'), use3d = !!(window.Bg3D && Bg3D.ok && Bg3D.start(bg, {})), bgc = use3d ? null : bg.getContext('2d');
   const TOW = []; (() => { let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { if (Math.abs(x) < 2 && Math.abs(z) < 2) continue; TOW.push({ x, z, h: 1 + Math.floor(r() * r() * 6), ph: r() * 6.28, lit: r() < 0.25 }); } })();
   let bgT = 0;
   function drawBg(dt) {
     bgT += dt;
+    if (use3d) return; // 3D-Hintergrund zeichnet sich selbst
     const w = bg.clientWidth, h = bg.clientHeight; if (bg.width !== w) { bg.width = w; bg.height = h; }
     const c = bgc, boot = S.bootT !== undefined && S.bootT < 6 ? S.bootT : 6;
     const g = c.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
@@ -928,7 +955,7 @@
     A.init(); BP.keepAwake();
     try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
     try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}
-    S.bootT = 0; document.body.classList.add('booting'); A.play('boot');
+    S.bootT = 0; document.body.classList.add('booting'); A.play('boot'); if (window.Bg3D && Bg3D.ok) Bg3D.fly(localStorage.getItem('bp_fastboot') === '1');
     if (localStorage.getItem('bp_fastboot') === '1') S.bootT = 3.2;
   }
   function bootToMenu() {
@@ -938,5 +965,5 @@
   }
   $('btnEnter').onclick = enter;
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
-  window.__bp = { S, get game() { return game; }, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
+  window.__bp = { S, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();

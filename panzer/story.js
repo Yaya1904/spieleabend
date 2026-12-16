@@ -232,19 +232,21 @@
   const INTRO = [
     { t: 0, d: 5, cap: 'Im Zauberwald lebt das kleine Rehkitz Pünktchen mit seiner Mama.' },
     { t: 5, d: 4.5, say: 'mama', cap: '„Ich hole uns schnell ein paar Beeren. Bleib schön hier, Pünktchen!“' },
-    { t: 9.5, d: 3.5, cap: 'Pünktchen spielt mit einem Schmetterling …' },
+    { t: 9.5, d: 2.2, cap: 'Pünktchen spielt mit einem Schmetterling …' },
+    { t: 11.7, d: 1.3, cap: 'Zwei kleine Mäuse schauen zu.' },
     { t: 13, d: 3, cap: 'Doch plötzlich bebt der Boden …' },
     { t: 16, d: 4, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
     { t: 20, d: 2.5, cap: '' },
     { t: 22.5, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
     { t: 26, d: 4.5, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
-    { t: 30.5, d: 6, cap: 'Zwei kleine Blechpanzer haben alles gesehen. Sie nehmen die Verfolgung auf!' },
+    { t: 30.5, d: 4.5, cap: 'Die zwei Mäuse haben alles gesehen. Das lassen sie nicht zu!' },
+    { t: 35, d: 7, cap: 'Sie springen in ihre Blechpanzer und nehmen die Verfolgung auf!' },
   ];
   const OUTRO = [
     { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
     { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
-    { t: 9.5, d: 6, cap: 'Pünktchen ist wieder gesund! Danke, ihr zwei Blechpanzer!' },
-    { t: 15.5, d: 4, cap: 'ENDE' },
+    { t: 9.5, d: 6, cap: 'Pünktchen ist wieder gesund! Danke, ihr zwei mutigen Mäuse!' },
+    { t: 15.5, d: 5.5, cap: 'ENDE' },
   ];
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function scene(c, W, H, t, night) {
@@ -408,5 +410,5 @@
     }
     const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { ROOMS, UPGRADES, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 37, OUTRO_LEN: 20, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { ROOMS, UPGRADES, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
 })();

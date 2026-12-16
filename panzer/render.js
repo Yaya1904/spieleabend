@@ -51,11 +51,11 @@
   Object.assign(THEMES, {
     forest: {
       floor: '#5f8f3e', speck: ['#557f37', '#6c9c47', '#4c7431', '#7aa951', '#e8e3a0', '#f2a7c3'], frame: '#6b4a2a', frameDark: '#4a311b', frameLight: '#8a6238', blockStyle: 'tree', meadow: true,
-      blocks: ['#3f7d3a', '#4a8a3f', '#356d33', '#5a9446'], crate: '#b98a52', hole: '#3d8fb8', holeEdge: '#7b8f55', track: 'rgba(60,40,15,.32)', scorch: 'rgba(30,25,10,.5)', bg: '#16200f', weather: 'leaves', light: 'sun',
+      blocks: ['#3f7d3a', '#4a8a3f', '#356d33', '#5a9446'], crate: '#b98a52', hole: '#2a6f86', holeEdge: '#7b8f55', track: 'rgba(60,40,15,.32)', scorch: 'rgba(30,25,10,.5)', bg: '#16200f', weather: 'leaves', light: 'sun',
     },
     dusk: {
       floor: '#58783c', speck: ['#4e6c35', '#5f8442', '#46632f', '#d9a34a'], frame: '#6b4a2a', frameDark: '#4a311b', frameLight: '#8a6238', blockStyle: 'tree', meadow: true,
-      blocks: ['#3c6f36', '#4a7a3a', '#33602f', '#5a8441'], crate: '#b98a52', hole: '#3a7ea6', holeEdge: '#6c7c4a', track: 'rgba(50,35,15,.34)', scorch: 'rgba(30,25,10,.5)', bg: '#1a140e', weather: 'fireflies', dark: 0.32, lamp: '#ffcf7a',
+      blocks: ['#3c6f36', '#4a7a3a', '#33602f', '#5a8441'], crate: '#b98a52', hole: '#285f78', holeEdge: '#6c7c4a', track: 'rgba(50,35,15,.34)', scorch: 'rgba(30,25,10,.5)', bg: '#1a140e', weather: 'fireflies', dark: 0.32, lamp: '#ffcf7a',
     },
     night: {
       floor: '#3f5a36', speck: ['#36502f', '#47653c', '#2f4729', '#9fd6ff'], frame: '#4a3a2a', frameDark: '#33281b', frameLight: '#665038', blockStyle: 'tree', meadow: true,
@@ -338,41 +338,32 @@
       // Tiefe (weich gezeichnet über eine kleine Hilfsfläche)
       const sc = 4, aux = document.createElement('canvas'); aux.width = Math.ceil(W * sc); aux.height = Math.ceil(H * sc);
       const a = aux.getContext('2d');
-      for (const [x, y] of cells) { const d = Math.min(3, dist.get(y * W + x)); a.fillStyle = shade(th.hole, 0.28 - d * 0.2); a.fillRect(x * sc, y * sc, sc, sc); }
+      for (const [x, y] of cells) { const d = Math.min(3, dist.get(y * W + x)); a.fillStyle = shade(th.hole, 0.02 - d * 0.16); a.fillRect(x * sc, y * sc, sc, sc); }
       const big = document.createElement('canvas'); big.width = W * sc * 4; big.height = H * sc * 4; const bg = big.getContext('2d'); bg.imageSmoothingEnabled = true; bg.drawImage(aux, 0, 0, big.width, big.height);
       c.save(); mask(); c.clip();
       c.fillStyle = th.hole; c.fillRect(0, 0, W * ts, H * ts);
       c.imageSmoothingEnabled = true; c.drawImage(big, 0, 0, W * ts, H * ts);
-      const sky = c.createLinearGradient(0, 0, W * ts, H * ts); sky.addColorStop(0, 'rgba(255,255,255,.18)'); sky.addColorStop(0.5, 'rgba(255,255,255,0)'); sky.addColorStop(1, 'rgba(255,255,255,.08)');
+      const sky = c.createLinearGradient(0, 0, W * ts, H * ts); sky.addColorStop(0, 'rgba(255,255,255,.1)'); sky.addColorStop(0.5, 'rgba(255,255,255,0)'); sky.addColorStop(1, 'rgba(255,255,255,.05)');
       c.fillStyle = sky; c.fillRect(0, 0, W * ts, H * ts);
       // Uferschatten innen (wirkt vertieft)
       c.shadowColor = 'rgba(0,15,30,.75)'; c.shadowBlur = ts * 0.4; c.shadowOffsetY = ts * 0.12; c.fillStyle = 'rgba(0,0,0,1)';
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G.cell(x, y) !== '~' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, r]) => G.cell(x + p, y + r) === '~')) c.fillRect(x * ts, y * ts, ts, ts);
       c.restore();
     }
-    drawWaterFx(c) { // Lichtnetz (Kaustik), Ufer-Schaum
+    drawWaterFx(c) { // sanfte Lichtflecken und Glitzern – keine Linien mehr
       const cells = this.waterCells; if (!cells || !cells.length) return;
-      const ts = this.ts, t = this.time, G = this.game;
+      const ts = this.ts, t = this.time, dist = this.waterDist || new Map();
       c.save(); c.beginPath(); for (const [x, y] of cells) c.rect(x * ts - 0.5, y * ts - 0.5, ts + 1, ts + 1); c.clip();
-      c.globalCompositeOperation = 'screen'; c.lineWidth = Math.max(1, ts * 0.03); c.lineCap = 'round';
+      c.globalCompositeOperation = 'screen';
       for (const [x, y] of cells) {
-        for (let k = 0; k < 3; k++) {
-          const ph = t * (0.9 + k * 0.3) + x * 1.7 + y * 2.3 + k * 2;
-          c.strokeStyle = 'rgba(200,240,255,' + (0.1 + 0.08 * Math.sin(ph * 1.3)) + ')';
-          const yy = (y + 0.2 + k * 0.3 + Math.sin(ph) * 0.06) * ts;
-          c.beginPath(); c.moveTo(x * ts, yy); c.bezierCurveTo((x + 0.3) * ts, yy - ts * 0.12 * Math.sin(ph), (x + 0.6) * ts, yy + ts * 0.12 * Math.cos(ph), (x + 1) * ts, yy); c.stroke();
-        }
+        const ph = x * 1.7 + y * 2.3, d = dist.get(y * W + x) || 0;
+        const px = (x + 0.5 + Math.sin(t * 0.4 + ph) * 0.35) * ts, py = (y + 0.5 + Math.cos(t * 0.33 + ph * 1.3) * 0.35) * ts, r = ts * (0.55 + 0.15 * Math.sin(t * 0.7 + ph));
+        const g = c.createRadialGradient(px, py, 0, px, py, r);
+        g.addColorStop(0, `rgba(170,225,255,${0.05 + (d ? 0.02 : 0.03)})`); g.addColorStop(1, 'rgba(190,235,255,0)');
+        c.fillStyle = g; c.fillRect(px - r, py - r, r * 2, r * 2);
+        const sp = Math.sin(t * 2.1 + ph * 3.7); // Glitzerpunkt
+        if (sp > 0.9) { c.fillStyle = `rgba(255,255,255,${(sp - 0.9) * 6})`; c.beginPath(); c.arc((x + 0.3 + (ph % 0.4)) * ts, (y + 0.35) * ts, ts * 0.03, 0, TAU); c.fill(); }
       }
-      c.globalCompositeOperation = 'source-over';
-      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = ts * 0.05; c.setLineDash([ts * 0.18, ts * 0.12]); c.lineDashOffset = -t * ts * 0.25;
-      c.beginPath();
-      for (const [x, y] of cells) {
-        if (G.cell(x, y - 1) !== '~') { c.moveTo(x * ts, y * ts + ts * 0.06); c.lineTo((x + 1) * ts, y * ts + ts * 0.06); }
-        if (G.cell(x, y + 1) !== '~') { c.moveTo(x * ts, (y + 1) * ts - ts * 0.06); c.lineTo((x + 1) * ts, (y + 1) * ts - ts * 0.06); }
-        if (G.cell(x - 1, y) !== '~') { c.moveTo(x * ts + ts * 0.06, y * ts); c.lineTo(x * ts + ts * 0.06, (y + 1) * ts); }
-        if (G.cell(x + 1, y) !== '~') { c.moveTo((x + 1) * ts - ts * 0.06, y * ts); c.lineTo((x + 1) * ts - ts * 0.06, (y + 1) * ts); }
-      }
-      c.globalAlpha = 0.5 + 0.2 * Math.sin(t * 1.5); c.stroke(); c.setLineDash([]);
       c.restore();
     }
     // Bodenplatten, offene Tür, Zielflagge
@@ -920,6 +911,35 @@
       }
     }
     // ---------- Panzer ----------
+    // Maus schaut oben aus der Luke (Draufsicht) – Fell je Spieler, Schal in Panzerfarbe
+    drawMouse(c, t, alpha, sc) {
+      const ts = this.ts, fur = t.pIdx === 1 ? '#dcb48e' : '#cfc7cc', furD = t.pIdx === 1 ? '#b98f68' : '#a59ea6', pink = '#f4a6b8';
+      const tm = this.time || 0, bob = Math.sin(tm * 3 + (t.pIdx || 0)) * 0.006 * ts;
+      c.save(); c.globalAlpha = alpha; c.translate(t.x * ts, t.y * ts); c.scale(sc, sc); c.rotate(t.ta); c.translate(-ts * 0.07 + bob, 0); c.scale(1.45, 1.45);
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(0, 0, ts * 0.085, 0, TAU); c.fill(); // Lukenrand
+      c.fillStyle = shade(t.color, -0.15); c.beginPath(); c.arc(-ts * 0.012, 0, ts * 0.075, 0, TAU); c.fill(); // Schal
+      for (const k of [-1, 1]) { // große runde Ohren
+        const wig = Math.sin(tm * 2.3 + k) * 0.04;
+        c.save(); c.translate(-ts * 0.035, k * ts * 0.07); c.rotate(wig);
+        c.fillStyle = furD; c.beginPath(); c.arc(0, 0, ts * 0.058, 0, TAU); c.fill();
+        c.fillStyle = fur; c.beginPath(); c.arc(0, 0, ts * 0.052, 0, TAU); c.fill();
+        c.fillStyle = pink; c.beginPath(); c.arc(ts * 0.006, k * ts * 0.004, ts * 0.034, 0, TAU); c.fill();
+        c.restore();
+      }
+      const hg = c.createRadialGradient(-ts * 0.02, -ts * 0.02, ts * 0.01, 0, 0, ts * 0.07);
+      hg.addColorStop(0, shade(fur, 0.25)); hg.addColorStop(1, furD);
+      c.fillStyle = hg; c.beginPath(); c.ellipse(ts * 0.01, 0, ts * 0.062, ts * 0.056, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,25,30,.55)'; c.lineWidth = Math.max(0.6, ts * 0.008); c.stroke(); // Kopf
+      c.fillStyle = fur; c.beginPath(); c.ellipse(ts * 0.06, 0, ts * 0.03, ts * 0.026, 0, 0, TAU); c.fill(); // Schnäuzchen
+      c.fillStyle = pink; c.beginPath(); c.arc(ts * 0.088, 0, ts * 0.011, 0, TAU); c.fill(); // Nase
+      const blink = (tm + (t.pIdx || 0) * 1.3) % 3.4 < 0.12;
+      for (const k of [-1, 1]) {
+        c.fillStyle = '#140d14'; c.beginPath(); c.ellipse(ts * 0.035, k * ts * 0.026, ts * 0.013, blink ? ts * 0.003 : ts * 0.012, 0, 0, TAU); c.fill();
+        if (!blink) { c.fillStyle = '#fff'; c.beginPath(); c.arc(ts * 0.039, k * ts * 0.026 - ts * 0.004, ts * 0.0045, 0, TAU); c.fill(); }
+        c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.5, ts * 0.005);
+        for (const w of [-0.3, 0.3]) { c.beginPath(); c.moveTo(ts * 0.075, k * ts * 0.012); c.lineTo(ts * 0.12, k * ts * (0.04 + w * 0.04)); c.stroke(); }
+      }
+      c.restore();
+    }
     drawTank(c, t, alpha) {
       const ts = this.ts;
       c.save();
@@ -995,6 +1015,7 @@
       c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-ts * 0.07, -ts * 0.1, ts * 0.08, ts * 0.04, -0.5, 0, TAU); c.fill();
       if (t.T && t.T.accent) { c.fillStyle = t.T.accent; c.beginPath(); c.arc(-ts * 0.05, 0, ts * 0.045, 0, TAU); c.fill(); }
       c.restore();
+      if (t.team === 'p' && t.color !== '#2b2724') this.drawMouse(c, t, alpha, sc);
       this.drawTankExtras(c, t, alpha, sc);
       if (t.T && t.T.crown) {
         c.save(); c.globalAlpha = alpha; c.translate(t.x * ts, (t.y - 0.05) * ts);
