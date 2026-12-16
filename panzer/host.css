@@ -311,3 +311,24 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 @keyframes shshake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .card-ov.shop .pm-help { margin-top: 10px; }
 .still .sh-face svg { animation: none; }
+/* ---------- Gespräche ---------- */
+.talk { position: fixed; right: 2.2vw; bottom: 6vh; z-index: 6; width: min(640px, 48vw); pointer-events: none; }
+.tk-box { display: flex; align-items: flex-end; gap: 0; animation: tkin .45s cubic-bezier(.2,.9,.3,1.25) both; }
+@keyframes tkin { from { opacity: 0; transform: translateX(40px) scale(.94); } }
+.tk-face { flex: none; position: relative; z-index: 2; margin-right: -14px; margin-bottom: -8px; width: 132px; height: 132px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--tc) 55%, white 30%), color-mix(in srgb, var(--tc) 70%, black 30%)); border: 4px solid #fff; box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 30px color-mix(in srgb, var(--tc) 45%, transparent); overflow: hidden; }
+.tk-face svg { transform: translateY(8px); animation: tkbob 1.6s ease-in-out infinite; }
+.talk.typing .tk-face svg { animation: tktalk .18s ease-in-out infinite alternate; }
+@keyframes tkbob { 50% { transform: translateY(5px) rotate(-2deg); } }
+@keyframes tktalk { to { transform: translateY(5px) scale(1.03, .97); } }
+.tk-bub { position: relative; flex: 1; min-width: 0; padding: 16px 22px 12px 34px; border-radius: 26px; background: linear-gradient(180deg, #fffdf6, #f4ecd8); color: #2b2117; box-shadow: 0 14px 40px rgba(0,0,0,.5), inset 0 -4px 0 rgba(0,0,0,.06); border: 3px solid color-mix(in srgb, var(--tc) 75%, white 10%); }
+.tk-name { position: absolute; top: -18px; left: 28px; padding: 3px 16px; border-radius: 999px; background: var(--tc); color: #fff; font-weight: 900; font-size: 1.05em; letter-spacing: .02em; box-shadow: 0 4px 12px rgba(0,0,0,.3); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.tk-text { font-size: clamp(1.1em, 2.1vw, 1.45em); font-weight: 700; line-height: 1.32; min-height: 2.7em; margin-top: 6px; }
+.tk-rest { visibility: hidden; }
+.tk-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; color: #7a6a55; font-weight: 800; font-size: .95em; }
+.tk-dots { display: flex; gap: 5px; } .tk-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.15); } .tk-dots i.old { background: rgba(0,0,0,.35); } .tk-dots i.on { background: var(--tc); transform: scale(1.3); }
+.tk-next { display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .2s; }
+.talk:not(.typing) .tk-next { opacity: 1; animation: tknext 1s ease-in-out infinite; }
+@keyframes tknext { 50% { transform: translateX(4px); } }
+.tk-box.tk-foe .tk-bub { background: linear-gradient(180deg, #2a1d1a, #1a1110); color: #ffe2cc; }
+.tk-box.tk-foe .tk-foot { color: #c9a58a; }
+@media (max-width: 800px) { .talk { width: 92vw; right: 4vw; } .tk-face { width: 96px; height: 96px; } }

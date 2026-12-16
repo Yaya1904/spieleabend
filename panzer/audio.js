@@ -249,6 +249,8 @@ window.TankAudio = (() => {
     cheese() { const f = 1500 + Math.random() * 300; tone(f, 0.06, { to: f * 1.6, type: 'sine', vol: 0.1 }); tone(f * 2, 0.08, { type: 'triangle', vol: 0.04, at: 0.04 }); },
     cheesebig() { [79, 84, 88, 91].forEach((m, i) => tone(n(m + 12), 0.18, { type: 'sine', vol: 0.11, at: i * 0.06 })); fx.squeak(); },
     buy() { [84, 91].forEach((m, i) => tone(n(m + 12), 0.2, { type: 'triangle', vol: 0.12, at: i * 0.07 })); noise(0.12, { filter: 'highpass', freq: 6000, vol: 0.08, at: 0.12 }); setTimeout(() => fx.squeak(), 180); },
+    patter() { noise(0.025, { filter: 'bandpass', freq: 3200 + Math.random() * 900, q: 2, vol: 0.07 }); },
+    alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
     nope() { tone(420, 0.09, { to: 300, type: 'triangle', vol: 0.12 }); tone(330, 0.12, { to: 240, type: 'triangle', vol: 0.12, at: 0.1 }); },
     charge() { tone(330, 0.12, { to: 520, type: 'triangle', vol: 0.12 }); },
     chargeoff() { tone(520, 0.15, { to: 200, type: 'triangle', vol: 0.1 }); },
@@ -639,6 +641,30 @@ window.TankAudio = (() => {
     select() { fx.select(); J('glock', 96, 0, 0.4, 0.15); },
     upgrade() { [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { J('harp', m, i * 0.06, 0.9, 0.5); J('glock', m + 24, i * 0.06, 0.9, 0.2); }); [60, 64, 67].forEach((m) => J('horn', m, 0.45, 1.2, 0.35)); H('crash_2', 0.45, 0.35); },
   };
+  // Brabbel-Stimmen (eigene Umsetzung): pro Silbe ein kurzer Ton mit Vokal-Formant
+  const VOICES = {
+    kruemel: { f: 640, sp: 0.35, type: 'triangle', vol: 0.16, glide: 1.12, len: 0.075 },
+    flocke: { f: 500, sp: 0.3, type: 'square', vol: 0.07, glide: 0.92, len: 0.07 },
+    kitz: { f: 860, sp: 0.4, type: 'sine', vol: 0.18, glide: 1.2, len: 0.08 },
+    mama: { f: 370, sp: 0.25, type: 'triangle', vol: 0.17, glide: 1.03, len: 0.09 },
+    baron: { f: 135, sp: 0.3, type: 'sawtooth', vol: 0.09, glide: 0.85, len: 0.095 },
+    fuchs: { f: 210, sp: 0.4, type: 'sawtooth', vol: 0.07, glide: 1.15, len: 0.08 },
+    robo: { f: 180, sp: 0.1, type: 'square', vol: 0.05, glide: 1, len: 0.06 },
+  };
+  const FORMANT = { a: [800, 1200], e: [500, 1900], i: [320, 2400], o: [500, 900], u: [350, 800], 'ä': [650, 1700], 'ö': [450, 1500], 'ü': [320, 1800], y: [320, 2000] };
+  function blip(voice, ch, k) {
+    if (!ctx) return; const V = VOICES[voice]; if (!V) return;
+    ch = (ch || 'a').toLowerCase();
+    const code = ch.charCodeAt(0) || 97, vow = FORMANT[ch] || FORMANT['aeiou'[code % 5]];
+    const t0 = ctx.currentTime, f = V.f * (1 + ((code * 37 + (k || 0) * 13) % 100) / 100 * V.sp - V.sp / 2);
+    const o = ctx.createOscillator(), g = ctx.createGain(), b1 = ctx.createBiquadFilter(), b2 = ctx.createBiquadFilter(), mix = ctx.createGain();
+    o.type = V.type; o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * V.glide, t0 + V.len);
+    b1.type = 'bandpass'; b1.frequency.value = vow[0]; b1.Q.value = 5; b2.type = 'bandpass'; b2.frequency.value = vow[1]; b2.Q.value = 6;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(V.vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + V.len);
+    mix.gain.value = 3.2; o.connect(b1); o.connect(b2); b1.connect(mix); b2.connect(mix);
+    const dry = ctx.createGain(); dry.gain.value = 0.35; o.connect(dry); dry.connect(g); mix.connect(g); g.connect(sfxBus);
+    o.start(t0); o.stop(t0 + V.len + 0.03);
+  }
   // Klangsteine: fünf Töne einer Pentatonik
   const TONE_MIDI = { 3: 72, 4: 74, 5: 76, 6: 79, 7: 81 };
   function toneNote(nn, wrong) {
@@ -680,6 +706,7 @@ window.TankAudio = (() => {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
     missile(n, c) { try { missile(n, c); } catch (e) {} },
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
+    blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },
     play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
     get ready() { return loaded; },
