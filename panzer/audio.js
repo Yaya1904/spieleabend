@@ -251,6 +251,8 @@ window.TankAudio = (() => {
     buy() { [84, 91].forEach((m, i) => tone(n(m + 12), 0.2, { type: 'triangle', vol: 0.12, at: i * 0.07 })); noise(0.12, { filter: 'highpass', freq: 6000, vol: 0.08, at: 0.12 }); setTimeout(() => fx.squeak(), 180); },
     patter() { noise(0.025, { filter: 'bandpass', freq: 3200 + Math.random() * 900, q: 2, vol: 0.07 }); },
     alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
+    avwarn() { noise(1.1, { filter: 'lowpass', freq: 220, to: 600, vol: 0.35, attack: 0.3 }); tone(60, 1, { to: 45, vol: 0.2 }); },
+    snowpuff() { noise(0.35, { filter: 'highpass', freq: 1800, vol: 0.18 }); noise(0.25, { filter: 'lowpass', freq: 500, vol: 0.2 }); },
     nope() { tone(420, 0.09, { to: 300, type: 'triangle', vol: 0.12 }); tone(330, 0.12, { to: 240, type: 'triangle', vol: 0.12, at: 0.1 }); },
     charge() { tone(330, 0.12, { to: 520, type: 'triangle', vol: 0.12 }); },
     chargeoff() { tone(520, 0.15, { to: 200, type: 'triangle', vol: 0.1 }); },

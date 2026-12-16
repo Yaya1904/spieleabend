@@ -172,7 +172,67 @@
         '#.....Y....#.....##..p.....#',
         '#..........................#',
         '############################'] },
-    { name: 'Vor der Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+    { name: 'Bergfuß', theme: 'mountain', chapter: 'Kapitel 2 · Der Bergpass', newFoe: 'ritter', tip: 'Lawinen! Ein roter Streifen warnt: Gleich rollt eine Schneekugel herunter. Ausweichen – oder mit einem Schuss zerplatzen lassen.',
+      map: [
+        '############################',
+        '#....^.......^.......^.....#',
+        '#..........................#',
+        '#..RR......w.......RR......#',
+        '#..........w...............#',
+        '#.1.....a.....g......a.....E',
+        '#.2....................n...E',
+        '#.........RR......w........#',
+        '#....g.............w.......#',
+        '#..........................#',
+        '#......b.........b.........#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Lawinenhang', theme: 'mountain', aval: { every: [1.8, 3.2] }, tip: 'Lockt die Gegner unter die Lawinen – Schneekugeln zermalmen auch sie!',
+      map: [
+        '##############################',
+        '#..^....^....^....^....^.....#',
+        '#............................#',
+        '#..bb....ww....bb....ww......#',
+        '#............................#',
+        '#.1....o.........m.......o...E',
+        '#.2..........................E',
+        '#......ww....bb.....ww.......#',
+        '#.........f..........h.......#',
+        '#............................#',
+        '#....RR.........RR.......RR..#',
+        '#............................#',
+        '##############################'] },
+    { name: 'Seilbahn', theme: 'mountain', gondola: { y: 5, x0: 10, x1: 15, w: 3, h: 2, speed: 1.4, wait: 3 }, tip: 'Über die Schlucht kommt ihr nur mit der Gondel. Schüsse fliegen über die Schlucht – erledigt die Gegner drüben zuerst.',
+      map: [
+        '############################',
+        '#.........~~~~~~~~.........#',
+        '#.........~~~~~~~~...q.....#',
+        '#..1......~~~~~~~~.........#',
+        '#..2......~~~~~~~~....h....#',
+        '#.........~~~~~~~~.........E',
+        '#.........~~~~~~~~.........E',
+        '#....b....~~~~~~~~..c......#',
+        '#.........~~~~~~~~.........#',
+        '#...RR....~~~~~~~~....n....#',
+        '#.........~~~~~~~~.........#',
+        '#.........~~~~~~~~.........#',
+        '############################'] },
+    { name: 'Gipfel', theme: 'mountain', midboss: true, aval: { every: [3.5, 5] }, tip: 'Graf Rotpelz ist in seinem Robo-Anzug unverwundbar. Wenn er rammt, springt zur Seite – kracht er gegen eine Wand, klappt die Kuppel auf. Dann schnell treffen! Auch EMP und Lawinen helfen.',
+      map: [
+        '############################',
+        '#....^..............^......#',
+        '#..........................#',
+        '#...RR..............RR.....#',
+        '#..........................#',
+        '#.1........................E',
+        '#.2...........Q............E',
+        '#..........................#',
+        '#.....##............##.....#',
+        '#..........................#',
+        '#...RR..............RR.....#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Vor der Burg', chapter: 'Kapitel 3 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
       map: [
         '############################',
         '#..........................#',
@@ -220,6 +280,7 @@
         '############################'] },
   ];
   ROOMS.forEach((r) => { if (!r.boss && !r.mode) r.mode = 'exit'; });
+  ROOMS[0].chapter = 'Kapitel 1 · Der Zauberwald';
   ROOMS[6].mode = 'goal';
   // ---------- Die zwei Mäuse ----------
   const MICE = [
@@ -272,13 +333,18 @@
       end: [['f', 'Da! Unsere Panzer! Die Schrauber haben sie sogar repariert.'], ['k', 'Und alles, was wir eingebaut haben, ist noch dran. Einsteigen!']] },
     'Schrauberwerkstatt': { start: [['f', 'Oha. Die Schrauber haben gemerkt, dass wir unsere Panzer zurückgeholt haben.'], ['k', 'Die reparieren sich gegenseitig. Wir schalten die Schrauber zuerst aus.']] },
     'Nebelwald': { start: [['k', 'Ich sehe kaum etwas. Achte auf die Spuren am Boden.'], ['f', 'Unsichtbare Panzer? Gruselig … Halt mal kurz meine Pfote.']] },
+    'Bergfuß': { start: [['k', 'Brrr! Der Baron ist über den Bergpass geflohen.'], ['f', 'Hörst du das Grollen? Da oben löst sich Schnee!'], ['k', 'Ein roter Streifen heißt: Gleich rollt eine Lawine. Ein Schuss lässt sie zerplatzen.']] },
+    'Lawinenhang': { start: [['f', 'Noch mehr Lawinen!'], ['k', 'Vielleicht können wir die Gegner da reinlocken …'], ['f', 'Du bist ganz schön gerissen, Krümel. Gefällt mir!']] },
+    'Seilbahn': { start: [['k', 'Eine Schlucht! Da kommen wir nur mit der Gondel rüber.'], ['f', 'Erst die Gegner drüben erledigen. Schüsse fliegen über die Schlucht!'], ['k', 'Und dann alle beide rauf auf die Gondel.']] },
+    'Gipfel': { start: [['r', 'Zwei Mäuse? Wie appetitlich! Mein Robo-Anzug zerquetscht euch!'], ['f', 'Ein Fuchs in einer Blechdose!'], ['k', 'Seine Kuppel ist zu. Aber wenn er gegen eine Wand kracht, klappt sie auf!']],
+      end: [['f', 'Hihi, der schwebt am Fallschirm davon und schimpft!'], ['k', 'Von hier oben sieht man die Burg vom Baron. Da hinunter!']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 13];
+  const CHECKPOINTS = [0, 4, 8, 11, 15];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;

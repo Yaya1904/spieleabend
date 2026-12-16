@@ -332,3 +332,11 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .tk-box.tk-foe .tk-bub { background: linear-gradient(180deg, #2a1d1a, #1a1110); color: #ffe2cc; }
 .tk-box.tk-foe .tk-foot { color: #c9a58a; }
 @media (max-width: 800px) { .talk { width: 92vw; right: 4vw; } .tk-face { width: 96px; height: 96px; } }
+/* ---------- Kapitel-Titel ---------- */
+.chap { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(ellipse at center, rgba(8,10,24,.78), rgba(8,10,24,.25) 70%, transparent); }
+.chap.go { animation: chfade 3s ease both; }
+.ch-k { color: #b9a7ff; font-weight: 900; letter-spacing: .35em; text-transform: uppercase; font-size: clamp(1em, 2.2vw, 1.5em); text-shadow: 0 0 20px rgba(160,130,255,.7); }
+.ch-t { color: #fff; font-weight: 900; font-size: clamp(2.6em, 7vw, 5.4em); letter-spacing: .02em; text-shadow: 0 6px 40px rgba(120,90,255,.6), 0 2px 0 rgba(0,0,0,.4); }
+.chap.go .ch-k { animation: chin 1s .1s cubic-bezier(.2,.9,.3,1) both; } .chap.go .ch-t { animation: chin 1.1s .35s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes chfade { 0% { opacity: 0; } 12% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes chin { from { opacity: 0; transform: translateY(18px) scale(.96); letter-spacing: .6em; } }

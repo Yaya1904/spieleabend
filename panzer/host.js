@@ -119,7 +119,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'rotpelz', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -339,7 +339,7 @@
     if (S.mGift) setTimeout(() => { if (S.level === lv && S.mode === 'arcade') toast('🚀 <b>Neue Rakete!</b> <b>L1</b> 2 Sekunden halten – fliegt durch Wände.', 'perk'); }, 2700);
   }
   // ---------- Spielablauf: Story ----------
-  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall' };
+  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow' };
   function startStory(room, sv) {
     if (!S.players.length) return;
     S.mode = 'story';
@@ -356,11 +356,23 @@
   function startRoom(r) {
     S.mode = 'story'; S.room = r;
     const R = ST.ROOMS[r], { lo, abil } = ST.loadoutFor(r);
-    beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss ? 'boss' : SONG_FOR[R.theme] || 'rug');
+    beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug');
     saveStory();
     S.talked = S.talked || {};
     const tk = ST.TALK[R.name];
-    if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk) talk(tk.start); }, S.sliding ? 1250 : 500); }
+    let wait = S.sliding ? 1250 : 500;
+    if (R.chapter && !S.talked[r + 'c']) { S.talked[r + 'c'] = 1; showChapter(R.chapter, wait); wait += 3200; }
+    if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk) talk(tk.start); }, wait); }
+  }
+  // Kapitel-Titel: groß, kinoartig, blendet von selbst aus
+  function showChapter(txt, delay) {
+    const [a, b] = txt.split(' · ');
+    S.chapterUntil = performance.now() + delay + 3000;
+    setTimeout(() => {
+      const el = $('chap'); el.innerHTML = `<div class="ch-k">${esc(a)}</div><div class="ch-t">${esc(b || '')}</div>`;
+      el.classList.remove('hidden', 'go'); void el.offsetWidth; el.classList.add('go'); A.play('upgrade');
+      setTimeout(() => el.classList.add('hidden'), 3000); renderAll();
+    }, delay);
   }
   function playCut(which) {
     S.phase = 'cut'; S.cutWhich = which; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
@@ -486,6 +498,7 @@
   const WHO = {
     k: { name: () => ST.MICE[0].name, voice: 'kruemel', face: (z) => mouseFace(0, z), col: () => pc(0), p: 0 },
     f: { name: () => ST.MICE[1].name, voice: 'flocke', face: (z) => mouseFace(1, z), col: () => pc(1), p: 1 },
+    r: { name: () => 'Graf Rotpelz', voice: 'fuchs', face: (z) => foxFace(z), col: () => '#d9642a', dark: true },
     b: { name: () => 'Baron Krawall', voice: 'baron', face: (z) => baronFace(z), col: () => '#d8452f', dark: true },
     m: { name: () => 'Mama Reh', voice: 'mama', face: (z) => deerFace(z, false), col: () => '#c8874a' },
     p: { name: () => 'Pünktchen', voice: 'kitz', face: (z) => deerFace(z, true), col: () => '#e9a36a' },
@@ -531,6 +544,9 @@
   function baronFace(sz) {
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><path d="M14 30q0-20 18-20t18 20z" fill="#3b3f4a"/><rect x="30" y="2" width="4" height="10" rx="2" fill="#c9a23a"/><circle cx="32" cy="3" r="3" fill="#e8c252"/><rect x="12" y="27" width="40" height="5" rx="2" fill="#c9a23a"/><ellipse cx="32" cy="42" rx="16" ry="15" fill="#f0c3a0"/><circle cx="19" cy="46" r="4" fill="#e89a86" opacity=".6"/><circle cx="45" cy="46" r="4" fill="#e89a86" opacity=".6"/><path d="M20 36l8 2M44 36l-8 2" stroke="#3a2418" stroke-width="2.5" stroke-linecap="round"/><circle cx="25" cy="40" r="2.4" fill="#1d1620"/><circle cx="39" cy="40" r="5" fill="rgba(220,240,255,.5)" stroke="#c9a23a" stroke-width="1.6"/><circle cx="39" cy="40" r="2.2" fill="#1d1620"/><path d="M39 45q2 8 4 14" stroke="#c9a23a" stroke-width="1" fill="none"/><path d="M32 46q-8-3-16 2q6 3 16-1q10 4 16 1q-8-5-16-2z" fill="#5a3522"/><path d="M27 53q5 3 10 0" stroke="#7a3a30" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
   }
+  function foxFace(sz) {
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M14 12l8 18-12 2z" fill="#e07a2e"/><path d="M50 12l-8 18 12 2z" fill="#e07a2e"/><path d="M16 17l5 11-7 1z" fill="#2a2024"/><path d="M48 17l-5 11 7 1z" fill="#2a2024"/><ellipse cx="32" cy="36" rx="18" ry="15" fill="#e07a2e"/><path d="M18 40q14 18 28 0q-14 6-28 0z" fill="#fff1dc"/><circle cx="32" cy="47" r="3" fill="#1d1620"/><ellipse cx="24.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(15 24.5 33)"/><ellipse cx="39.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(-15 39.5 33)"/><path d="M19 28l10 3M45 28l-10 3" stroke="#7a3a18" stroke-width="2.4" stroke-linecap="round"/><path d="M27 52q5 2 10-1" stroke="#5a2a10" stroke-width="1.6" fill="none"/><ellipse cx="20" cy="18" rx="7" ry="3" fill="rgba(255,255,255,.5)" transform="rotate(-35 20 18)"/></svg>`;
+  }
   function deerFace(sz, kid) {
     const f = kid ? '#d99a5e' : '#b9773f';
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><ellipse cx="13" cy="20" rx="9" ry="5" transform="rotate(-30 13 20)" fill="${f}"/><ellipse cx="13" cy="20" rx="5.5" ry="2.6" transform="rotate(-30 13 20)" fill="#f2c5b6"/><ellipse cx="51" cy="20" rx="9" ry="5" transform="rotate(30 51 20)" fill="${f}"/><ellipse cx="51" cy="20" rx="5.5" ry="2.6" transform="rotate(30 51 20)" fill="#f2c5b6"/><ellipse cx="32" cy="34" rx="17" ry="18" fill="${f}"/><ellipse cx="32" cy="47" rx="10" ry="8" fill="#f3e0c8"/><ellipse cx="32" cy="43" rx="3.6" ry="2.6" fill="#2a1a14"/><ellipse cx="24" cy="32" rx="4" ry="5" fill="#1d1620"/><ellipse cx="40" cy="32" rx="4" ry="5" fill="#1d1620"/><circle cx="25.4" cy="30" r="1.6" fill="#fff"/><circle cx="41.4" cy="30" r="1.6" fill="#fff"/>${kid ? '<circle cx="22" cy="20" r="1.8" fill="#fff6e8"/><circle cx="29" cy="18" r="1.5" fill="#fff6e8"/><circle cx="40" cy="20" r="1.8" fill="#fff6e8"/><circle cx="35" cy="24" r="1.3" fill="#fff6e8"/><rect x="18" y="13" width="28" height="5" rx="2.5" fill="#fff" opacity=".95"/><path d="M30 13v5M34 13v5" stroke="#e5484d" stroke-width="1.4"/>' : ''}<path d="M28 50q4 3 8 0" stroke="#5a3a30" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -540,7 +556,7 @@
     const M = ST.MICE[i] || ST.MICE[0], f = M.fur, sc = pc(i);
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="14" cy="18" r="12" fill="${f}"/><circle cx="14" cy="18" r="7.5" fill="#f4a9b8"/><circle cx="50" cy="18" r="12" fill="${f}"/><circle cx="50" cy="18" r="7.5" fill="#f4a9b8"/><ellipse cx="32" cy="37" rx="20" ry="18" fill="${f}"/><ellipse cx="25" cy="34" rx="4" ry="5" fill="#1d1620"/><ellipse cx="39" cy="34" rx="4" ry="5" fill="#1d1620"/><circle cx="26.3" cy="32.2" r="1.6" fill="#fff"/><circle cx="40.3" cy="32.2" r="1.6" fill="#fff"/><ellipse cx="32" cy="42" rx="3" ry="2.2" fill="#e56f8d"/><circle cx="20" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><circle cx="44" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><path d="M29 45.5q3 2.5 6 0" stroke="#5a3a40" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 52q18 10 36 0l-2 6q-16 7-32 0z" fill="${sc}"/></svg>`;
   }
-  const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
+  const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss || ST.ROOMS[S.room].midboss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
   function phaseTick(dt) {
     if (S.paused) return;
     S.phaseT += dt;
@@ -603,7 +619,7 @@
     S.phase = 'clear'; S.phaseT = 0;
     if (S.mode === 'story') {
       S.extra = false;
-      commitCheese(ST.ROOMS[S.room].boss ? ST.CHEESE.boss : ST.CHEESE.room);
+      commitCheese(ST.ROOMS[S.room].boss || ST.ROOMS[S.room].midboss ? ST.CHEESE.boss : ST.CHEESE.room);
       if (!ST.ROOMS[S.room].boss) { S.room++; saveStory(); S.room--; }
     } else {
       S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
@@ -738,7 +754,7 @@
     const o = $('overlay');
     let h = '';
     const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
-    if (S.sliding || (S.talk && !S.paused)) { o.classList.add('hidden'); return; }
+    if (S.sliding || (S.talk && !S.paused) || (S.chapterUntil && performance.now() < S.chapterUntil && S.phase === 'intro' && !S.paused)) { o.classList.add('hidden'); if (S.chapterUntil && performance.now() < S.chapterUntil) setTimeout(renderAll, 250); return; }
     if (S.paused && pauseMenu.page()) {
       h = `<div class="card-ov pause">${S.pauseWhy ? `<div class="why">🎮 ${esc(S.pauseWhy)}</div>` : ''}${menuHtml(pauseMenu)}</div>`;
     } else if (S.phase === 'intro' && game) {
@@ -746,10 +762,10 @@
       for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${L.newFoe === t ? 'new' : ''}" style="--d:${k * 70}ms">${L.newFoe === t ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
       const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
-      const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
+      const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : L.midboss ? ' · Bosskampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
       const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(S.pendingUp.desc)}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
-      if (S.count >= 4 && L.boss) {
+      if (S.count >= 4 && (L.boss || L.midboss)) {
         const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
         const B = E.TYPES[bt];
         h = `<div class="card-ov intro boss">${head}<h1>${esc(L.name)}</h1>
@@ -761,7 +777,7 @@
       const rows = S.players.map((p, i) => `<div class="res" style="--pc:${pc(i)}"><b>${esc(p.name)}</b><span>${S.lk[i] || 0} ${S.lk[i] === 1 ? 'Abschuss' : 'Abschüsse'}</span></div>`).join('');
       const other = S.ok ? `<p class="muted">+${S.ok} durch Fässer, Feuer oder eigene Querschläger der Gegner</p>` : '';
       const nextW = S.extra ? WORLDS[worldOf(S.level + 1)] : null;
-      h = `<div class="card-ov clear"><h1>${story ? (L.boss ? 'Baron Krawall ist besiegt!' : 'Raum geschafft!') : 'Mission geschafft!'}</h1><div class="resrow">${rows}</div>${other}${S.extra ? `<div class="extra">♥ +1 Extra-Leben!</div><p>Nächste Welt: <b>${esc(nextW.name)}</b></p>` : ''}${story && !L.boss ? '<p class="muted">💾 Gespeichert</p>' : ''}</div>`;
+      h = `<div class="card-ov clear"><h1>${story ? (L.boss ? 'Baron Krawall ist besiegt!' : L.midboss ? 'Boss besiegt!' : 'Raum geschafft!') : 'Mission geschafft!'}</h1><div class="resrow">${rows}</div>${other}${S.extra ? `<div class="extra">♥ +1 Extra-Leben!</div><p>Nächste Welt: <b>${esc(nextW.name)}</b></p>` : ''}${story && !L.boss ? '<p class="muted">💾 Gespeichert</p>' : ''}</div>`;
     } else if (S.phase === 'shop' && S.shop) {
       h = shopHtml();
     } else if (S.phase === 'upgrade' && S.upgrade) {
@@ -921,6 +937,14 @@
         case 'mine': A.play('mine'); hudDirty = true; break;
         case 'armed': A.play('armed'); break;
         case 'crate': A.play('crate'); break;
+        case 'avwarn': A.play('avwarn'); break;
+        case 'snowpuff': A.play('snowpuff'); break;
+        case 'dashwarn': A.play('charge'); break;
+        case 'dash': A.play('mlaunch'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
+        case 'bonk': A.play('clang'); A.play('stun'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
+        case 'eject': { const txt = 'Grrr! Das zahle ich euch heim, ihr Nager!'; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip('fuchs', ch, k); }, 32); break; }
+        case 'gondola': A.play('ring'); break;
+        case 'gondolastop': A.play('crate'); break;
         case 'step': A.play(ev.n % 7 === 0 ? 'squeak' : 'patter'); break;
         case 'caught': A.play('alarm'); S.players.forEach((p, k) => rumble(k, 0.6, 0.8, 300)); break;
         case 'treefall': A.play('barrel'); toast('🔥 <b>Das Feuer kommt auch von rechts!</b> Der Weg ist versperrt …', 'perk'); break;
@@ -1066,7 +1090,7 @@
         else if (S.paused && (down(0) || down(14) || down(15))) renderAll();
         continue;
       }
-      if (ph === 'intro' && !S.ready && (down(0) || down(7) || down(5))) { goReady(); continue; }
+      if (ph === 'intro' && !S.ready && (down(0) || down(7) || down(5))) { if (!(S.chapterUntil && performance.now() < S.chapterUntil)) goReady(); continue; }
       if (down(9)) { openPause(); continue; }
       if (!game || i >= game.players.length) continue;
       const ax = gp.axes || [];
