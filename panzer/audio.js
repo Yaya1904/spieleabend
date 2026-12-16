@@ -254,6 +254,9 @@ window.TankAudio = (() => {
     avwarn() { noise(1.1, { filter: 'lowpass', freq: 220, to: 600, vol: 0.35, attack: 0.3 }); tone(60, 1, { to: 45, vol: 0.2 }); },
     snowpuff() { noise(0.35, { filter: 'highpass', freq: 1800, vol: 0.18 }); noise(0.25, { filter: 'lowpass', freq: 500, vol: 0.2 }); },
     splash() { noise(0.4, { filter: 'bandpass', freq: 900, to: 300, vol: 0.22 }); tone(240, 0.12, { to: 520, type: 'sine', vol: 0.1 }); tone(300, 0.1, { to: 700, type: 'sine', vol: 0.08, at: 0.08 }); },
+    lantern() { noise(0.5, { filter: 'bandpass', freq: 1400, to: 500, vol: 0.18 }); tone(523, 0.5, { type: 'sine', vol: 0.1 }); tone(784, 0.6, { type: 'sine', vol: 0.08, at: 0.12 }); },
+    hoot() { tone(392, 0.35, { to: 330, type: 'sine', vol: 0.18 }); tone(370, 0.55, { to: 300, type: 'sine', vol: 0.18, at: 0.45 }); },
+    hiss() { noise(0.45, { filter: 'highpass', freq: 2500, vol: 0.2 }); tone(160, 0.3, { to: 90, type: 'triangle', vol: 0.1 }); },
     croak() { tone(110, 0.16, { to: 85, type: 'sawtooth', vol: 0.09 }); tone(105, 0.14, { to: 80, type: 'sawtooth', vol: 0.08, at: 0.2 }); },
     pumpdown() { tone(180, 0.9, { to: 40, type: 'sawtooth', vol: 0.16 }); noise(0.6, { filter: 'lowpass', freq: 900, to: 150, vol: 0.25 }); },
     pumpup() { tone(60, 0.8, { to: 240, type: 'sawtooth', vol: 0.12 }); tone(120, 0.8, { to: 480, type: 'triangle', vol: 0.08 }); },
@@ -656,6 +659,7 @@ window.TankAudio = (() => {
     baron: { f: 135, sp: 0.3, type: 'sawtooth', vol: 0.09, glide: 0.85, len: 0.095 },
     fuchs: { f: 210, sp: 0.4, type: 'sawtooth', vol: 0.07, glide: 1.15, len: 0.08 },
     robo: { f: 180, sp: 0.1, type: 'square', vol: 0.05, glide: 1, len: 0.06 },
+    eule: { f: 330, sp: 0.12, type: 'sine', vol: 0.2, glide: 0.78, len: 0.13 },
     minister: { f: 160, sp: 0.18, type: 'square', vol: 0.055, glide: 0.9, len: 0.1 },
   };
   const FORMANT = { a: [800, 1200], e: [500, 1900], i: [320, 2400], o: [500, 900], u: [350, 800], 'ä': [650, 1700], 'ö': [450, 1500], 'ü': [320, 1800], y: [320, 2000] };

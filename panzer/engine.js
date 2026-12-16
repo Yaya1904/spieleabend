@@ -22,6 +22,8 @@
   const SHELL_R = 0.95, FRONT_ARC = 1.05;
   // Sumpf: Schlamm bremst, Schilf tarnt (bis man schießt oder ein Gegner ganz nah ist); Hochnase-Kuppel offen nach Pumpen-Ausfall
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
+  // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
+  const BEAM_LEN = 6.4, BEAM_ARC = 0.44, GLOW_R = 1.8, LANTERN_R = 3.6, OWL_HIT = 1.05, OWL_REST = 3.4;
   // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
   // kind 'item' = kommt ins Inventar und wird per Taste ausgelöst, 'buff' = wirkt sofort 15 s
   const PICKUPS = {
@@ -75,6 +77,8 @@
     kroete: { name: 'Schnappkröte', desc: 'Taucht im Wasser ab – nur treffbar, wenn sie auftaucht (EMP holt sie hoch)', color: '#5f8f3a', accent: '#e8d36b', swim: true, r: 0.36, speed: 0, turretSpeed: 3.2, maxB: 2, burst: 2, burstGap: 0.2, bounces: 1, bSpeed: SPD_N, cd: [0.5, 0.9], aim: 'direct', jitter: 0.06, bankTries: 2, mines: 0, dodge: 0 },
     pumpe: { name: 'Sumpfpumpe', desc: 'Schützt Minister Hochnase mit ihrem Kraftfeld', color: '#6b7a5a', accent: '#c9d2e0', pumpe: true, hp: 2, r: 0.4, speed: 0, turretSpeed: 1.4, maxB: 1, bounces: 1, bSpeed: SPD_N, cd: [3.2, 4.6], aim: 'direct', jitter: 0.12, mines: 0, dodge: 0, noDrop: true },
     hochnase: { boss: true, name: 'Minister Hochnase', desc: 'Im Stelzen-Roboter · drei Pumpen geben ihm ein Kraftfeld – Pumpen zerstören, dann ist die Kuppel offen', color: '#2c3a5a', accent: '#c9d2e0', dome: true, pilot: 'hochnase', pumps: true, hp: 18, r: 0.7, speed: 0.75, turretSpeed: 2.2, maxB: 8, bounces: 1, bSpeed: SPD_N, cd: [1.5, 2.3], aim: 'bank', jitter: 0.04, bankTries: 3, mines: 0, dodge: 0, wander: 'roam', lobEvery: [4.5, 6.5], special: { kind: 'spread', n: 3, every: 3 } },
+    schatten: { name: 'Schattenschleicher', desc: 'Schleicht nur im Dunkeln – Taschenlampe drauf, dann erstarrt er. Nicht berühren lassen!', color: '#3b2f5c', accent: '#c9a6ff', shade: true, r: 0.32, speed: 2.2, turretSpeed: 3, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [9, 9], aim: 'direct', jitter: 0, mines: 0, dodge: 0, wander: 'hunt' },
+    uhu: { boss: true, name: 'Uhu Unhold', desc: 'Eulen-Roboter · kreist über allem und stürzt sich herab – danach sitzt er benommen am Boden, dann ist die Kuppel offen', color: '#5a4a3a', accent: '#ffd34d', dome: true, pilot: 'eule', owl: true, hp: 18, r: 0.7, speed: 0, turretSpeed: 3, maxB: 9, bounces: 0, bSpeed: SPD_N * 1.1, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0, special: { kind: 'spread', n: 5, every: 2 } },
     flieger: { name: 'Propeller', desc: 'Fliegt über Mauern und wirft Bomben ab', color: '#ece4cf', accent: '#d6452f', fly: true, r: 0.4, speed: 2.3, turretSpeed: 0, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [2.2, 3.4], mines: 0, dodge: 0 },
   });
   // Endbosse: mehr Leben, größer, Spezialangriffe
@@ -89,7 +93,7 @@
     baron: { boss: true, name: 'Baron Krawall', desc: 'Der Bösewicht · Bomben, Flieger, Fächer & Feuerringe', color: '#4a3b6b', accent: '#e5484d', baron: true, hp: 30, r: 0.8, speed: 0.95, turretSpeed: 2.6, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.15, cd: [1.1, 1.7], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.2, dodge: 0.3, wander: 'hunt', lobEvery: [3.5, 5], special: { kind: 'spread', n: 5, every: 2 }, special2: { kind: 'ring', n: 10, every: 4, bounces: 1, speed: SPD_N }, summon: [['flieger', 'flieger'], ['mini', 'mini', 'flieger']] },
     drache: { boss: true, name: 'Blechdrache', desc: 'Großer Endboss · Feuerringe, Fächer, Minen', color: '#3f8f5a', accent: '#ffd34d', crown: true, hp: 22, r: 0.72, speed: 1.3, turretSpeed: 3.2, maxB: 18, bounces: 1, bSpeed: SPD_N * 1.3, cd: [0.9, 1.4], aim: 'bank', jitter: 0.01, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 12, every: 3, bounces: 1, speed: SPD_N * 1.1 }, special2: { kind: 'spread', n: 5, every: 2 } },
   });
-  const LETTER = { J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
+  const LETTER = { N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
     leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
@@ -141,7 +145,7 @@
       this.spawns = [];
       // Kartengröße aus der Mission
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
-      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
+      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
       this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = [];
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
@@ -153,12 +157,13 @@
           else if (c === 'U') { this.plates.push(y * W + x); c = '.'; }
           else if (c === '^') { this.avalSrc.push({ x: x + 0.5, y: y + 0.5 }); c = '.'; } // Lawine startet hier
           else if (c === '"') { this.grass.add(y * W + x); c = '.'; } // hohes Gras: Mäuse sind darin unsichtbar
+          else if (c === 'L') { this.lanterns.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, lit: !!level.lanternsLit }); } // Laterne: anschießen = Licht
           else if (c === '%') { this.mud.add(y * W + x); c = '.'; } // Schlamm: bremst
           else if (c === '$') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim ? '~' : '.'; } // Kröten sitzen im Wasser
-          this.grid.push('#b~wxETYVRz'.includes(c) ? c : '.');
+          this.grid.push('#b~wxETYVRzL'.includes(c) ? c : '.');
         }
       }
       // Missionsziel: alle besiegen (clear), Flagge erreichen (goal) oder durch die Tür (exit)
@@ -169,6 +174,7 @@
       if (this.tones.size && level.seq) this.puzzles.push({ kind: 'tones', seq: String(level.seq).split('').map(Number), pos: 0, demoT: 2.2, demo: -1, idle: 0, solved: false });
       if (this.plates.length) this.puzzles.push({ kind: 'plates', hold: 0, solved: false });
       if (this.switches.length) this.puzzles.push({ kind: 'switches', solved: false });
+      if (this.gates.length && this.lanterns.some((l) => !l.lit)) this.puzzles.push({ kind: 'lamps', solved: false });
       this.solvedAll = !this.puzzles.length;
       this.aval = this.avalSrc.length ? { srcs: this.avalSrc, every: (level.aval && level.aval.every) || [2.6, 4.2], t: 3 } : null;
       // Seilbahn: Gondel pendelt über die Schlucht, wer drauf steht, fährt mit
@@ -279,9 +285,9 @@
     solidT(tx, ty) { const c = this.cell(tx, ty); if (c === '~' && this.gondolas && this.gondolas.length && this.gondolaCover(tx, ty)) return false; return c !== '.' && c !== 'O'; }
     gondolaCover(tx, ty) { for (const g of this.gondolas) if (g.wait > 0 && tx >= Math.round(g.x) && tx < Math.round(g.x) + g.w && ty >= g.y && ty < g.y + g.h) return g; return null; }
     gondolaAt(x, y) { for (const g of this.gondolas) if (x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h) return g; return null; }
-    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z'; }
+    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z' || c === 'L'; }
     // Schuss bleibt stecken und löst etwas aus (Klangstein, Schalter)
-    sticky(tx, ty) { const c = this.cell(tx, ty); return c === 'T' || c === 'Y'; }
+    sticky(tx, ty) { const c = this.cell(tx, ty); return c === 'T' || c === 'Y' || c === 'L'; }
     // Zerbrechlich: Holzzaun oder goldene Extra-Kiste (je 2 Treffer)
     breakable(tx, ty) { const c = this.cell(tx, ty); return c === 'w' || c === 'x' || (c === 'b' && this.hidden.has(ty * W + tx)); }
     hitWall(x, y, owner) {
@@ -289,6 +295,12 @@
       const tx = Math.floor(x), ty = Math.floor(y);
       if (this.cell(tx, ty) === 'T') { const own = this.tanks.find((o) => o.id === owner); if (own && own.team === 'p') this.toneHit(ty * W + tx); return true; }
       if (this.cell(tx, ty) === 'Y') { this.events.push({ e: 'zap', x: tx + 0.5, y: ty + 0.5 }); return true; }
+      if (this.cell(tx, ty) === 'L') {
+        const ln = this.lanterns.find((l) => l.i === ty * W + tx), own = this.tanks.find((o) => o.id === owner) || (this.ownerP.has(owner) ? { team: 'p' } : null);
+        if (ln && !ln.lit && own && own.team === 'p') { ln.lit = true; this.events.push({ e: 'lantern', x: ln.x, y: ln.y }); }
+        else this.events.push({ e: 'wallhit', x: tx + 0.5, y: ty + 0.5 });
+        return true;
+      }
       if (!this.breakable(tx, ty)) return false;
       if (this.cell(tx, ty) === 'x') { this.explodeBarrel(tx, ty, owner); return true; }
       const i = ty * W + tx, hp = (this.whp.get(i) ?? 2) - 1;
@@ -505,7 +517,7 @@
       for (let i = 0; i < ts.length; i++) {
         const a = ts[i]; if (!a.alive) continue;
         for (let j = i + 1; j < ts.length; j++) {
-          const b = ts[j]; if (!b.alive || a.T && a.T.fly || b.T && b.T.fly) continue;
+          const b = ts[j]; if (!b.alive || a.T && a.T.fly || b.T && b.T.fly || a.air || b.air) continue;
           const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
           if (d >= min || d < 1e-6) continue;
           const push = (min - d);
@@ -762,8 +774,8 @@
       this.updateCheese(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
-        if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; continue; } // vom EMP betäubt
-        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else this.ai(t, dt);
+        if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
+        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else this.ai(t, dt);
       }
       this.updateShells(dt);
       for (const q of this.clusterQ) { q.t -= dt; if (q.t <= 0) { this.events.push({ e: 'blast', x: q.x, y: q.y, r: 1.15, small: true }); this.areaBlast(q.x, q.y, 1.15, q.owner, 'missile'); } }
@@ -1014,6 +1026,8 @@
           pz.on = on;
           if (need > 0 && on >= need) { pz.hold += dt; if (pz.hold > 0.6) { pz.solved = true; this.events.push({ e: 'solved', x: live[0].x, y: live[0].y }); this.checkSolved(); } }
           else pz.hold = 0;
+        } else if (pz.kind === 'lamps') {
+          if (this.lanterns.every((l) => l.lit)) { pz.solved = true; this.events.push({ e: 'solved', x: this.lanterns[0].x, y: this.lanterns[0].y }); this.checkSolved(); }
         } else if (pz.kind === 'switches') {
           if (this.switches.every((sw) => sw.on > 0)) { pz.solved = true; this.events.push({ e: 'solved', x: this.switches[0].x, y: this.switches[0].y }); this.checkSolved(); }
         }
@@ -1067,6 +1081,59 @@
       ai.upT -= dt;
       if (ai.upT <= 0 && !(ai.burst > 0)) { t.sub = true; ai.subT = this.r(2.2, 3.6); this.events.push({ e: 'splash', x: t.x, y: t.y }); return; }
       this.ai(t, dt);
+    }
+    // Taschenlampen: Steht (x,y) im Licht eines Spielers oder einer brennenden Laterne?
+    litAt(x, y, beamOnly) {
+      for (const l of this.lanterns) if (l.lit && Math.hypot(l.x - x, l.y - y) < LANTERN_R) return true;
+      for (const p of this.players) {
+        const t = p.tank; if (!t || !t.alive || t.mouse) continue;
+        const d = Math.hypot(x - t.x, y - t.y);
+        if (d < GLOW_R && !beamOnly) return true;
+        if (d < BEAM_LEN && Math.abs(adiff(Math.atan2(y - t.y, x - t.x), t.ta)) < BEAM_ARC) {
+          let clear = true; const n = Math.ceil(d / 0.25);
+          for (let k = 1; k < n; k++) { const f = k / n; if (this.solidBAt(t.x + (x - t.x) * f, t.y + (y - t.y) * f)) { clear = false; break; } }
+          if (clear) return true;
+        }
+      }
+      return false;
+    }
+    // Schattenschleicher: erstarrt im Licht, schleicht im Dunkeln auf die Spieler zu – Berührung kostet ein Leben
+    aiShade(t, dt) {
+      t.lit = this.litAt(t.x, t.y, true); // nur der Lichtkegel (und Laternen) hält ihn auf
+      if (this.time < 3 + (t.id % 3)) { t.moving = 0; return; } // kurz Zeit zum Umschauen am Anfang
+      if (t.lit) { t.moving = 0; t.vx = 0; t.vy = 0; return; }
+      this.ai(t, dt);
+      for (const o of this.tanks) if (o.alive && o.team === 'p' && Math.hypot(o.x - t.x, o.y - t.y) < o.r + t.r + 0.1) { this.kill(o, t.id, 'ram'); this.events.push({ e: 'shadegrab', x: t.x, y: t.y }); }
+    }
+    // Uhu Unhold: kreist über der Karte, markiert ein Ziel, stürzt herab und sitzt dann benommen am Boden (Kuppel offen)
+    aiOwl(t, dt) {
+      const ai = t.ai, D = this.D;
+      if (!ai.mode) { ai.mode = 'circle'; ai.ph = 0; ai.next = 5; t.air = true; }
+      t.air = true; t.cd -= dt;
+      const pl = this.nearestPlayer(t);
+      if (pl) { const a = Math.atan2(pl.y - t.y, pl.x - t.x); t.ta += clamp(adiff(a, t.ta), -t.T.turretSpeed * dt, t.T.turretSpeed * dt); }
+      const fly = (tx, ty, sp) => { const dx = tx - t.x, dy = ty - t.y, d = Math.hypot(dx, dy); if (d > 0.01) { const st = Math.min(d, sp * dt); t.x += dx / d * st; t.y += dy / d * st; t.a = Math.atan2(dy, dx); t.moving = st / dt; t.odo += st; } return d; };
+      if (ai.mode === 'circle') {
+        ai.ph += dt * 0.5;
+        fly(W / 2 + Math.cos(ai.ph) * (W * 0.34), H / 2 + Math.sin(ai.ph * 1.3) * (H * 0.3), 3.4 * D.speed);
+        if (pl && t.cd <= 0) { // Federfächer
+          const n = 3, a0 = t.ta;
+          for (let k = 0; k < n; k++) this.shoot(t, a0 + (k - (n - 1) / 2) * 0.28, k > 0);
+          t.cd = this.r(t.T.cd[0], t.T.cd[1]) * D.cd;
+        }
+        ai.next -= dt;
+        if (ai.next <= 0 && pl) { ai.mode = 'warn'; ai.warnT = 1.3; ai.tx = pl.x; ai.ty = pl.y; this.events.push({ e: 'owlwarn', x: pl.x, y: pl.y }); }
+      } else if (ai.mode === 'warn') {
+        ai.warnT -= dt; t.moving = 0;
+        if (ai.warnT <= 0) { ai.mode = 'dive'; this.events.push({ e: 'dash', x: t.x, y: t.y }); }
+      } else if (ai.mode === 'dive') {
+        if (fly(ai.tx, ai.ty, 9 * D.speed) < 0.15) {
+          ai.mode = 'circle'; ai.next = this.r(4.5, 6.5); t.air = false;
+          for (const o of this.tanks) if (o.alive && o.team === 'p' && Math.hypot(o.x - t.x, o.y - t.y) < OWL_HIT) this.kill(o, t.id, 'ram');
+          t.stunT = OWL_REST; t.dizzy = OWL_REST; ai.burst = 0;
+          this.events.push({ e: 'owlland', x: t.x, y: t.y });
+        }
+      }
     }
     // Minister Hochnase: Pumpen halten das Kraftfeld – alle kaputt = Kuppel offen, danach bauen sie sich neu auf
     aiPumps(t) {
@@ -1231,7 +1298,9 @@
       const tx = Math.floor(t.x), ty = Math.floor(t.y);
       const pl = this.nearestPlayer(t);
       let fn;
-      if (T.wander === 'hunt' && pl) {
+      if (T.shade && pl) { // Schattenschleicher will direkt hin
+        fn = (x, y) => Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y) < 0.9;
+      } else if (T.wander === 'hunt' && pl) {
         const want = this.r(3.5, 6.5);
         fn = (x, y) => { const d = Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y); return Math.abs(d - want) < 0.8 && this.rand() < 0.3; };
       } else if (T.wander === 'roam') {
@@ -1244,7 +1313,7 @@
         fn = (x, y) => Math.hypot(x - tx, y - ty) > want && this.rand() < 0.15;
       }
       ai.path = this.bfs(tx, ty, fn, 400) || this.bfs(tx, ty, (x, y) => this.rand() < 0.1, 60);
-      ai.repath = this.r(2.5, 4.5);
+      ai.repath = T.shade ? 0.8 : this.r(2.5, 4.5);
     }
     danger(t) {
       // Ausweichrichtung vor Geschossen und Minen
@@ -1411,7 +1480,7 @@
             t.shots++;
             for (const sp of [T.special, T.special2]) if (sp && t.shots % sp.every === 0) this.special(t, sp);
           }
-          t.cd = this.r(T.cd[0], T.cd[1]) * D.cd;
+          t.cd = this.r(T.cd[0], T.cd[1]) * D.cd * (this.level && this.level.theme === 'deepnight' ? 1.35 : 1); // nachts schießen Gegner seltener (man sieht sie ja kaum)
           ai.jit = this.r(-1, 1);
           ai.desired = null; ai.think = 0.15;
         }
@@ -1454,7 +1523,7 @@
     }
   }
 
-  const API = { Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
+  const API = { OWL_HIT, BEAM_LEN, BEAM_ARC, GLOW_R, LANTERN_R, Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
   Object.defineProperty(API, 'W', { get: () => W, enumerable: true });
   Object.defineProperty(API, 'H', { get: () => H, enumerable: true });
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
