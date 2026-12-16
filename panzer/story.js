@@ -4,6 +4,7 @@
 // 3–7 Klangsteine (Reihenfolge = seq)  U Bodenplatte (alle gleichzeitig besetzen)  Y Strom-Schalter (mit EMP treffen)
 // V Gitter (geht auf, wenn das Rätsel gelöst ist)  R Felsbrocken (nur der Bohrer kommt durch)
 // Gegner: n Ritter  m Plumpser  o Matrjoschka  s Schrauber  q Propeller  B Baron Krawall
+// Sumpf: " Schilf (tarnt)  % Schlamm (bremst)  J Schnappkröte  I Sumpfpumpe  M Minister Hochnase  $ Käselaib
 (function () {
   'use strict';
   const ROOMS = [
@@ -232,7 +233,67 @@
         '#...RR..............RR.....#',
         '#..........................#',
         '############################'] },
-    { name: 'Vor der Burg', chapter: 'Kapitel 3 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+    { name: 'Sumpfrand', chapter: 'Kapitel 3 · Der Nebelsumpf', theme: 'swamp', cameo: { from: [12, 6], to: [27.5, 6.5] }, tip: 'Im Schilf seid ihr getarnt: Gegner sehen euch erst, wenn ihr schießt oder sie ganz nah sind (Blatt-Symbol über dem Panzer). Schlamm bremst!',
+      map: [
+        '############################',
+        '#......""""....%%%.........#',
+        '#.1....""""....%%%....a....#',
+        '#.2....""""..........""""..#',
+        '#..............##....""""..#',
+        '#...%%%.....g..##..........E',
+        '#...%%%.............g......E',
+        '#...%%%..""""...~~~........#',
+        '#........""""...~~~...n....#',
+        '#..##....""""...~~~..""""..#',
+        '#..##..$.............""""..#',
+        '#.......a.......%%%.....r..#',
+        '############################'] },
+    { name: 'Krötenteich', theme: 'swamp', newFoe: 'kroete', tip: 'Schnappkröten tauchen ab und an anderer Stelle wieder auf. Treffen kann man sie nur, wenn sie oben sind – die EMP-Granate holt sie sofort hoch.',
+      map: [
+        '############################',
+        '#.....~~~~~~~~....~~~~~~...#',
+        '#.1...~~~J~~~~....~~J~~~...#',
+        '#.2...~~~~~~~~....~~~~~~...#',
+        '#......""""........""""....#',
+        '#..%%..""""..g.....""""....E',
+        '#..%%...........##.........E',
+        '#......~~~~~~~~...~~~~~~...#',
+        '#......~~~J~~~~...~~~~J~...#',
+        '#.$....~~~~~~~~...~~~~~~.a.#',
+        '#..........""""............#',
+        '#....a.....""""....%%%.....#',
+        '############################'] },
+    { name: 'Schilfmeer', theme: 'swamp', mode: 'goal', tip: 'Raketenwerfer bewachen den Sumpf! Schleicht im Schilf zur Zielflagge – ohne zu schießen, bleibt ihr unsichtbar. Beide müssen ankommen.',
+      map: [
+        '##############################',
+        '#..""""""....#....l...""""ZZ.#',
+        '#.1""""""....#........""""ZZ.#',
+        '#.2""""""""""""""....."""ZZ..#',
+        '#....""""""""""""""....""""..#',
+        '#....""""%%%%""""""c...""""..#',
+        '#....""""%%%%""""""".......""#',
+        '#........""""..........""""""#',
+        '#..a.....""""....##....""""""#',
+        '#........"""""""""""""."""".c#',
+        '#.....l..""""""""""""""""""..#',
+        '#$.......""""..........""""..#',
+        '##############################'] },
+    { name: 'Pumpwerk', theme: 'swamp', midboss: true, tip: 'Minister Hochnase sitzt in einem Kraftfeld. Zerstört alle drei Pumpen – dann ist seine Kuppel ein paar Sekunden offen. Danach bauen sich die Pumpen neu auf.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1....""""......I.........#',
+        '#.2....""""................#',
+        '#............##......%%%...#',
+        '#....##..............%%%...E',
+        '#....##.......M............E',
+        '#.......%%%................#',
+        '#.......%%%..##.....I......#',
+        '#..I.......................#',
+        '#......""""........""""....#',
+        '#......""""........""""..$.#',
+        '############################'] },
+    { name: 'Vor der Burg', chapter: 'Kapitel 4 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
       map: [
         '############################',
         '#..........................#',
@@ -338,13 +399,18 @@
     'Seilbahn': { start: [['k', 'Eine Schlucht! Da kommen wir nur mit der Gondel rüber.'], ['f', 'Erst die Gegner drüben erledigen. Schüsse fliegen über die Schlucht!'], ['k', 'Und dann alle beide rauf auf die Gondel.']] },
     'Gipfel': { start: [['r', 'Zwei Mäuse? Wie appetitlich! Mein Robo-Anzug zerquetscht euch!'], ['f', 'Ein Fuchs in einer Blechdose!'], ['k', 'Seine Kuppel ist zu. Aber wenn er gegen eine Wand kracht, klappt sie auf!']],
       end: [['f', 'Hihi, der schwebt am Fallschirm davon und schimpft!'], ['k', 'Von hier oben sieht man die Burg vom Baron. Da hinunter!']] },
+    'Sumpfrand': { start: [['k', 'Igitt, ein Sumpf. Hier riecht es nach faulen Eiern.'], ['f', 'Aber schau mal: Im Schilf sieht uns keiner!'], ['k', 'Solange wir nicht schießen. Ein Schuss verrät uns sofort.'], ['f', 'Und der Schlamm? Der klebt an den Ketten!']] },
+    'Krötenteich': { start: [['f', 'Da blubbert was im Wasser …'], ['k', 'Schnappkröten! Die tauchen ab und kommen woanders wieder hoch.'], ['k', 'Schieß, wenn sie oben sind. Oder ich hol sie mit der EMP-Granate raus.']] },
+    'Schilfmeer': { start: [['k', 'Da drüben stehen Raketenwerfer. Gegen die kommen wir nicht an.'], ['f', 'Dann schleichen wir eben. Mit Panzern. Durchs Schilf. Bis zur Flagge!'], ['k', 'Und nicht schießen, Flocke.'], ['f', 'Nicht mal ein ganz kleines bisschen?'], ['k', 'Flocke!!']] },
+    'Pumpwerk': { start: [['h', 'Halt! Hier wird nicht durchgefahren! Dieser Sumpf wird trockengelegt.'], ['h', 'Hier baue ich einen Parkplatz. Zwölf Spuren! Im Auftrag des Barons.'], ['f', 'Und wo sollen die Kröten wohnen?'], ['h', 'Kröten wählen nicht. Nächste Frage.'], ['k', 'Seine Pumpen geben ihm ein Kraftfeld. Erst die Pumpen kaputt machen, dann ist die Kuppel offen!']],
+      end: [['h', 'Das wird ein Nachspiel haben! Ich beschwere mich beim Baron!'], ['f', 'Hihi, der schimpft sogar noch am Fallschirm.'], ['k', 'Die Kröten können bleiben. Und wir fahren weiter, dem Baron hinterher!']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 11, 15];
+  const CHECKPOINTS = [0, 4, 8, 11, 15, 19];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;
