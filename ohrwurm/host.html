@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Ohrwurm – TV</title>
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="host.css">
+<link rel="stylesheet" href="host.css?v=20261216b">
 </head>
 <body class="tv">
 <div id="banner" class="banner hidden"></div>
@@ -30,37 +30,41 @@
   </div>
 </section>
 
-<!-- Lobby -->
+<!-- Lobby / Hauptmenü (bedient wird über die Handys, am iPad geht es aber auch) -->
 <section id="lobby" class="screen hidden">
-  <header class="topbar">
-    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo h2">Ohrwurm</div></div>
-    <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
+  <div class="lobby-bg" aria-hidden="true">
+    <div class="bg-vinyl"><div class="label"></div></div>
+    <div class="bg-notes"><i>♪</i><i>♫</i><i>♪</i><i>♬</i><i>♩</i><i>♫</i><i>♪</i><i>♬</i></div>
+    <div class="bg-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <header class="topbar lobby-top">
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo h1">Ohrwurm</div><span class="muted tagline">Das Musik-Quiz fürs Wohnzimmer</span></div>
+    <div class="row"><span id="spPill" class="pill"><span class="dot"></span>Spotify</span><button id="btnMuteL" class="btn small secondary">🔊</button></div>
   </header>
-  <div class="lobby-grid">
+  <div class="lobby-main">
     <div class="glass panel join">
-      <h2>Mitspielen</h2>
-      <p class="muted">Mit der Handy-Kamera scannen</p>
-      <div id="qr" class="qr"></div>
-      <div class="code-line">Code <b id="roomCode">····</b></div>
-      <div id="joinUrl" class="muted small-url"></div>
-      <h3>Spieler</h3>
+      <div class="join-head">
+        <div id="qr" class="qr"></div>
+        <div class="join-info">
+          <h2>Mitspielen</h2>
+          <p class="muted small">Mit der Handy-Kamera scannen oder Code eingeben</p>
+          <div class="code-line">Code <b id="roomCode">····</b></div>
+          <div id="joinUrl" class="muted small-url"></div>
+        </div>
+      </div>
+      <h3>Spieler <span class="muted small" id="playerCount"></span></h3>
+      <p class="muted small team-tip" id="teamTip"></p>
       <div id="lobbyPlayers" class="lobby-players"></div>
     </div>
-    <div class="col">
+    <div class="col lobby-right">
+      <div id="modes" class="modes"></div>
       <div class="glass panel">
-        <h2>Einstellungen</h2>
-        <div class="setting"><span>Karten zum Sieg</span>
-          <div class="seg" id="segTarget"><button data-v="5">5</button><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
-        <div class="setting"><span>Song startet</span>
-          <div class="seg" id="segStart"><button data-v="rand">Mitte (Refrain)</button><button data-v="30">ab 0:30</button><button data-v="0">am Anfang</button></div></div>
-        <div class="setting"><span>Songs</span>
-          <div class="seg" id="segLang"><button data-v="all">alle</button><button data-v="de">deutsch</button><button data-v="int">international</button></div></div>
-        <div class="setting col-set"><span>Jahrzehnte</span>
-          <div class="chips" id="chipsDecades"></div></div>
+        <h2>Einstellungen <span class="muted small">· am Handy änderbar</span></h2>
+        <div id="setGrid" class="set-grid"></div>
         <div class="muted small" id="songCount"></div>
       </div>
-      <div class="glass panel">
-        <h2>Spotify <span id="spStatus" class="pill"><span class="dot"></span>nicht verbunden</span></h2>
+      <details class="glass panel sp-panel" id="spPanel">
+        <summary><h2>Spotify <span id="spStatus" class="pill"><span class="dot"></span>nicht verbunden</span></h2></summary>
         <div id="spSetup">
           <p class="muted small">Mit eurem Spotify-Premium-Konto anmelden. (Redirect-URI der App: <code id="redirUri"></code>)</p>
           <div class="row"><input id="inpClient" placeholder="Client-ID" class="inp"><button id="btnSpLogin" class="btn small">Verbinden</button></div>
@@ -71,7 +75,7 @@
           <button id="btnSpLogout" class="btn small secondary">Spotify trennen</button>
         </div>
         <label class="row demo"><input type="checkbox" id="chkDemo"> Ohne Musik testen (Demo)</label>
-      </div>
+      </details>
       <button id="btnStart" class="btn start-btn" disabled>Spiel starten</button>
     </div>
   </div>
@@ -103,10 +107,10 @@
 
 <script src="../vendor/peerjs.min.js"></script>
 <script src="../vendor/qrcode.js"></script>
-<script src="songs.js"></script>
-<script src="tracks.js"></script>
-<script src="common.js"></script>
-<script src="spotify.js"></script>
-<script src="host.js"></script>
+<script src="songs.js?v=20261216c"></script>
+<script src="tracks.js?v=20261216c"></script>
+<script src="common.js?v=20261216b"></script>
+<script src="spotify.js?v=20261216b"></script>
+<script src="host.js?v=20261216b"></script>
 </body>
 </html>

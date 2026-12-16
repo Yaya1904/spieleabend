@@ -78,3 +78,54 @@ h2 { margin: .2em 0; }
 .sc-grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: .88em; color: var(--muted); }
 .sc-grid b { color: var(--text); text-align: right; }
 @media (display-mode: standalone) { body.phone { padding-top: 0; } }
+
+.steal-clock { width: min(80vw, 320px); height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 6px auto; }
+.steal-clock i { display: block; height: 100%; background: var(--me, #ff3d8b); transform-origin: left; animation: stealclock var(--ms) linear forwards; }
+@keyframes stealclock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Viele Spieler/Teams */
+.mini-scores.many { gap: 5px; }
+.mini-scores.many span { font-size: .74em; padding: 3px 8px; gap: 4px; }
+.list.many { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.list.many .lp { padding: 7px 10px; font-size: .9em; }
+.steal-clock { margin-top: 10px; }
+
+/* Hauptmenü am Handy */
+.lobby-ph { gap: 10px; padding-bottom: 90px; }
+.sec-title { align-self: flex-start; font-size: .78em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.modes-ph { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.mode-card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; text-align: left; padding: 12px 14px; border-radius: 16px;
+  background: var(--glass); border: 1px solid var(--line); transition: transform .2s, box-shadow .2s, border-color .2s; }
+.mode-card .m-ic { grid-row: 1 / 3; font-size: 1.8em; align-self: center; }
+.mode-card .m-name { font-weight: 800; }
+.mode-card .m-desc { font-size: .78em; color: var(--muted); line-height: 1.3; }
+.mode-card.on { border-color: var(--accent); background: linear-gradient(135deg, rgba(255,61,139,.22), rgba(168,85,247,.16)); box-shadow: 0 8px 26px rgba(255,61,139,.25); }
+.mode-card:active { transform: scale(.98); }
+.settings { width: 100%; padding: 14px; text-align: left; }
+.settings .set-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); flex-wrap: wrap; }
+.settings .set-row.col { flex-direction: column; align-items: flex-start; }
+.settings .set-row > span { color: var(--muted); font-size: .9em; }
+.settings .seg button { padding: 6px 10px; font-size: .85em; }
+.my-team { width: 100%; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-color: var(--c); }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.team-box { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 14px; text-align: left; background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); font-size: .9em; }
+.team-box b { color: var(--c); }
+.sticky-pad { height: 10px; }
+/* Party */
+.guess { gap: 12px; }
+.year-big { font-size: 4.6em; font-weight: 900; letter-spacing: -.03em; background: linear-gradient(90deg, var(--gold), #fb923c, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1; }
+.year-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+.year-row input[type=range] { flex: 1; accent-color: var(--me, #ff3d8b); height: 36px; }
+.yr-btn { width: 52px; height: 52px; padding: 0; font-size: 1.5em; }
+.decs { justify-content: center; }
+.party-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.party-list div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--glass); border-left: 4px solid var(--c); text-align: left; }
+.party-list div.win { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.party-list b { color: var(--c); } .party-list em { font-style: normal; color: var(--muted); }
+/* Mitsing-Joker */
+.sing-btn { display: flex; flex-direction: column; gap: 2px; background: linear-gradient(135deg, #a855f7, #22d3ee); }
+.sing-btn small { font-weight: 500; opacity: .85; font-size: .75em; }
+.sing-badge { padding: 8px 16px; border-radius: 999px; font-weight: 800; background: linear-gradient(135deg, #a855f7, #22d3ee); }
+.awards-ph { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.awards-ph > div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; border-left: 4px solid var(--c); }
+.awards-ph span { font-size: 1.5em; } .awards-ph b { display: block; }
