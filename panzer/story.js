@@ -117,7 +117,7 @@
         '#######.....######......ZZ##',
         '#######..a..######......ZZ##',
         '############################'] },
-    { name: 'Waldbrand!', theme: 'dusk', newFoe: 'matrjoschka', fire: { start: 7, speed: 0.36 }, tip: 'Der Baron hat den Wald angezündet! Das Feuer kommt von links – kämpft euch schnell nach rechts durch. Matrjoschkas zerfallen in zwei Minis.',
+    { name: 'Waldbrand!', theme: 'dusk', newFoe: 'matrjoschka', doom: true, fire: { start: 7, speed: 0.36 }, tip: 'Der Baron hat den Wald angezündet! Das Feuer kommt von links – kämpft euch schnell nach rechts durch. Matrjoschkas zerfallen in zwei Minis.',
       map: [
         '##############################',
         '#......#.......#......#......#',
@@ -128,6 +128,21 @@
         '#..........................o.#',
         '#......#...x...#......#......#',
         '#......#...o...#..w...#..f...#',
+        '##############################'] },
+    { name: 'Fuchsbau', theme: 'night', mice: true, mode: 'goal', newFoe: 'waechter', tip: 'Nur die Mäuse, ohne Panzer! Schleicht zur Zielflagge. Im hohen Gras seid ihr unsichtbar. Läuft eine Maus in einen Lichtkegel, füllt sich das Ausrufezeichen – ist es voll, geht es von vorne los (kostet kein Leben).',
+      map: [
+        '##############################',
+        '#1.""".....#........b...""ZZZ#',
+        '#2.""".....#...F....b...""ZZZ#',
+        '#..""......#........b...""...#',
+        '#....bb......""""..........#.#',
+        '#....bb......""""....F.....#.#',
+        '#""........b.""""b.........#.#',
+        '#""........b.........bb..""..#',
+        '#"""...b.............bb..""..#',
+        '#"""...b.....F.....""""....F.#',
+        '#....F.........#...""""....bb#',
+        '#......""".....#...........bb#',
         '##############################'] },
     { name: 'Schrauberwerkstatt', theme: 'dusk', newFoe: 'schrauber', tip: 'Schrauber reparieren ihre Freunde und geben ihnen Schutzhüllen – erst die Schrauber! Das Gitter öffnet, wenn ihr beide gleichzeitig auf den gelben Platten steht.',
       map: [
@@ -204,7 +219,7 @@
         '#..........................#',
         '############################'] },
   ];
-  ROOMS.forEach((r) => { if (!r.boss) r.mode = 'exit'; });
+  ROOMS.forEach((r) => { if (!r.boss && !r.mode) r.mode = 'exit'; });
   ROOMS[6].mode = 'goal';
   // ---------- Die zwei Mäuse ----------
   const MICE = [
@@ -240,9 +255,30 @@
     lo.maxB = Math.min(lo.maxB, 7);
     return { lo, abil };
   }
+  // ---------- Gespräche in den Räumen (Sprechblasen mit Brabbel-Stimmen) ----------
+  // k = Krümel, f = Flocke, b = Baron Krawall, m = Mama Reh, p = Pünktchen
+  const TALK = {
+    'Waldrand': { start: [['k', 'Da! Die Kettenspuren vom Baron. Sie führen tief in den Wald.'], ['f', 'Dann nichts wie hinterher! Für Pünktchen!'], ['k', 'Und sammel unterwegs Käse ein. Daraus baue ich uns bessere Panzer.']],
+      end: [['f', 'Hihi, die sind verpufft wie Seifenblasen!'], ['k', 'Ab in die Käse-Werkstatt. Jeder kauft für seinen eigenen Panzer.']] },
+    'Am Bach': { start: [['f', 'Wasser! Mäuse hassen nasse Pfoten.'], ['k', 'Unsere Schüsse fliegen einfach drüber. Und du nimmst die Stege.']] },
+    'Pilzhain': { start: [['k', 'Schau mal, was ich aus einem Kronkorken gebastelt habe: eine EMP-Granate!'], ['f', 'Und ich hab mir einen Bohrer drangeschraubt. Brrrrrrr!'], ['k', 'Aber Vorsicht bei den roten Fässern …'], ['f', 'Rote Fässer? Klingt nach Spaß!'], ['k', 'Flocke!!']] },
+    'Ritterlager': { start: [['f', 'Die haben ja Schilde vorne dran!'], ['k', 'Dann treffen wir sie von der Seite. Oder von hinten über die Bande.']] },
+    'Klangtal': { start: [['k', 'Hörst du das? Die Steine singen.'], ['f', 'Ich hör nur meinen Magen knurren.'], ['k', 'Merk dir die Töne und schieß die Steine in der gleichen Reihenfolge ab.']] },
+    'Hügelkette': { start: [['b', 'Hahaha! Ihr kleinen Nager kriegt mich nie!'], ['f', 'Da vorne war er! Gib Gas, Krümel!']] },
+    'Brombeerpfad': { start: [['k', 'Er fährt zu seiner Burg. Wir müssen bis zur Flagge durchkommen!'], ['f', 'Autsch, Dornen. Gut, dass ich in einem Panzer sitze.']] },
+    'Waldbrand!': { start: [['f', 'Riechst du das? Rauch!'], ['k', 'Der Baron hat den Wald angezündet! Schnell, nach rechts!']],
+      doom: [['f', 'Unsere Panzer … einfach weg.'], ['k', 'Zum Glück sind wir rechtzeitig rausgesprungen.'], ['f', 'Schau mal! Die Fuchs-Wächter vom Baron schleppen die Wracks weg!'], ['k', 'Hinterher. Aber leise. Ohne Panzer sind wir nur zwei kleine Mäuse.']] },
+    'Fuchsbau': { start: [['k', 'Psst! Im hohen Gras sehen sie uns nicht.'], ['f', 'Und wenn doch?'], ['k', 'Dann laufen wir. Sehr schnell. Und fangen von vorne an.']],
+      end: [['f', 'Da! Unsere Panzer! Die Schrauber haben sie sogar repariert.'], ['k', 'Und alles, was wir eingebaut haben, ist noch dran. Einsteigen!']] },
+    'Schrauberwerkstatt': { start: [['f', 'Oha. Die Schrauber haben gemerkt, dass wir unsere Panzer zurückgeholt haben.'], ['k', 'Die reparieren sich gegenseitig. Wir schalten die Schrauber zuerst aus.']] },
+    'Nebelwald': { start: [['k', 'Ich sehe kaum etwas. Achte auf die Spuren am Boden.'], ['f', 'Unsichtbare Panzer? Gruselig … Halt mal kurz meine Pfote.']] },
+    'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
+    'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
+    'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
+  };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 12];
+  const CHECKPOINTS = [0, 4, 8, 13];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;
@@ -427,5 +463,5 @@
     }
     const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
 })();

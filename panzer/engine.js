@@ -68,6 +68,7 @@
     matrjoschka: { name: 'Matrjoschka', desc: 'Zerfällt in zwei flinke Minis', color: '#d4483b', accent: '#f6d36b', split: 'mini', speed: 1.1, turretSpeed: 2.4, maxB: 2, bounces: 1, bSpeed: SPD_N, cd: [1.6, 2.6], aim: 'direct', jitter: 0.08, bankTries: 3, mines: 0, dodge: 0.4, wander: 'roam' },
     mini: { name: 'Mini', desc: 'Klein und flink', color: '#f07a5c', accent: '#f6d36b', r: 0.25, speed: 2.3, turretSpeed: 3.6, maxB: 1, bounces: 0, bSpeed: SPD_N * 1.1, cd: [1.1, 1.9], aim: 'direct', jitter: 0.1, mines: 0, dodge: 0.6, wander: 'hunt', noDrop: true },
     schrauber: { name: 'Schrauber', desc: 'Repariert Gegner und gibt ihnen Schutzhüllen – zuerst ausschalten!', color: '#3f7fbf', accent: '#ffd34d', repair: true, speed: 1.2, turretSpeed: 2.0, maxB: 1, bounces: 1, bSpeed: SPD_N, cd: [2.0, 3.2], aim: 'direct', jitter: 0.1, bankTries: 2, mines: 0, dodge: 0.5, wander: 'roam' },
+    waechter: { name: 'Fuchs-Wächter', desc: 'Patrouilliert und späht – nicht in seinen Lichtkegel laufen!', color: '#e07a2e', accent: '#fff1dc', guard: true, view: 4.6, fov: 0.6, speed: 1.15, turretSpeed: 2, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [9, 9], mines: 0, dodge: 0, wander: 'roam', noDrop: true },
     flieger: { name: 'Propeller', desc: 'Fliegt über Mauern und wirft Bomben ab', color: '#ece4cf', accent: '#d6452f', fly: true, r: 0.4, speed: 2.3, turretSpeed: 0, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [2.2, 3.4], mines: 0, dodge: 0 },
   });
   // Endbosse: mehr Leben, größer, Spezialangriffe
@@ -82,7 +83,7 @@
     baron: { boss: true, name: 'Baron Krawall', desc: 'Der Bösewicht · Bomben, Flieger, Fächer & Feuerringe', color: '#4a3b6b', accent: '#e5484d', baron: true, hp: 30, r: 0.8, speed: 0.95, turretSpeed: 2.6, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.15, cd: [1.1, 1.7], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.2, dodge: 0.3, wander: 'hunt', lobEvery: [3.5, 5], special: { kind: 'spread', n: 5, every: 2 }, special2: { kind: 'ring', n: 10, every: 4, bounces: 1, speed: SPD_N }, summon: [['flieger', 'flieger'], ['mini', 'mini', 'flieger']] },
     drache: { boss: true, name: 'Blechdrache', desc: 'Großer Endboss · Feuerringe, Fächer, Minen', color: '#3f8f5a', accent: '#ffd34d', crown: true, hp: 22, r: 0.72, speed: 1.3, turretSpeed: 3.2, maxB: 18, bounces: 1, bSpeed: SPD_N * 1.3, cd: [0.9, 1.4], aim: 'bank', jitter: 0.01, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 12, every: 3, bounces: 1, speed: SPD_N * 1.1 }, special2: { kind: 'spread', n: 5, every: 2 } },
   });
-  const LETTER = { n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
+  const LETTER = { F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
     leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
@@ -134,7 +135,7 @@
       this.spawns = [];
       // Kartengröße aus der Mission
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
-      this.goal = new Set(); this.doors = []; this.doorsOpen = false;
+      this.goal = new Set(); this.grass = new Set(); this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
       this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = [];
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
@@ -144,6 +145,7 @@
           else if (c === 'E') { this.doors.push(y * W + x); }
           else if (c >= '3' && c <= '7') { this.tones.set(y * W + x, +c); c = 'T'; }
           else if (c === 'U') { this.plates.push(y * W + x); c = '.'; }
+          else if (c === '"') { this.grass.add(y * W + x); c = '.'; } // hohes Gras: Mäuse sind darin unsichtbar
           else if (c === '$') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
@@ -167,13 +169,13 @@
       this.players.forEach((p, i) => {
         p.tank = null; p.respawnT = 0; p.down = null; p.reviveP = 0; p.buffs = {};
         const t = this.spawnPlayer(i);
-        t.shield = !!p.mods.shieldStart;
+        t.shield = !!p.mods.shieldStart && !this.mice;
       });
       this.enemyCount = this.tanks.filter((t) => t.team === 'e').length;
       // Extras in zufälligen Kartons verstecken
       const crates = [];
       this.grid.forEach((c, i) => { if (c === 'b') crates.push(i); });
-      const nHide = Math.min(crates.length, crates.length > 6 ? 2 + (this.rand() < 0.5 ? 1 : 0) : crates.length ? 1 : 0);
+      const nHide = this.mice ? 0 : Math.min(crates.length, crates.length > 6 ? 2 + (this.rand() < 0.5 ? 1 : 0) : crates.length ? 1 : 0);
       for (let k = 0; k < nHide; k++) {
         const j = Math.floor(this.rand() * crates.length);
         this.hidden.set(crates.splice(j, 1)[0], this.rollPickup(true));
@@ -226,7 +228,8 @@
       const t = this.makeTank('p', s.x, s.y, p.color);
       t.pIdx = i; this.ownerP.set(t.id, i);
       p.tank = t; this.applyMods(p);
-      if (p.mods.robo) { t.r = 0.46; t.hp = t.maxHp = 3; t.robo = true; }
+      if (this.mice) { t.mouse = true; t.r = 0.2; t.speed = 3.3; t.maxB = 0; t.mineMax = 0; }
+      else if (p.mods.robo) { t.r = 0.46; t.hp = t.maxHp = 3; t.robo = true; }
       else if (p.mods.big) { t.r = 0.44; t.hp = t.maxHp = 2; }
       this.collideWalls(t);
       const e = this.tanks.find((o) => o.team === 'e');
@@ -300,7 +303,7 @@
     }
     fire(i, aim) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
-      const t = p.tank; if (!t || !t.alive) return false;
+      const t = p.tank; if (!t || !t.alive || t.mouse) return false;
       if (typeof aim === 'number' && isFinite(aim)) { p.aim = aim; t.ta = this.assistAim(t, aim); } // Handy: Schuss genau dorthin, wo der Finger zielte
       if (t.cd > 0) return false;
       const have = this.bullets.filter((b) => b.owner === t.id).length;
@@ -442,7 +445,8 @@
       const target = Math.atan2(my, mx);
       let d = adiff(target, t.a), dir = 1;
       if (Math.abs(d) > Math.PI / 2 + 0.15) { d = adiff(target + Math.PI, t.a); dir = -1; }
-      const turn = (t.team === 'p' ? P_TURN : 6) * dt;
+      if (t.mouse && Math.abs(d) > 0.01 && dir < 0) { d = adiff(target, t.a); dir = 1; } // Mäuse laufen nie rückwärts
+      const turn = (t.mouse ? 16 : t.team === 'p' ? P_TURN : 6) * dt;
       t.a += clamp(d, -turn, turn);
       const rem = Math.abs(adiff(dir > 0 ? target : target + Math.PI, t.a));
       const f = rem < 0.3 ? 1 : Math.max(0, (Math.cos(rem) - 0.2) / 0.8);
@@ -452,6 +456,7 @@
       this.collideWalls(t);
       const moved = Math.hypot(t.x - ox, t.y - oy);
       t.odo += moved; t.moving = moved / dt;
+      if (t.mouse) { t.stepD = (t.stepD || 0) + moved; if (t.stepD > 0.32) { t.stepD = 0; t.steps = (t.steps || 0) + 1; this.events.push({ e: 'step', p: t.pIdx, n: t.steps }); } }
       t.vx = (t.x - ox) / dt; t.vy = (t.y - oy) / dt;
     }
     collideWalls(t) {
@@ -668,6 +673,7 @@
     // ---------- Hauptschleife ----------
     update(dt) {
       W = this.W; H = this.H;
+      if (this.state === 'doom') { this.endT += dt; this.time += dt; return; }
       if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.updateMissiles(dt); this.players.forEach((p) => { p.charging = false; p.charge = 0; }); this.time += dt; return; }
       this.time += dt;
       // Spieler
@@ -731,7 +737,7 @@
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; continue; } // vom EMP betäubt
-        if (t.T.fly) this.aiFly(t, dt); else this.ai(t, dt);
+        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else this.ai(t, dt);
       }
       this.updateShells(dt);
       for (const q of this.clusterQ) { q.t -= dt; if (q.t <= 0) { this.events.push({ e: 'blast', x: q.x, y: q.y, r: 1.15, small: true }); this.areaBlast(q.x, q.y, 1.15, q.owner, 'missile'); } }
@@ -746,6 +752,8 @@
         const fx = Math.floor(this.blaze.x - 0.5);
         if (fx >= 0 && fx < W) for (let y = 0; y < H; y++) { const k = this.grid[y * W + fx]; if (k === 'w' || k === 'b') { this.grid[y * W + fx] = '.'; this.events.push({ e: 'wallbreak', x: fx + 0.5, y: y + 0.5, burn: true }); } if (k === 'x') this.queueBarrel(fx, y, null); }
       }
+      if (this.doom) this.updateDoom(dt);
+      if (this.state === 'doom') return;
       for (const t of this.tanks) if (t.recoil) t.recoil = Math.max(0, t.recoil - dt * 6);
       for (const t of this.tanks) if (t.hurt) t.hurt = Math.max(0, t.hurt - dt * 4);
       this.collideTanks();
@@ -762,9 +770,10 @@
       let won = false;
       if (this.mode === 'goal') won = live.length > 0 && live.every((t) => this.inCells(t, this.goal)) && !this.players.some((p) => p.respawnT > 0);
       else if (this.mode === 'exit') {
-        if (!enemies && this.solvedAll && !this.doorsOpen) this.openDoors();
+        if (!enemies && this.solvedAll && !this.doorsOpen && !this.doom) this.openDoors();
         won = this.doorsOpen && live.some((t) => this.grid[Math.floor(t.y) * W + Math.floor(t.x)] === 'O');
       } else won = !enemies;
+      if (this.caught) { this.state = 'lost'; return; }
       if (won) { this.state = 'won'; this.events.push({ e: 'won' }); }
       else if (!players) { this.state = 'lost'; this.events.push({ e: 'lost' }); }
     }
@@ -1003,6 +1012,57 @@
 
     // ---------- KI ----------
     visiblePlayers() { return this.players.map((p) => p.tank).filter((t) => t && t.alive); }
+    // Schleich-Level: Wächter patrouillieren, ihr Blick schwenkt hin und her
+    aiGuard(t, dt) {
+      const T = t.T, ai = t.ai;
+      ai.repath -= dt;
+      if (!ai.path || !ai.path.length || ai.repath <= 0) { const gx = Math.floor(this.r(1, W - 1)), gy = Math.floor(this.r(1, H - 1)); ai.path = this.bfs(Math.floor(t.x), Math.floor(t.y), (x, y) => Math.abs(x - gx) + Math.abs(y - gy) < 3, 500); ai.repath = this.r(5, 9); ai.wait = this.r(0.6, 1.6); }
+      let mx = 0, my = 0;
+      if (ai.wait > 0) ai.wait -= dt;
+      else if (ai.path && ai.path.length) { const [wx, wy] = ai.path[0]; mx = wx - t.x; my = wy - t.y; if (Math.hypot(mx, my) < 0.25) { ai.path.shift(); if (!ai.path.length) ai.wait = this.r(1.2, 2.4); } }
+      // hat er etwas gesehen? -> stehen bleiben und hinschauen
+      const sus = t.alarm > 0.25 && t.seen;
+      if (!sus) this.drive(t, mx, my, T.speed * this.D.speed, dt);
+      const look = sus ? Math.atan2(t.seen.y - t.y, t.seen.x - t.x) : t.a + Math.sin(this.time * 1.3 + t.id) * 0.75;
+      t.ta += clamp(adiff(look, t.ta), -T.turretSpeed * dt, T.turretSpeed * dt);
+      // Sicht prüfen
+      let seen = null, best = 0;
+      for (const p of this.players) {
+        const m = p.tank; if (!m || !m.alive) continue;
+        if (this.grass.has(Math.floor(m.y) * W + Math.floor(m.x))) continue;
+        const dx = m.x - t.x, dy = m.y - t.y, d = Math.hypot(dx, dy);
+        if (d > T.view + 0.2 || (d > 0.9 && Math.abs(adiff(Math.atan2(dy, dx), t.ta)) > T.fov)) continue;
+        let clear = true; for (let k = 0.3; k < d; k += 0.2) if (this.solidB(Math.floor(t.x + dx / d * k), Math.floor(t.y + dy / d * k))) { clear = false; break; }
+        if (!clear) continue;
+        const w = 1.25 - d / (T.view * 1.4); if (w > best) { best = w; seen = m; }
+      }
+      t.alarm = Math.max(0, Math.min(1, (t.alarm || 0) + (seen ? dt * best * 2.1 * (this.D.dodge > 0.6 ? 1.15 : 1) : -dt * 0.5)));
+      if (seen) t.seen = { x: seen.x, y: seen.y };
+      if (!seen && t.alarm < 0.05) t.seen = null;
+      if (t.alarm >= 1 && !this.caught) { this.caught = { x: t.x, y: t.y, p: seen ? seen.pIdx : 0 }; this.events.push({ e: 'caught', x: t.x, y: t.y }); }
+    }
+    // Unschaffbare Mission: Feuer kommt auch von rechts, dann explodieren die Panzer (Mäuse springen raus)
+    updateDoom(dt) {
+      const d = this.doom, live = this.players.filter((p) => p.tank && p.tank.alive).map((p) => p.tank);
+      if (!d.on && live.length && this.blaze && this.blaze.on && (live.some((t) => t.x > W - 9) || this.time > this.blaze.start + 34)) { d.on = true; d.x2 = W + 1; this.events.push({ e: 'treefall', x: W - 2, y: H / 2 }); }
+      if (!d.on) return;
+      d.t += dt;
+      // beide Feuerwände rücken bis kurz vor die Panzer heran
+      const minX = Math.min(...live.map((t) => t.x), W - 4), maxX = Math.max(...live.map((t) => t.x), 4);
+      const tl = minX - 1.6, tr = Math.max(maxX + 1.6, tl + 3.4);
+      this.blaze.x = Math.min(tl, this.blaze.x + Math.max(this.blaze.speed, 2.4) * dt);
+      d.x2 = Math.max(tr, d.x2 - 3.2 * dt);
+      for (const t of this.tanks) if (t.alive && t.team === 'e' && (t.x > d.x2 + 0.15 || t.x < this.blaze.x - 0.15)) this.kill(t, null, 'fire');
+      for (const b of this.bullets) if (b.x > d.x2 + 0.3) b.dead = true;
+      for (const t of live) t.x = clamp(t.x, this.blaze.x + 0.5, d.x2 - 0.5);
+      if ((d.x2 - tr < 0.05 && tl - this.blaze.x < 0.05 && d.t > 2.2) || d.t > 7) {
+        this.state = 'doom'; this.endT = 0;
+        this.doomTanks = live.map((t) => ({ x: t.x, y: t.y, a: t.a, ta: t.ta, color: t.color, p: t.pIdx }));
+        for (const t of live) t.alive = false; // ab jetzt zeichnet die Szene die Panzer
+        this.bullets = []; this.missiles = [];
+        this.events.push({ e: 'doom' });
+      }
+    }
     nearestPlayer(t) {
       let best = null, bd = 1e9;
       for (const p of this.visiblePlayers()) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd) { bd = d; best = p; } }

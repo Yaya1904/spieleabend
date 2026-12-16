@@ -429,6 +429,21 @@
         if (Math.random() < 0.6) this.parts.push({ x: G.blaze.x - 0.5 - Math.random(), y: Math.random() * H, vx: 0.2, vy: -0.6, life: 2, t: 0, size: 0.25, color: 'rgba(60,55,50,.35)', drag: 0.3, grow: 1, kind: 'dot' });
         this.addLight(G.blaze.x, H / 2, H * 0.7, '#ff8a3d', 0.15, 0.9);
       }
+      if (G.doom && G.doom.on) { // zweite Feuerwand von rechts
+        const fx = G.doom.x2 * ts;
+        c.save();
+        c.fillStyle = 'rgba(25,18,12,.82)'; c.fillRect(fx + ts * 2, 0, Math.max(0, W * ts - fx), H * ts);
+        const ash = c.createLinearGradient(fx, 0, fx + ts * 2, 0); ash.addColorStop(0, 'rgba(60,25,10,.5)'); ash.addColorStop(1, 'rgba(25,18,12,.82)'); c.fillStyle = ash; c.fillRect(fx, 0, ts * 2, H * ts);
+        c.globalCompositeOperation = 'lighter';
+        for (let y = 0; y < H * 3; y++) {
+          const yy = (y + 0.5) * ts / 3, fl = Math.sin(t * 8.4 + y * 1.3) * 0.5 + Math.sin(t * 6.1 + y) * 0.5, len = ts * (0.7 + 0.35 * fl);
+          const g = c.createRadialGradient(fx, yy, 0, fx, yy, len); g.addColorStop(0, 'rgba(255,240,170,.75)'); g.addColorStop(0.4, 'rgba(255,140,40,.5)'); g.addColorStop(1, 'rgba(255,60,10,0)');
+          c.fillStyle = g; c.beginPath(); c.arc(fx + ts * 0.2, yy, len, 0, TAU); c.fill();
+        }
+        c.restore();
+        for (let k = 0; k < 3; k++) this.parts.push({ x: G.doom.x2 + Math.random() * 0.6, y: Math.random() * H, vx: -0.3 - Math.random(), vy: -0.4 - Math.random() * 0.6, life: 0.8, t: 0, size: 0.04, color: '#ffb347', drag: 0.5, grow: 0, kind: 'dot' });
+        this.addLight(G.doom.x2, H / 2, H * 0.7, '#ff8a3d', 0.15, 0.9);
+      }
       for (const tk of G.tanks) if (tk.alive && tk.T && tk.T.fly) this.drawPlane(c, tk);
       for (const sh of G.shells || []) this.drawShell(c, sh);
       const cm = this.cameo;
@@ -942,6 +957,7 @@
         c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.5, ts * 0.005);
         for (const w of [-0.3, 0.3]) { c.beginPath(); c.moveTo(ts * 0.075, k * ts * 0.012); c.lineTo(ts * 0.12, k * ts * (0.04 + w * 0.04)); c.stroke(); }
       }
+      if (t.noDome) { c.restore(); return; }
       // Glaskuppel über der Maus: leicht getönt, Spiegelung oben links, Metallring
       const R = ts * 0.118;
       const gg = c.createRadialGradient(-R * 0.35, -R * 0.35, R * 0.1, 0, 0, R);
@@ -975,6 +991,112 @@
         c.restore();
       }
     }
+    // ---------- Schleich-Level ----------
+    // Maus zu Fuß (Draufsicht): Körper, Schal in Spielerfarbe, Ohren, Schwanz, trippelnde Füße
+    drawMouseBody(c, t, alpha, lift) {
+      const ts = this.ts, tm = this.time || 0, i = t.pIdx || 0, fur = i === 1 ? '#dcb48e' : '#cfc7cc', furD = i === 1 ? '#b98f68' : '#a59ea6', pink = '#f4a6b8';
+      const run = Math.min(1, (t.moving || 0) / 2), ph = (t.odo || 0) * 9, sc = 1.7 * (t.big || 1) * (1 + (lift || 0) * 0.5);
+      c.save(); c.globalAlpha = alpha;
+      c.fillStyle = 'rgba(0,0,0,' + (0.28 / (1 + (lift || 0) * 2)) + ')'; c.beginPath(); c.ellipse(t.x * ts + ts * 0.04, t.y * ts + ts * 0.08 + (lift || 0) * ts * 0.6, ts * 0.24, ts * 0.15, 0, 0, TAU); c.fill();
+      c.translate(t.x * ts, t.y * ts - (lift || 0) * ts * 0.6); c.rotate(t.a); c.scale(sc, sc);
+      // Schwanz
+      c.strokeStyle = pink; c.lineWidth = ts * 0.022; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-ts * 0.15, 0); c.quadraticCurveTo(-ts * 0.3, Math.sin(tm * 6 + ph) * ts * 0.1, -ts * 0.38, Math.sin(tm * 6 + ph + 1.5) * ts * 0.06); c.stroke();
+      // Füße
+      c.fillStyle = pink;
+      for (const [fx, fy, o] of [[0.08, 0.08, 0], [0.08, -0.08, Math.PI], [-0.09, 0.08, Math.PI], [-0.09, -0.08, 0]]) { const st = Math.sin(ph + o) * run * ts * 0.04; c.beginPath(); c.ellipse(fx * ts + st, fy * ts, ts * 0.03, ts * 0.022, 0, 0, TAU); c.fill(); }
+      // Körper
+      const bg = c.createRadialGradient(-ts * 0.03, -ts * 0.04, ts * 0.01, 0, 0, ts * 0.16); bg.addColorStop(0, shade(fur, 0.2)); bg.addColorStop(1, furD);
+      c.fillStyle = bg; c.beginPath(); c.ellipse(-ts * 0.03, 0, ts * 0.15, ts * 0.1, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,25,30,.5)'; c.lineWidth = Math.max(0.6, ts * 0.008); c.stroke();
+      // Schal
+      c.fillStyle = t.color; c.beginPath(); c.ellipse(ts * 0.07, 0, ts * 0.035, ts * 0.085, 0, 0, TAU); c.fill();
+      c.fillStyle = shade(t.color, -0.2); c.beginPath(); c.moveTo(ts * 0.06, ts * 0.06); c.lineTo(-ts * 0.02, ts * 0.12 + Math.sin(tm * 8) * ts * 0.015); c.lineTo(ts * 0.03, ts * 0.05); c.fill();
+      c.restore();
+      this.drawMouse(c, Object.assign({}, t, { ta: t.a, x: t.x + Math.cos(t.a) * 0.16, y: t.y + Math.sin(t.a) * 0.16 - (lift || 0) * 0.6, noDome: true }), alpha, sc * 0.6);
+    }
+    // Fuchs-Wächter: Roboter mit Fuchskopf, Scheinwerfer-Auge
+    drawFoxBot(c, t, alpha) {
+      const ts = this.ts, col = t.T.color, ph = (t.odo || 0) * 6, tm = this.time || 0;
+      c.save(); c.globalAlpha = alpha; c.translate(t.x * ts, t.y * ts); c.scale(1.35, 1.35);
+      c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(ts * 0.06, ts * 0.1, ts * 0.42, ts * 0.32, 0, 0, TAU); c.fill();
+      c.rotate(t.a);
+      for (const k of [-1, 1]) { const st = Math.sin(ph + (k > 0 ? Math.PI : 0)) * ts * 0.12; c.fillStyle = '#3a3d46'; rrect(c, -ts * 0.1 + st, k * ts * 0.27 - ts * 0.06, ts * 0.22, ts * 0.12, ts * 0.05); c.fill(); }
+      // Buschschwanz
+      c.save(); c.rotate(Math.sin(tm * 3 + t.id) * 0.25);
+      c.fillStyle = col; c.beginPath(); c.ellipse(-ts * 0.42, 0, ts * 0.2, ts * 0.1, 0, 0, TAU); c.fill();
+      c.fillStyle = '#fff1dc'; c.beginPath(); c.ellipse(-ts * 0.56, 0, ts * 0.08, ts * 0.065, 0, 0, TAU); c.fill(); c.restore();
+      const g = c.createLinearGradient(0, -ts * 0.25, 0, ts * 0.25); g.addColorStop(0, shade(col, 0.25)); g.addColorStop(1, shade(col, -0.3));
+      c.fillStyle = g; rrect(c, -ts * 0.28, -ts * 0.23, ts * 0.5, ts * 0.46, ts * 0.12); c.fill(); c.strokeStyle = shade(col, -0.5); c.lineWidth = Math.max(1, ts * 0.025); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-ts * 0.2, -ts * 0.17, ts * 0.34, ts * 0.04);
+      c.restore();
+      // Kopf dreht mit dem Blick
+      c.save(); c.globalAlpha = alpha; c.translate(t.x * ts, t.y * ts); c.scale(1.35, 1.35); c.rotate(t.ta);
+      c.fillStyle = col; c.beginPath(); c.moveTo(ts * 0.42, 0); c.lineTo(ts * 0.08, -ts * 0.17); c.lineTo(-ts * 0.04, 0); c.lineTo(ts * 0.08, ts * 0.17); c.closePath(); c.fill();
+      c.strokeStyle = shade(col, -0.5); c.lineWidth = Math.max(1, ts * 0.02); c.stroke();
+      for (const k of [-1, 1]) { c.fillStyle = shade(col, -0.15); c.beginPath(); c.moveTo(ts * 0.02, k * ts * 0.1); c.lineTo(-ts * 0.06, k * ts * 0.27); c.lineTo(ts * 0.12, k * ts * 0.14); c.closePath(); c.fill(); c.fillStyle = '#2a2024'; c.beginPath(); c.moveTo(ts * 0.03, k * ts * 0.13); c.lineTo(-ts * 0.03, k * ts * 0.23); c.lineTo(ts * 0.09, k * ts * 0.15); c.closePath(); c.fill(); }
+      c.fillStyle = '#fff1dc'; c.beginPath(); c.moveTo(ts * 0.42, 0); c.lineTo(ts * 0.22, -ts * 0.07); c.lineTo(ts * 0.22, ts * 0.07); c.closePath(); c.fill();
+      c.fillStyle = '#1d1620'; c.beginPath(); c.arc(ts * 0.42, 0, ts * 0.035, 0, TAU); c.fill();
+      const al = t.alarm || 0; c.fillStyle = al > 0.5 ? '#ff4d3d' : '#ffe27a'; c.shadowColor = c.fillStyle; c.shadowBlur = ts * 0.2;
+      c.fillRect(ts * 0.12, -ts * 0.1, ts * 0.05, ts * 0.2);
+      c.restore();
+    }
+    drawGuardCones(c, G) {
+      const ts = this.ts;
+      for (const t of G.tanks) {
+        if (!t.alive || !t.T || !t.T.guard) continue;
+        const T = t.T, al = t.alarm || 0, R = T.view * ts;
+        c.save(); c.translate(t.x * ts, t.y * ts);
+        const g = c.createRadialGradient(0, 0, ts * 0.3, 0, 0, R);
+        const col = al > 0.05 ? `rgba(255,${Math.round(220 - al * 170)},${Math.round(90 - al * 60)},` : 'rgba(255,236,150,';
+        g.addColorStop(0, col + (0.45 + al * 0.25) + ')'); g.addColorStop(1, col + '0)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(0, 0);
+        // Kegel an Wänden abschneiden
+        const n = 24;
+        for (let k = 0; k <= n; k++) {
+          const a = t.ta - T.fov + (2 * T.fov * k) / n; let d = 0.3;
+          while (d < T.view && !G.solidB(Math.floor(t.x + Math.cos(a) * d), Math.floor(t.y + Math.sin(a) * d))) d += 0.12;
+          c.lineTo(Math.cos(a) * d * ts, Math.sin(a) * d * ts);
+        }
+        c.closePath(); c.fill(); c.restore();
+        this.addLight(t.x + Math.cos(t.ta) * 1.5, t.y + Math.sin(t.ta) * 1.5, 2.6, al > 0.5 ? '#ff7a5c' : '#ffe9a8', 0.25, 0.7);
+      }
+    }
+    drawGuardMark(c, t) {
+      const al = t.alarm || 0; if (al < 0.03) return;
+      const ts = this.ts, x = t.x * ts, y = (t.y - 0.85) * ts, r = ts * 0.22;
+      c.save();
+      c.fillStyle = 'rgba(20,12,10,.8)'; c.beginPath(); c.arc(x, y, r * 1.15, 0, TAU); c.fill();
+      c.strokeStyle = al > 0.7 ? '#ff4d3d' : '#ffd34d'; c.lineWidth = ts * 0.06; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * al); c.stroke();
+      c.fillStyle = c.strokeStyle; c.font = '900 ' + Math.round(ts * 0.3) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(al > 0.6 ? '!' : '?', x, y + ts * 0.01);
+      c.restore();
+    }
+    drawGrass(c, G) {
+      const ts = this.ts, W = G.W, tm = this.time || 0;
+      for (const i of G.grass) {
+        const x = i % W, y = (i / W) | 0;
+        const hidden = G.players.some((p) => p.tank && p.tank.alive && p.tank.mouse && Math.floor(p.tank.x) === x && Math.floor(p.tank.y) === y);
+        c.save(); c.globalAlpha = hidden ? 0.78 : 1;
+        for (let k = 0; k < 7; k++) {
+          const sx = (x + ((k * 37 + i * 13) % 100) / 100) * ts, sy = (y + ((k * 61 + i * 7) % 100) / 100) * ts, sw = Math.sin(tm * 1.6 + sx * 0.05) * ts * 0.05;
+          c.fillStyle = k % 2 ? '#3f7a2e' : '#5a9a38';
+          c.beginPath(); c.moveTo(sx - ts * 0.08, sy + ts * 0.1); c.quadraticCurveTo(sx + sw * 0.5, sy - ts * 0.2, sx + sw, sy - ts * 0.38); c.quadraticCurveTo(sx + sw * 0.5 + ts * 0.02, sy - ts * 0.18, sx + ts * 0.08, sy + ts * 0.1); c.fill();
+        }
+        c.restore();
+      }
+    }
+    // Unschaffbare Mission: Mäuse springen raus, die Panzer explodieren
+    drawDoom(c, G) {
+      const ts = this.ts, d = this.doomT || 0, list = G.doomTanks || [];
+      for (const q of list) {
+        if (d < 1.3) this.drawTank(c, { x: q.x + (d > 0.9 ? Math.sin(d * 60) * 0.03 : 0), y: q.y, a: q.a, ta: q.ta, color: q.color, team: 'x', r: 0.3, odo: 0 }, 1);
+        else this.drawTank(c, { x: q.x, y: q.y, a: q.a, ta: q.ta + 0.6, color: '#2b2724', r: 0.3, odo: 0 }, 1);
+        const k = Math.max(0, Math.min(1, (d - 0.45) / 0.8));
+        if (d > 0.45) {
+          const tx = q.x + (q.p ? 0.8 : -0.8), ty = Math.min(G.H - 1.5, q.y + 1.8), x = q.x + (tx - q.x) * k, y = q.y + (ty - q.y) * k, lift = Math.sin(k * Math.PI) * 1.2;
+          this.drawMouseBody(c, { x, y, a: Math.PI / 2 + (q.p ? -0.4 : 0.4), color: q.color, pIdx: q.p, moving: k < 1 ? 2 : 0, odo: d * 2, big: 1.3 }, 1, lift);
+        }
+      }
+    }
     // Kampfroboter: zwei stampfende Beine statt Ketten
     drawRoboLegs(c, t, L, Wd) {
       const ts = this.ts, ph = (t.odo || 0) * 5;
@@ -993,6 +1115,8 @@
       }
     }
     drawTank(c, t, alpha) {
+      if (t.mouse) return this.drawMouseBody(c, t, alpha);
+      if (t.T && t.T.guard) return this.drawFoxBot(c, t, alpha);
       const ts = this.ts;
       c.save();
       c.globalAlpha = alpha;
@@ -1430,6 +1554,7 @@
         c.restore();
       }
       this.drawCheese(c, G);
+      this.drawGuardCones(c, G);
       // Panzer (von oben nach unten sortiert)
       const tanks = G.tanks.filter((t) => t.alive && !(t.T && t.T.fly)).sort((a, b) => a.y - b.y);
       for (const t of tanks) {
@@ -1528,6 +1653,19 @@
         l.fillStyle = g2; l.fillRect(0, 0, lc.width, lc.height);
       }
       c.drawImage(this.light, 0, 0);
+      if (G.grass && G.grass.size) this.drawGrass(c, G);
+      if (G.state === 'doom' || this.doomT !== undefined) this.drawDoom(c, G);
+      for (const tk of G.tanks) if (tk.alive && tk.T && tk.T.guard) this.drawGuardMark(c, tk);
+      // Wer gerade spricht: kleine Sprechblase über dem Panzer
+      if (this.talker !== undefined && G.players[this.talker] && G.players[this.talker].tank && G.players[this.talker].tank.alive) {
+        const t = G.players[this.talker].tank, x = t.x * ts, y = (t.y - 0.95) * ts + Math.sin(this.time * 4) * ts * 0.04, w = ts * 0.62, h = ts * 0.4;
+        c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = ts * 0.15; c.fillStyle = '#fff';
+        rrect(c, x - w / 2, y - h / 2, w, h, h / 2); c.fill();
+        c.beginPath(); c.moveTo(x - ts * 0.08, y + h / 2 - 1); c.lineTo(x, y + h / 2 + ts * 0.14); c.lineTo(x + ts * 0.1, y + h / 2 - 1); c.fill();
+        c.shadowBlur = 0; c.fillStyle = t.color;
+        for (let k = 0; k < 3; k++) { const ph = Math.max(0, Math.sin(this.time * 7 - k * 0.9)); c.beginPath(); c.arc(x + (k - 1) * ts * 0.16, y - ph * ts * 0.04, ts * 0.055, 0, TAU); c.fill(); }
+        c.restore();
+      }
       // Partikel
       const keep = [];
       for (const p of this.parts) {

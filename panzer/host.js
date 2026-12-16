@@ -119,7 +119,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -313,7 +313,7 @@
     startCampaign(sv.level || 0, true, sv.lives);
   }
   function beginLevel(L, theme, stage, lo, abil, song) {
-    S.paused = false;
+    S.paused = false; S.talk = null; $('talk').classList.add('hidden'); renderer.talker = undefined;
     game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', players: playerOpts(lo || {}, abil) });
     game.load(L);
     layout();
@@ -358,6 +358,9 @@
     const R = ST.ROOMS[r], { lo, abil } = ST.loadoutFor(r);
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss ? 'boss' : SONG_FOR[R.theme] || 'rug');
     saveStory();
+    S.talked = S.talked || {};
+    const tk = ST.TALK[R.name];
+    if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk) talk(tk.start); }, S.sliding ? 1250 : 500); }
   }
   function playCut(which) {
     S.phase = 'cut'; S.cutWhich = which; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
@@ -377,9 +380,11 @@
     const list = S.cutWhich === 'intro' ? ST.INTRO : ST.OUTRO, len = S.cutWhich === 'intro' ? ST.INTRO_LEN : ST.OUTRO_LEN;
     const k = list.findIndex((b) => b === ST.beatAt(list, S.cutT));
     if (k !== S.cutBeat) {
-      S.cutBeat = k; const b = list[k]; if (b.cap && b.cap !== 'ENDE') say(b.cap, b.say);
+      S.cutBeat = k; const b = list[k];
+      if (b.cap && b.cap !== 'ENDE') { if (b.say) S.bab = { text: b.cap.replace(/[„“]/g, ''), voice: b.say, n: 0, t: 0 }; else say(b.cap); }
       if (S.cut3d) $('cutCap').innerHTML = b.cap === 'ENDE' ? '<div class="cc-end">Ende</div>' : b.cap ? `<div class="cc-tx ${b.say === 'baron' ? 'baron' : ''}">${esc(b.cap)}</div>` : '';
     }
+    if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
       if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(37.8)) A.play('drillon'); if (at(38.6)) A.play('respawn');
@@ -394,6 +399,7 @@
 
   function goReady() {
     if (S.phase === 'cut') { endCut(); return; }
+    if (S.talk) { talkNext(); return; }
     if (S.phase === 'upgrade') { S.phase = 'none'; startRoom(S.room + 1); return; }
     if (S.phase !== 'intro' || S.ready || S.paused) return;
     S.ready = true; S.phaseT = 0; A.play('beep'); renderAll();
@@ -476,6 +482,59 @@
     }).join('');
     return `<div class="card-ov shop"><div class="world">Raum ${S.room + 1} geschafft · nächster: ${esc((ST.ROOMS[S.room + 1] || {}).name || '')}</div><h1>🧀 Käse-Werkstatt</h1><div class="sh-cols n${S.players.length}">${cols}</div><div class="pm-help">${gk('ud')} ◀ ▶ Auswählen ${gk('x')} Kaufen · auf <b>Fertig</b> ${gk('x')} wenn ihr bereit seid</div></div>`;
   }
+  // ---------- Gespräche: Sprechblase rechts, Porträt, Schreibmaschine + Brabbel-Stimme ----------
+  const WHO = {
+    k: { name: () => ST.MICE[0].name, voice: 'kruemel', face: (z) => mouseFace(0, z), col: () => pc(0), p: 0 },
+    f: { name: () => ST.MICE[1].name, voice: 'flocke', face: (z) => mouseFace(1, z), col: () => pc(1), p: 1 },
+    b: { name: () => 'Baron Krawall', voice: 'baron', face: (z) => baronFace(z), col: () => '#d8452f', dark: true },
+    m: { name: () => 'Mama Reh', voice: 'mama', face: (z) => deerFace(z, false), col: () => '#c8874a' },
+    p: { name: () => 'Pünktchen', voice: 'kitz', face: (z) => deerFace(z, true), col: () => '#e9a36a' },
+  };
+  function talk(lines, done) {
+    if (!lines || !lines.length) { if (done) done(); return; }
+    S.talk = { lines, k: 0, n: 0, t: -0.25, done };
+    renderTalk(true); renderAll();
+  }
+  function talkTick(dt) {
+    const T = S.talk; if (!T) return;
+    const [who, text] = T.lines[T.k];
+    if (T.n >= text.length) return;
+    T.t += dt;
+    const want = Math.min(text.length, Math.floor(Math.max(0, T.t) * 34));
+    let changed = false;
+    while (T.n < want) { const ch = text[T.n++]; changed = true; if (/[a-zäöüß]/i.test(ch) && T.n % 2 === 0) A.blip(WHO[who].voice, ch, T.n); }
+    if (changed) renderTalk(false);
+  }
+  function talkNext() {
+    const T = S.talk; if (!T) return;
+    const text = T.lines[T.k][1];
+    if (T.n < text.length) { T.n = text.length; renderTalk(false); return; }
+    T.k++; T.n = 0; T.t = -0.12;
+    if (T.k >= T.lines.length) {
+      S.talk = null; renderer.talker = undefined; $('talk').classList.add('hidden'); A.play('nav');
+      if (T.done) T.done(); renderAll(); return;
+    }
+    A.play('nav'); renderTalk(true);
+  }
+  function renderTalk(full) {
+    const el = $('talk'), T = S.talk; if (!T) { el.classList.add('hidden'); return; }
+    const [who, text] = T.lines[T.k], W = WHO[who], last = T.k === T.lines.length - 1;
+    renderer.talker = W.p;
+    const shown = esc(text.slice(0, T.n)) + `<span class="tk-rest">${esc(text.slice(T.n))}</span>`;
+    if (full) {
+      el.innerHTML = `<div class="tk-box ${W.dark ? 'tk-foe' : ''}" style="--tc:${W.col()}"><div class="tk-face">${W.face(118)}</div><div class="tk-bub"><div class="tk-name">${esc(W.name())}</div><div class="tk-text">${shown}</div><div class="tk-foot"><span class="tk-dots">${T.lines.map((l, k) => `<i class="${k === T.k ? 'on' : k < T.k ? 'old' : ''}"></i>`).join('')}</span><span class="tk-next">${gk('x')} ${last ? 'Los!' : 'Weiter'}</span></div></div></div>`;
+      el.classList.remove('hidden');
+    } else { const tx = el.querySelector('.tk-text'); if (tx) tx.innerHTML = shown; }
+    el.classList.toggle('typing', T.n < text.length);
+  }
+  // Gesichter für die Sprechblasen (eigene Figuren)
+  function baronFace(sz) {
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><path d="M14 30q0-20 18-20t18 20z" fill="#3b3f4a"/><rect x="30" y="2" width="4" height="10" rx="2" fill="#c9a23a"/><circle cx="32" cy="3" r="3" fill="#e8c252"/><rect x="12" y="27" width="40" height="5" rx="2" fill="#c9a23a"/><ellipse cx="32" cy="42" rx="16" ry="15" fill="#f0c3a0"/><circle cx="19" cy="46" r="4" fill="#e89a86" opacity=".6"/><circle cx="45" cy="46" r="4" fill="#e89a86" opacity=".6"/><path d="M20 36l8 2M44 36l-8 2" stroke="#3a2418" stroke-width="2.5" stroke-linecap="round"/><circle cx="25" cy="40" r="2.4" fill="#1d1620"/><circle cx="39" cy="40" r="5" fill="rgba(220,240,255,.5)" stroke="#c9a23a" stroke-width="1.6"/><circle cx="39" cy="40" r="2.2" fill="#1d1620"/><path d="M39 45q2 8 4 14" stroke="#c9a23a" stroke-width="1" fill="none"/><path d="M32 46q-8-3-16 2q6 3 16-1q10 4 16 1q-8-5-16-2z" fill="#5a3522"/><path d="M27 53q5 3 10 0" stroke="#7a3a30" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  function deerFace(sz, kid) {
+    const f = kid ? '#d99a5e' : '#b9773f';
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><ellipse cx="13" cy="20" rx="9" ry="5" transform="rotate(-30 13 20)" fill="${f}"/><ellipse cx="13" cy="20" rx="5.5" ry="2.6" transform="rotate(-30 13 20)" fill="#f2c5b6"/><ellipse cx="51" cy="20" rx="9" ry="5" transform="rotate(30 51 20)" fill="${f}"/><ellipse cx="51" cy="20" rx="5.5" ry="2.6" transform="rotate(30 51 20)" fill="#f2c5b6"/><ellipse cx="32" cy="34" rx="17" ry="18" fill="${f}"/><ellipse cx="32" cy="47" rx="10" ry="8" fill="#f3e0c8"/><ellipse cx="32" cy="43" rx="3.6" ry="2.6" fill="#2a1a14"/><ellipse cx="24" cy="32" rx="4" ry="5" fill="#1d1620"/><ellipse cx="40" cy="32" rx="4" ry="5" fill="#1d1620"/><circle cx="25.4" cy="30" r="1.6" fill="#fff"/><circle cx="41.4" cy="30" r="1.6" fill="#fff"/>${kid ? '<circle cx="22" cy="20" r="1.8" fill="#fff6e8"/><circle cx="29" cy="18" r="1.5" fill="#fff6e8"/><circle cx="40" cy="20" r="1.8" fill="#fff6e8"/><circle cx="35" cy="24" r="1.3" fill="#fff6e8"/><rect x="18" y="13" width="28" height="5" rx="2.5" fill="#fff" opacity=".95"/><path d="M30 13v5M34 13v5" stroke="#e5484d" stroke-width="1.4"/>' : ''}<path d="M28 50q4 3 8 0" stroke="#5a3a30" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+  }
   // Kleines Mausgesicht (SVG, in Spielerfarbe)
   function mouseFace(i, sz) {
     const M = ST.MICE[i] || ST.MICE[0], f = M.fur, sc = pc(i);
@@ -495,14 +554,30 @@
       }
     } else if (S.phase === 'play') {
       if (S.mode === 'story') S.storyT += dt;
-      if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
+      if (game.state === 'doom') { S.phase = 'doom'; S.phaseT = 0; A.stopMusic(); renderer.doomT = 0; renderAll(); }
+      else if (game.state === 'lost' && game.caught) { if (game.endT > 1.1) caughtRetry(); }
+      else if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
     } else if (S.phase === 'clear') {
       if (S.phaseT > (S.mode === 'story' ? 2.4 : 3.6)) {
         if (S.mode === 'story') {
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
-          openShop();
+          const tk = ST.TALK[ST.ROOMS[S.room].name], r = S.room;
+          S.talked = S.talked || {};
+          if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) openShop(); }); }
+          else openShop();
         } else if (S.level + 1 >= LEVELS.length) victory();
         else slideTo(() => startLevel(S.level + 1));
+      }
+    } else if (S.phase === 'doom') {
+      const t0 = S.phaseT - dt, at = (x) => t0 < x && S.phaseT >= x;
+      renderer.doomT = S.phaseT;
+      if (at(0.05)) A.play('alarm');
+      if (at(0.45)) { A.play('squeak'); setTimeout(() => A.play('squeak'), 140); }
+      if (at(1.3)) { A.play('mboom'); S.players.forEach((p, k) => rumble(k, 1, 1, 700)); (game.doomTanks || []).forEach((q) => renderer.onEvents([{ e: 'blast', x: q.x, y: q.y, r: 1.6 }])); }
+      if (at(3.6)) {
+        commitCheese(ST.CHEESE.room); const r = S.room; S.room++; saveStory(); S.room--;
+        const tk = ST.TALK[ST.ROOMS[r].name];
+        talk(tk && tk.doom, () => { renderer.doomT = undefined; if (S.room === r) slideTo(() => startRoom(r + 1)); });
       }
     } else if (S.phase === 'fail') {
       if (S.phaseT > 3.2) {
@@ -528,9 +603,7 @@
     S.phase = 'clear'; S.phaseT = 0;
     if (S.mode === 'story') {
       S.extra = false;
-      // Käse gutschreiben: Eingesammeltes + Raum-Bonus (wer ausgeschieden ist, bekommt trotzdem den Bonus)
-      const bonus = ST.ROOMS[S.room].boss ? ST.CHEESE.boss : ST.CHEESE.room;
-      S.gain = S.players.map((p, i) => { const g = ((game && game.players[i] && game.players[i].cheese) || 0); p.wallet = (p.wallet || 0) + g + bonus; if (game && game.players[i]) game.players[i].cheese = 0; return [g, bonus]; });
+      commitCheese(ST.ROOMS[S.room].boss ? ST.CHEESE.boss : ST.CHEESE.room);
       if (!ST.ROOMS[S.room].boss) { S.room++; saveStory(); S.room--; }
     } else {
       S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
@@ -541,6 +614,23 @@
       if (S.level + 1 < LEVELS.length) { S.level++; saveArcade(); S.level--; }
     }
     renderAll();
+  }
+  // Käse gutschreiben: Eingesammeltes + Raum-Bonus (wer ausgeschieden ist, bekommt trotzdem den Bonus)
+  function commitCheese(bonus) {
+    if (game && game.players.length) { // liegengebliebene Käsestücke werden gerecht aufgeteilt
+      const rest = game.cheeses.filter((k) => !k.big).reduce((a, k) => a + k.v, 0), n = game.players.length;
+      game.players.forEach((gp, i) => { gp.cheese += Math.floor(rest / n) + (i < rest % n ? 1 : 0); });
+      game.cheeses = game.cheeses.filter((k) => k.big);
+    }
+    // Gewinn aus dem Raum davor (Brand ohne Werkstatt) wird mit angezeigt
+    const prev = S.gainCarry || [];
+    S.gain = S.players.map((p, i) => { const g = ((game && game.players[i] && game.players[i].cheese) || 0); p.wallet = (p.wallet || 0) + g + bonus; if (game && game.players[i]) game.players[i].cheese = 0; const pr = prev[i] || [0, 0]; return [g + pr[0], bonus + pr[1]]; });
+    S.gainCarry = S.phase === 'doom' ? S.gain : null;
+  }
+  // Schleich-Level: erwischt -> kurz anzeigen, dann von vorn (kostet kein Leben)
+  function caughtRetry() {
+    S.phase = 'caught'; S.phaseT = 0; A.stopMusic(); renderAll();
+    setTimeout(() => { if (S.phase === 'caught') startRoom(S.room); }, 1600);
   }
   function levelLost() {
     streaks(false);
@@ -605,6 +695,7 @@
     let goal = '';
     if (sum.mode === 'goal') goal = '🏁 Fahrt beide zur Zielflagge!';
     else if (sum.mode === 'exit') goal = sum.doorsOpen ? '🚪 Die Tür ist offen – fahrt hindurch!' : !sum.solved ? puzzleHint() : sum.enemies ? '⚔️ Besiegt alle Gegner – dann öffnet sich die Tür' : '';
+    if (game.mice) goal = '🌾 Schleicht zur Flagge – im hohen Gras seid ihr unsichtbar';
     if (sum.fire) goal = sum.doorsOpen ? '🔥 Feuer! Schnell durch die Tür!' : '🔥 Der Wald brennt – weiter nach rechts!';
     const key = [S.mode, S.level, S.room, S.lives, enemies, goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join()).join()].join('|');
     if (key === lastHud) return;
@@ -647,7 +738,7 @@
     const o = $('overlay');
     let h = '';
     const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
-    if (S.sliding) { o.classList.add('hidden'); return; }
+    if (S.sliding || (S.talk && !S.paused)) { o.classList.add('hidden'); return; }
     if (S.paused && pauseMenu.page()) {
       h = `<div class="card-ov pause">${S.pauseWhy ? `<div class="why">🎮 ${esc(S.pauseWhy)}</div>` : ''}${menuHtml(pauseMenu)}</div>`;
     } else if (S.phase === 'intro' && game) {
@@ -676,6 +767,8 @@
     } else if (S.phase === 'upgrade' && S.upgrade) {
       const u = S.upgrade;
       h = `<div class="card-ov upgrade"><div class="world">Neue Ausrüstung</div><div class="up-ic">${u.icon}</div><h1>${esc(u.name)}</h1><p class="up-d">${esc(u.desc)}</p><div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
+    } else if (S.phase === 'caught') {
+      h = `<div class="card-ov fail"><h1>Erwischt! 🦊</h1><p>Der Fuchs-Wächter hat euch gesehen. Nochmal von vorn – kostet kein Leben.</p></div>`;
     } else if (S.phase === 'fail') {
       h = `<div class="card-ov fail"><h1>${story ? 'Raum gescheitert' : 'Mission gescheitert'}</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> Leben – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
     } else if (S.phase === 'over') {
@@ -771,6 +864,7 @@
     }
     if (S.phase === 'cut') { if (!S.paused) cutTick(dt); return; }
     if (DEBUG) debugInput();
+    if (S.talk) talkTick(dt);
     phaseTick(dt);
     if (game && S.phase === 'play' && !S.paused) {
       acc += dt;
@@ -780,7 +874,7 @@
     if (game) {
       const aims = [];
       if (S.phase === 'play' || S.phase === 'intro') game.players.forEach((p, i) => {
-        const t = p.tank; if (!t || !t.alive) return;
+        const t = p.tank; if (!t || !t.alive || t.mouse) return;
         if (p.charging) aims.push({ missile: true, x: t.x, y: t.y, a: t.ta, charge: p.charge, color: p.color });
         const sx = t.x + Math.cos(t.ta) * E.BARREL, sy = t.y + Math.sin(t.ta) * E.BARREL;
         if (game.solidBAt(sx, sy)) return;
@@ -827,6 +921,9 @@
         case 'mine': A.play('mine'); hudDirty = true; break;
         case 'armed': A.play('armed'); break;
         case 'crate': A.play('crate'); break;
+        case 'step': A.play(ev.n % 7 === 0 ? 'squeak' : 'patter'); break;
+        case 'caught': A.play('alarm'); S.players.forEach((p, k) => rumble(k, 0.6, 0.8, 300)); break;
+        case 'treefall': A.play('barrel'); toast('🔥 <b>Das Feuer kommt auch von rechts!</b> Der Weg ist versperrt …', 'perk'); break;
         case 'cheese': { const now = performance.now(); if (ev.big) A.play('cheesebig'); else if (now - (S.lastCheeseSnd || 0) > 55) { S.lastCheeseSnd = now; A.play('cheese'); } hudDirty = true; break; }
         case 'empty': A.play('empty'); break;
         case 'respawn': A.play('respawn'); hudDirty = true; break;
@@ -957,6 +1054,7 @@
       if (i < 0) { if (down(0) && S.players.some((p) => !online.has(p.pid))) padJoin(gp.index); continue; }
       const ph = S.phase;
       if (ph === 'cut' || ph === 'upgrade') { if (down(0) || down(9)) goReady(); continue; }
+      if (S.talk && !S.paused) { if (down(0) || down(7) || down(5)) talkNext(); continue; }
       if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
@@ -979,7 +1077,8 @@
       const kf = 1 - Math.exp(-Math.min(0.1, (now - (st.lastT || now)) / 1000) / 0.045); st.lastT = now;
       if (aiming) { if (st.avx == null) { st.avx = rx; st.avy = ry; } else { st.avx += (rx - st.avx) * kf; st.avy += (ry - st.avy) * kf; } } else st.avx = st.avy = null;
       game.setInput(i, mx, my, aiming ? Math.atan2(st.avy, st.avx) : undefined);
-      if (ph === 'play') {
+      if (ph === 'play' && game.mice) { if (down(0) || down(7) || down(5)) A.play('squeak'); }
+      else if (ph === 'play') {
         const fireBtn = btn(7) || btn(5);
         if (fireBtn && (!st.held || now >= st.nextFire)) {
           if (game.fire(i)) rumble(i, 0.15, 0.35, 60);
@@ -1043,5 +1142,5 @@
   }
   $('btnEnter').onclick = enter;
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
-  window.__bp = { S, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
+  window.__bp = { S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();
