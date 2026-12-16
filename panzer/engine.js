@@ -144,7 +144,7 @@
           else if (c === 'E') { this.doors.push(y * W + x); }
           else if (c >= '3' && c <= '7') { this.tones.set(y * W + x, +c); c = 'T'; }
           else if (c === 'U') { this.plates.push(y * W + x); c = '.'; }
-          else if (c === 'C') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
+          else if (c === '$') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = '.'; }
