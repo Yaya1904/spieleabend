@@ -4,6 +4,7 @@
 // 3–7 Klangsteine (Reihenfolge = seq)  U Bodenplatte (alle gleichzeitig besetzen)  Y Strom-Schalter (mit EMP treffen)
 // V Gitter (geht auf, wenn das Rätsel gelöst ist)  R Felsbrocken (nur der Bohrer kommt durch)
 // Gegner: n Ritter  m Plumpser  o Matrjoschka  s Schrauber  q Propeller  B Baron Krawall
+// Nacht: L Laterne (anschießen = Licht)  N Schattenschleicher  W Uhu Unhold
 // Sumpf: " Schilf (tarnt)  % Schlamm (bremst)  J Schnappkröte  I Sumpfpumpe  M Minister Hochnase  $ Käselaib
 (function () {
   'use strict';
@@ -293,7 +294,67 @@
         '#......""""........""""....#',
         '#......""""........""""..$.#',
         '############################'] },
-    { name: 'Vor der Burg', chapter: 'Kapitel 4 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+    { name: 'Mondlichtung', chapter: 'Kapitel 4 · Die finstere Nacht', theme: 'deepnight', lanternsLit: true, tip: 'Stockfinster! Eure Taschenlampen leuchten dorthin, wohin ihr zielt. Gegner sieht man nur im Licht – oder kurz, wenn sie schießen.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1.....L.......##....a....#',
+        '#.2.............##.........#',
+        '#......##..................#',
+        '#......##.....g......L.....E',
+        '#..........................E',
+        '#....L.........##....r.....#',
+        '#..............##..........#',
+        '#..a.....n.................#',
+        '#.................g...##...#',
+        '#.....................##.$.#',
+        '############################'] },
+    { name: 'Schattenhain', theme: 'deepnight', lanternsLit: true, newFoe: 'schatten', tip: 'Schattenschleicher bewegen sich nur im Dunkeln. Leuchtet sie mit der Taschenlampe an, dann erstarren sie – und schießt! Berühren lassen kostet ein Leben.',
+      map: [
+        '############################',
+        '#..........#...............#',
+        '#.1........#.....N.....a...#',
+        '#.2........#...............#',
+        '#.....L........##..........#',
+        '#..............##.....N....E',
+        '#....##....N...............E',
+        '#....##..........L.........#',
+        '#.............##...........#',
+        '#..a..........##.....N.....#',
+        '#..........#...............#',
+        '#.$........#...............#',
+        '############################'] },
+    { name: 'Laternenweg', theme: 'deepnight', tip: 'Schießt alle vier Laternen an! Brennende Laternen machen Licht, und wenn alle brennen, öffnet sich das Gitter.',
+      map: [
+        '############################',
+        '#....L.............L....#..#',
+        '#.1........#.......n....#..#',
+        '#.2........#............#..#',
+        '#..........#..g.........#..#',
+        '#.......................V..E',
+        '#.........N.............V..E',
+        '#.....##.........N......#..#',
+        '#.....##................#..#',
+        '#..r........#.....a.....#..#',
+        '#...........#...........#..#',
+        '#....L.............L....#$.#',
+        '############################'] },
+    { name: 'Eulenturm', theme: 'deepnight', midboss: true, tip: 'Uhu Unhold kreist über allem und ist in der Luft unverwundbar. Ein roter Kreis zeigt, wo er sich gleich herabstürzt – sofort raus! Danach sitzt er benommen am Boden: Jetzt treffen! Laternen anschießen bringt Licht.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1...L............L.......#',
+        '#.2........................#',
+        '#.........##....##.........#',
+        '#..........................E',
+        '#.............W............E',
+        '#..........................#',
+        '#.........##....##.........#',
+        '#..........................#',
+        '#.....L............L.......#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Vor der Burg', chapter: 'Kapitel 5 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
       map: [
         '############################',
         '#..........................#',
@@ -404,13 +465,18 @@
     'Schilfmeer': { start: [['k', 'Da drüben stehen Raketenwerfer. Gegen die kommen wir nicht an.'], ['f', 'Dann schleichen wir eben. Mit Panzern. Durchs Schilf. Bis zur Flagge!'], ['k', 'Und nicht schießen, Flocke.'], ['f', 'Nicht mal ein ganz kleines bisschen?'], ['k', 'Flocke!!']] },
     'Pumpwerk': { start: [['h', 'Halt! Hier wird nicht durchgefahren! Dieser Sumpf wird trockengelegt.'], ['h', 'Hier baue ich einen Parkplatz. Zwölf Spuren! Im Auftrag des Barons.'], ['f', 'Und wo sollen die Kröten wohnen?'], ['h', 'Kröten wählen nicht. Nächste Frage.'], ['k', 'Seine Pumpen geben ihm ein Kraftfeld. Erst die Pumpen kaputt machen, dann ist die Kuppel offen!']],
       end: [['h', 'Das wird ein Nachspiel haben! Ich beschwere mich beim Baron!'], ['f', 'Hihi, der schimpft sogar noch am Fallschirm.'], ['k', 'Die Kröten können bleiben. Und wir fahren weiter, dem Baron hinterher!']] },
+    'Mondlichtung': { start: [['k', 'Stockfinster hier! Gut, dass ich Taschenlampen eingebaut habe.'], ['f', 'Die leuchten genau dahin, wo wir zielen!'], ['k', 'Gegner sehen wir nur im Licht. Oder kurz, wenn sie schießen.']] },
+    'Schattenhain': { start: [['f', 'Krümel … da hinten leuchten Augen.'], ['k', 'Schattenschleicher! Im Licht erstarren sie.'], ['k', 'Leuchte sie an und schieß. Und lass dich bloß nicht anfassen!'], ['f', 'Mir ist ein bisschen kalt an den Pfoten.']] },
+    'Laternenweg': { start: [['k', 'Ein Gitter. Und vier alte Laternen.'], ['f', 'Ich wette, wir müssen alle anzünden. Einfach draufschießen!']] },
+    'Eulenturm': { start: [['u', 'Schuhuu! Wer schleicht da durch meinen Wald? Zwei kleine Mäuschen!'], ['f', 'Eine Eule im Blechanzug!'], ['u', 'Eulen fressen Mäuse. Das weiß doch jedes Kind!'], ['k', 'Wenn ein roter Kreis auftaucht, sofort weg da! Nach dem Sturzflug sitzt er benommen am Boden.']],
+      end: [['u', 'Schuhu! Das war nicht fair! Zwei gegen einen!'], ['f', 'Hihi, und weg ist er am Fallschirm.'], ['k', 'Bald wird es hell. Weiter, dem Baron hinterher!']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 11, 15, 19];
+  const CHECKPOINTS = [0, 4, 8, 11, 15, 19, 23];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;

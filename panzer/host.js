@@ -119,7 +119,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'rotpelz', 'hochnase', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -339,7 +339,7 @@
     if (S.mGift) setTimeout(() => { if (S.level === lv && S.mode === 'arcade') toast('🚀 <b>Neue Rakete!</b> <b>L1</b> 2 Sekunden halten – fliegt durch Wände.', 'perk'); }, 2700);
   }
   // ---------- Spielablauf: Story ----------
-  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow', swamp: 'beach' };
+  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow', swamp: 'beach', deepnight: 'mine' };
   function startStory(room, sv) {
     if (!S.players.length) return;
     S.mode = 'story';
@@ -498,6 +498,7 @@
   const WHO = {
     k: { name: () => ST.MICE[0].name, voice: 'kruemel', face: (z) => mouseFace(0, z), col: () => pc(0), p: 0 },
     f: { name: () => ST.MICE[1].name, voice: 'flocke', face: (z) => mouseFace(1, z), col: () => pc(1), p: 1 },
+    u: { name: () => 'Uhu Unhold', voice: 'eule', face: (z) => owlFace(z), col: () => '#c9a24a', dark: true },
     h: { name: () => 'Minister Hochnase', voice: 'minister', face: (z) => hochnaseFace(z), col: () => '#3b6fd1', dark: true },
     r: { name: () => 'Graf Rotpelz', voice: 'fuchs', face: (z) => foxFace(z), col: () => '#d9642a', dark: true },
     b: { name: () => 'Baron Krawall', voice: 'baron', face: (z) => baronFace(z), col: () => '#d8452f', dark: true },
@@ -549,6 +550,9 @@
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M14 12l8 18-12 2z" fill="#e07a2e"/><path d="M50 12l-8 18 12 2z" fill="#e07a2e"/><path d="M16 17l5 11-7 1z" fill="#2a2024"/><path d="M48 17l-5 11 7 1z" fill="#2a2024"/><ellipse cx="32" cy="36" rx="18" ry="15" fill="#e07a2e"/><path d="M18 40q14 18 28 0q-14 6-28 0z" fill="#fff1dc"/><circle cx="32" cy="47" r="3" fill="#1d1620"/><ellipse cx="24.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(15 24.5 33)"/><ellipse cx="39.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(-15 39.5 33)"/><path d="M19 28l10 3M45 28l-10 3" stroke="#7a3a18" stroke-width="2.4" stroke-linecap="round"/><path d="M27 52q5 2 10-1" stroke="#5a2a10" stroke-width="1.6" fill="none"/><ellipse cx="20" cy="18" rx="7" ry="3" fill="rgba(255,255,255,.5)" transform="rotate(-35 20 18)"/></svg>`;
   }
   // Erfundener Minister: langes Gesicht, hohe glänzende Stirn, graue Haarkränze, strenger Blick, Anzug mit blauer Krawatte
+  function owlFace(sz) {
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M14 10l9 16-12 3z" fill="#7a6248"/><path d="M50 10l-9 16 12 3z" fill="#7a6248"/><ellipse cx="32" cy="36" rx="20" ry="18" fill="#7a6248"/><circle cx="23.5" cy="33" r="9" fill="#c8b494"/><circle cx="40.5" cy="33" r="9" fill="#c8b494"/><circle cx="23.5" cy="33" r="6" fill="#ffd34d"/><circle cx="40.5" cy="33" r="6" fill="#ffd34d"/><circle cx="24" cy="34" r="3.4" fill="#1d1620"/><circle cx="41" cy="34" r="3.4" fill="#1d1620"/><circle cx="22.6" cy="32" r="1.2" fill="#fff"/><circle cx="39.6" cy="32" r="1.2" fill="#fff"/><path d="M15 25l15 4M49 25l-15 4" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round"/><path d="M29 40h6l-3 7z" fill="#e8a23a"/><path d="M22 49q10 5 20 0" stroke="#5a4636" stroke-width="1.4" fill="none"/></svg>`;
+  }
   function hochnaseFace(sz) {
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M8 64q2-14 24-15q22 1 24 15z" fill="#26324f"/><path d="M26 49l6 9 6-9z" fill="#fff"/><path d="M30.5 51h3l1 11h-5z" fill="#3b6fd1"/><ellipse cx="32" cy="29" rx="12.5" ry="18" fill="#efc6a2"/><ellipse cx="20" cy="29" rx="3.4" ry="8" fill="#b9bdc6"/><ellipse cx="44" cy="29" rx="3.4" ry="8" fill="#b9bdc6"/><ellipse cx="21.5" cy="31" rx="2.2" ry="3" fill="#e2b08c"/><ellipse cx="42.5" cy="31" rx="2.2" ry="3" fill="#e2b08c"/><ellipse cx="28" cy="15" rx="5" ry="2" fill="rgba(255,255,255,.5)" transform="rotate(-15 28 15)"/><path d="M26 19h12M27 21.5h10" stroke="rgba(150,100,80,.45)" stroke-width="1"/><path d="M23 25.5l7-1.2M41 25.5l-7-1.2" stroke="#5c5f68" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="27" cy="28.5" rx="1.8" ry="1.2" fill="#1d1620"/><ellipse cx="37" cy="28.5" rx="1.8" ry="1.2" fill="#1d1620"/><path d="M32 28.5l-1.6 9.5h4z" fill="#d9a47e"/><path d="M27.5 41.5q4.5-1.6 9 0" stroke="#7a3a2a" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>`;
   }
@@ -746,6 +750,7 @@
     if (pz.kind === 'tones') return pz.demo >= 0 ? '🎵 Gut zuhören …' : `🎵 Klangsteine in der richtigen Reihenfolge abschießen (${pz.pos}/${pz.seq.length})`;
     if (pz.kind === 'plates') return `🟨 Beide gleichzeitig auf die gelben Platten (${pz.on || 0}/${Math.min(game.plates.length, game.players.filter((p) => p.tank && p.tank.alive).length)})`;
     if (pz.kind === 'switches') return `⚡ Beide Strom-Schalter mit EMP treffen (${game.switches.filter((s) => s.on > 0).length}/${game.switches.length})`;
+    if (pz.kind === 'lamps') return `🏮 Alle Laternen anschießen (${game.lanterns.filter((l) => l.lit).length}/${game.lanterns.length})`;
     return '';
   }
   function menuHtml(m) {
@@ -947,7 +952,11 @@
         case 'dashwarn': A.play('charge'); break;
         case 'dash': A.play('mlaunch'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
         case 'bonk': A.play('clang'); A.play('stun'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'eject': { const mn = ev.pilot === 'hochnase', txt = mn ? 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!' : 'Grrr! Das zahle ich euch heim, ihr Nager!'; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(mn ? 'minister' : 'fuchs', ch, k); }, 32); break; }
+        case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
+        case 'lantern': A.play('lantern'); hudDirty = true; break;
+        case 'owlwarn': A.play('avwarn'); A.play('hoot'); break;
+        case 'owlland': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 300)); break;
+        case 'shadegrab': A.play('hiss'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
         case 'pumpsdown': A.play('pumpdown'); A.play('stun'); toast('💥 <b>Kraftfeld weg!</b> Die Kuppel ist offen – jetzt treffen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
         case 'pumpsup': A.play('pumpup'); break;
