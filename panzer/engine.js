@@ -41,7 +41,7 @@
   };
   function modsFor(perks, lo) {
     // Story-Modus: Ausrüstung statt Abzeichen
-    if (lo) return { bounces: lo.bounces ?? 1, maxB: lo.maxB ?? P_MAXB, mines: lo.mines ?? 0, speed: P_SPEED * (lo.speed || 1), revive: 2.5, shieldStart: !!lo.armor, twin: !!lo.twin, homing: !!lo.homing, cluster: !!lo.cluster, big: !!lo.big };
+    if (lo) return { bounces: lo.bounces ?? 1, maxB: lo.maxB ?? P_MAXB, mines: lo.mines ?? 0, speed: P_SPEED * (lo.speed || 1), revive: lo.revive || 2.5, shieldStart: !!lo.armor, twin: !!lo.twin, homing: !!lo.homing, cluster: !!lo.cluster, big: !!lo.big, robo: !!lo.robo };
     const has = (k) => perks && perks.includes(k);
     return { bounces: has('banden') ? 2 : 1, maxB: has('knacker') ? 7 : P_MAXB, mines: has('minen') ? 3 : P_MINES, speed: P_SPEED * (has('flitzer') ? 1.15 : 1), revive: has('sani') ? 1.25 : 2.5, shieldStart: has('eisern') };
   }
@@ -119,7 +119,7 @@
       this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
         name: p.name, idx: i, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), guards: Math.max(0, Math.min(GUARD_MAX, p.guards | 0)), charging: false, charge: 0,
         input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
-        stats: fillStats(p.stats), mods: modsFor(p.perks, this.opts.loadout), buffs: {}, down: null, reviveP: 0, abilities: p.abilities || [], empCd: 0, drill: false,
+        stats: fillStats(p.stats), mods: modsFor(p.perks, p.loadout || this.opts.loadout), lo: p.loadout || this.opts.loadout || null, buffs: {}, down: null, reviveP: 0, abilities: p.abilities || [], empCd: 0, drill: false, cheese: 0, spec: (p.loadout && p.loadout.spec) || 0,
       }));
     }
     r(a, b) { return a + (b - a) * this.rand(); }
@@ -128,7 +128,7 @@
       this.level = level;
       const rows = level.map;
       this.grid = [];
-      this.tanks = []; this.bullets = []; this.missiles = []; this.mines = []; this.wrecks = []; this.pickups = []; this.blasts = []; this.hidden = new Map(); this.whp = new Map();
+      this.tanks = []; this.bullets = []; this.missiles = []; this.mines = []; this.wrecks = []; this.pickups = []; this.cheeses = []; this.blasts = []; this.hidden = new Map(); this.whp = new Map();
       this.time = 0; this.state = 'play'; this.endT = 0; this.barrelQ = []; this.shells = []; this.clusterQ = [];
       this.ownerP = new Map(); this.otherKills = 0; this.players.forEach((p) => { p.lk = 0; }); // wem gehört welcher Panzer (auch nach Zerstörung) -> Abschüsse zählen richtig
       this.spawns = [];
@@ -144,6 +144,7 @@
           else if (c === 'E') { this.doors.push(y * W + x); }
           else if (c >= '3' && c <= '7') { this.tones.set(y * W + x, +c); c = 'T'; }
           else if (c === 'U') { this.plates.push(y * W + x); c = '.'; }
+          else if (c === 'C') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = '.'; }
@@ -185,6 +186,26 @@
       for (const k of ks) { r -= PICKUPS[k].w; if (r <= 0) return k; }
       return ks[0];
     }
+    // Käse (Story): springt aus besiegten Gegnern und Kisten, wird vom Panzer angezogen
+    dropCheese(x, y, n, v) {
+      if (!this.opts.cheese) return;
+      for (let i = 0; i < n; i++) { const a = this.rand() * Math.PI * 2, sp = 1.2 + this.rand() * 1.8; this.cheeses.push({ id: this.nid++, x, y, v: v || 1, t: 0, life: 22, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }); }
+    }
+    updateCheese(dt) {
+      for (const k of this.cheeses) {
+        k.t += dt; if (k.t > k.life) { k.gone = true; continue; }
+        if (k.vx || k.vy) { const nx = k.x + k.vx * dt, ny = k.y + k.vy * dt; if (!this.solidT(Math.floor(nx), Math.floor(ny))) { k.x = nx; k.y = ny; } else { k.vx = k.vy = 0; } const f = Math.exp(-dt * 4); k.vx *= f; k.vy *= f; if (Math.abs(k.vx) + Math.abs(k.vy) < 0.05) k.vx = k.vy = 0; }
+        let best = null, bd = 1.7;
+        for (const p of this.players) { const t = p.tank; if (!t || !t.alive) continue; const d = Math.hypot(t.x - k.x, t.y - k.y); if (d < bd) { bd = d; best = p; } }
+        if (best && k.t > 0.35) {
+          const t = best.tank;
+          if (bd < 0.45) { k.gone = true; best.cheese += k.v; best.stats.cheese = (best.stats.cheese || 0) + k.v; this.events.push({ e: 'cheese', p: best.idx, v: k.v, x: k.x, y: k.y, big: !!k.big }); continue; }
+          const sp = 7 * dt; k.x += (t.x - k.x) / bd * sp; k.y += (t.y - k.y) / bd * sp;
+        }
+      }
+      this.cheeses = this.cheeses.filter((k) => !k.gone);
+    }
+    crateBroken(x, y) { this.events.push({ e: 'crate', x, y }); this.dropCheese(x, y, 3); }
     dropPickup(kind, x, y, life) {
       if (kind === 'life') { if (this.lifeDropped) kind = 'guard'; else this.lifeDropped = true; }
       this.pickups.push({ id: this.nid++, kind, x, y, t: 0, life: life || 14 });
@@ -205,7 +226,8 @@
       const t = this.makeTank('p', s.x, s.y, p.color);
       t.pIdx = i; this.ownerP.set(t.id, i);
       p.tank = t; this.applyMods(p);
-      if (p.mods.big) { t.r = 0.44; t.hp = t.maxHp = 2; }
+      if (p.mods.robo) { t.r = 0.46; t.hp = t.maxHp = 3; t.robo = true; }
+      else if (p.mods.big) { t.r = 0.44; t.hp = t.maxHp = 2; }
       this.collideWalls(t);
       const e = this.tanks.find((o) => o.team === 'e');
       t.a = t.ta = e ? Math.atan2(e.y - t.y, e.x - t.x) : -Math.PI / 2;
@@ -257,7 +279,7 @@
       if (this.grid[i] === 'b') {
         if (hp <= 0) {
           this.grid[i] = '.'; this.whp.delete(i);
-          this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+          this.crateBroken(tx + 0.5, ty + 0.5);
           const hk = this.hidden.get(i); this.hidden.delete(i); this.dropPickup(hk, tx + 0.5, ty + 0.5, 20);
         } else { this.whp.set(i, hp); this.events.push({ e: 'cratehit', x: tx + 0.5, y: ty + 0.5 }); }
         return true;
@@ -357,7 +379,7 @@
         if (k === 'x') this.queueBarrel(tx, ty, owner);
         if (k === 'b') {
           this.grid[ty * W + tx] = '.';
-          this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+          this.crateBroken(tx + 0.5, ty + 0.5);
           const hk = this.hidden.get(ty * W + tx);
           if (hk) { this.hidden.delete(ty * W + tx); this.dropPickup(hk, tx + 0.5, ty + 0.5, 20); }
         }
@@ -556,6 +578,7 @@
           }
           this.events.push({ e: 'split', x: t.x, y: t.y, color: t.color });
         }
+        if (t.T.boss) this.dropCheese(t.x, t.y, 15, 2); else this.dropCheese(t.x, t.y, t.T.noDrop ? 2 : (t.maxHp || 1) > 1 ? 7 : 5);
         // Extras fallen lassen
         if (t.T.noDrop) return true;
         const ch = t.T.boss ? 1 : t.type === 'kommandant' || t.type === 'brummer' ? 0.5 : t.type === 'phantom' ? 0.3 : 0.12;
@@ -593,7 +616,7 @@
         if (k === 'x') this.queueBarrel(xx, yy, owner);
         if (k === 'w') { this.grid[j] = '.'; this.whp.delete(j); this.events.push({ e: 'wallbreak', x: xx + 0.5, y: yy + 0.5 }); }
         if (k === 'b') {
-          this.grid[j] = '.'; this.events.push({ e: 'crate', x: xx + 0.5, y: yy + 0.5 });
+          this.grid[j] = '.'; this.crateBroken(xx + 0.5, yy + 0.5);
           const hk = this.hidden.get(j); if (hk) { this.hidden.delete(j); this.dropPickup(hk, xx + 0.5, yy + 0.5, 20); }
         }
       }
@@ -634,7 +657,7 @@
         if (this.cell(tx, ty) === 'w' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) { this.grid[ty * W + tx] = '.'; this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (this.cell(tx, ty) === 'b' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) {
           this.grid[ty * W + tx] = '.';
-          this.events.push({ e: 'crate', x: tx + 0.5, y: ty + 0.5 });
+          this.crateBroken(tx + 0.5, ty + 0.5);
           const hk = this.hidden.get(ty * W + tx);
           if (hk) { this.hidden.delete(ty * W + tx); this.dropPickup(hk, tx + 0.5, ty + 0.5, 20); }
         }
@@ -704,6 +727,7 @@
         }
       }
       this.pickups = this.pickups.filter((k) => !k.gone);
+      this.updateCheese(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; continue; } // vom EMP betäubt
@@ -866,9 +890,9 @@
       const t = p.tank; if (!t || !t.alive || !(p.abilities || []).includes(kind)) return false;
       if (kind === 'emp') {
         if (p.empCd > 0) { this.events.push({ e: 'empty', p: i }); return false; }
-        p.empCd = 6;
+        p.empCd = 6 - 1.4 * (p.spec || 0);
         const d = 4.2, tx = t.x + Math.cos(t.ta) * d, ty = t.y + Math.sin(t.ta) * d;
-        this.lob(t.id, t.x, t.y, tx, ty, 0.7, 'emp', 1.7);
+        this.lob(t.id, t.x, t.y, tx, ty, 0.7, 'emp', 1.7 + 0.4 * (p.spec || 0));
         return true;
       }
       return false;
@@ -887,7 +911,7 @@
         if (!t || !t.alive) { p.drill = false; continue; }
         p.drillT -= dt; t.drillSpin = (t.drillSpin || 0) + dt * 30;
         if (p.drillT > 0) continue;
-        p.drillT = 0.3;
+        p.drillT = 0.3 - 0.06 * (p.spec || 0);
         const fx = t.x + Math.cos(t.a) * (t.r + 0.32), fy = t.y + Math.sin(t.a) * (t.r + 0.32);
         // Fels, Zaun, Kiste vor dem Bohrer
         const tx = Math.floor(fx), ty = Math.floor(fy), k = this.cell(tx, ty);
@@ -1227,7 +1251,7 @@
           mines: p.tank ? p.mods.mines - this.mines.filter((m) => m.owner === p.tank.id).length : 0,
           respawn: p.respawnT > 0 ? Math.ceil(p.respawnT) : 0,
           maxB: p.tank ? p.tank.maxB : P_MAXB, maxM: p.mods.mines,
-          down: !!p.down, revive: Math.round(p.reviveP * 100),
+          down: !!p.down, revive: Math.round(p.reviveP * 100), cheese: p.cheese,
           shield: !!(p.tank && p.tank.alive && p.tank.shield),
           missiles: p.missiles, charge: p.charging ? Math.round(p.charge * 100) : 0,
           emp: p.abilities.includes('emp') ? Math.ceil(p.empCd) : null, drill: p.abilities.includes('drill') ? p.drill : null,

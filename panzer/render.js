@@ -798,6 +798,10 @@
             this.stampScorch(ev.x, ev.y, ev.r * 1.1);
             this.shake = Math.max(this.shake, 0.7); this.flash = 0.7;
             break;
+          case 'cheese':
+            this.burst(ev.x, ev.y, ev.big ? 22 : 4, { colors: ['#ffe27a', '#fff6c8', '#ffb72e'], speed: ev.big ? 3.5 : 1.6, life: ev.big ? 0.8 : 0.35, size: ev.big ? 0.07 : 0.045 });
+            if (ev.big) { this.parts.push({ x: ev.x, y: ev.y - 0.4, vx: 0, vy: -0.8, life: 1.4, t: 0, size: 0.42, kind: 'text', txt: '+' + ev.v + ' 🧀', color: '#ffe27a', drag: 0.5, grow: 0 }); this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.6, t: 0, size: 1.2, kind: 'ring', color: '#ffe27a', drag: 0, grow: 0 }); }
+            break;
           case 'crate':
             this.burst(ev.x, ev.y, 14, { colors: ['#c99a5f', '#b07f45', '#e0c08a'], speed: 3, life: 0.9, size: 0.12, kind: 'chunk' });
             this.buildBlocks();
@@ -938,7 +942,55 @@
         c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.5, ts * 0.005);
         for (const w of [-0.3, 0.3]) { c.beginPath(); c.moveTo(ts * 0.075, k * ts * 0.012); c.lineTo(ts * 0.12, k * ts * (0.04 + w * 0.04)); c.stroke(); }
       }
+      // Glaskuppel über der Maus: leicht getönt, Spiegelung oben links, Metallring
+      const R = ts * 0.118;
+      const gg = c.createRadialGradient(-R * 0.35, -R * 0.35, R * 0.1, 0, 0, R);
+      gg.addColorStop(0, 'rgba(255,255,255,.10)'); gg.addColorStop(0.75, 'rgba(170,220,255,.10)'); gg.addColorStop(1, 'rgba(120,190,255,.34)');
+      c.fillStyle = gg; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+      c.strokeStyle = shade(t.color, -0.5); c.lineWidth = Math.max(1, ts * 0.018); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = Math.max(0.8, ts * 0.007); c.beginPath(); c.arc(0, 0, R - ts * 0.008, 0, TAU); c.stroke();
+      c.rotate(-t.ta); // Lichtreflex bleibt immer oben links
+      c.fillStyle = 'rgba(255,255,255,.62)'; c.beginPath(); c.ellipse(-R * 0.42, -R * 0.45, R * 0.34, R * 0.13, -0.75, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(R * 0.45, R * 0.42, R * 0.07, 0, TAU); c.fill();
       c.restore();
+    }
+    // Käse: kleine Stücke aus Gegnern/Kisten und versteckte Käselaibe
+    drawCheese(c, G) {
+      const ts = this.ts, tm = this.time || 0;
+      for (const k of G.cheeses || []) {
+        const x = k.x * ts, y = k.y * ts, big = k.big, s = ts * (big ? 0.26 : 0.11);
+        const bob = Math.sin(tm * 4 + k.id) * ts * (big ? 0.04 : 0.02), fade = k.life < 1e8 && k.life - k.t < 3 && Math.sin(tm * 20) < 0;
+        if (fade) continue;
+        c.save(); c.translate(x, y + bob);
+        if (big) { const gl = c.createRadialGradient(0, 0, 0, 0, 0, ts * 0.7); gl.addColorStop(0, 'rgba(255,220,90,.55)'); gl.addColorStop(1, 'rgba(255,220,90,0)'); c.fillStyle = gl; c.beginPath(); c.arc(0, 0, ts * 0.7, 0, TAU); c.fill(); }
+        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(s * 0.2, s * 0.9 - bob, s, s * 0.4, 0, 0, TAU); c.fill();
+        c.rotate(big ? Math.sin(tm * 1.5) * 0.15 : (k.id % 7) * 0.9);
+        // Keil: Oberseite gelb, Seite dunkler, Löcher
+        c.fillStyle = '#e2a72a'; c.beginPath(); c.moveTo(-s, s * 0.55); c.lineTo(s, s * 0.55); c.lineTo(s, s * 0.15); c.lineTo(-s, -s * 0.05); c.closePath(); c.fill();
+        c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(-s, -s * 0.05); c.lineTo(s, s * 0.15); c.lineTo(s * 0.7, -s * 0.75); c.closePath(); c.fill();
+        c.strokeStyle = '#9c6b12'; c.lineWidth = Math.max(1, ts * 0.015); c.beginPath(); c.moveTo(-s, s * 0.55); c.lineTo(s, s * 0.55); c.lineTo(s, s * 0.15); c.lineTo(s * 0.7, -s * 0.75); c.lineTo(-s, -s * 0.05); c.closePath(); c.stroke();
+        c.fillStyle = '#d18f1c';
+        for (const [hx, hy, hr] of [[-0.35, 0.3, 0.14], [0.4, 0.35, 0.1], [0.4, -0.15, 0.12], [0.05, 0.05, 0.08]]) { c.beginPath(); c.arc(hx * s, hy * s, hr * s, 0, TAU); c.fill(); }
+        if (big) { c.fillStyle = 'rgba(255,255,255,.8)'; const tw = (tm * 1.3 + k.id) % 2; if (tw < 0.4) { c.beginPath(); c.arc(s * 0.6, -s * 0.5, s * 0.12 * Math.sin(tw / 0.4 * Math.PI), 0, TAU); c.fill(); } }
+        c.restore();
+      }
+    }
+    // Kampfroboter: zwei stampfende Beine statt Ketten
+    drawRoboLegs(c, t, L, Wd) {
+      const ts = this.ts, ph = (t.odo || 0) * 5;
+      for (const k of [-1, 1]) {
+        const step = Math.sin(ph + (k > 0 ? Math.PI : 0)) * L * 0.22, lift = Math.max(0, Math.cos(ph + (k > 0 ? Math.PI : 0)));
+        const hy = k * Wd * 0.3, fx = step, fy = k * Wd * 0.66;
+        c.strokeStyle = '#3a3d46'; c.lineWidth = ts * 0.12; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(0, hy); c.lineTo(fx * 0.5, (hy + fy) / 2 + k * ts * 0.04); c.lineTo(fx, fy); c.stroke();
+        c.fillStyle = '#5b5f6b'; c.beginPath(); c.arc(fx * 0.5, (hy + fy) / 2 + k * ts * 0.04, ts * 0.06, 0, TAU); c.fill(); // Knie
+        c.save(); c.translate(fx, fy); c.scale(1 + lift * 0.12, 1 + lift * 0.12);
+        c.fillStyle = 'rgba(0,0,0,.3)'; rrect(c, -ts * 0.16 + ts * 0.03, -ts * 0.1 + ts * 0.05 * (1 + lift), ts * 0.34, ts * 0.2, ts * 0.06); c.fill();
+        c.fillStyle = '#2f3138'; rrect(c, -ts * 0.16, -ts * 0.1, ts * 0.34, ts * 0.2, ts * 0.06); c.fill();
+        c.fillStyle = '#6b707d'; rrect(c, -ts * 0.12, -ts * 0.06, ts * 0.24, ts * 0.07, ts * 0.03); c.fill();
+        c.fillStyle = '#ffd34d'; c.fillRect(ts * 0.12, -ts * 0.07, ts * 0.04, ts * 0.14);
+        c.restore();
+      }
     }
     drawTank(c, t, alpha) {
       const ts = this.ts;
@@ -952,9 +1004,11 @@
       c.fillStyle = sg; c.beginPath(); c.arc(ts * 0.1, ts * 0.13, ts * 0.56, 0, TAU); c.fill();
       c.rotate(t.a);
       const L = 0.8 * ts, Wd = 0.66 * ts;
+      if (t.robo) this.drawRoboLegs(c, t, L, Wd);
       // Ketten
       const tread = '#2a2a2e';
       c.fillStyle = tread;
+      if (!t.robo) {
       rrect(c, -L / 2, -Wd / 2, L, Wd * 0.26, ts * 0.06); c.fill();
       rrect(c, -L / 2, Wd / 2 - Wd * 0.26, L, Wd * 0.26, ts * 0.06); c.fill();
       c.strokeStyle = '#55555c'; c.lineWidth = Math.max(1, ts * 0.025);
@@ -965,6 +1019,7 @@
       for (let x = -L / 2 + off; x < L / 2; x += ts * 0.13) {
         c.beginPath(); c.moveTo(x, -Wd / 2 + 1); c.lineTo(x, -Wd / 2 + Wd * 0.26 - 1); c.stroke();
         c.beginPath(); c.moveTo(x, Wd / 2 - 1); c.lineTo(x, Wd / 2 - Wd * 0.26 + 1); c.stroke();
+      }
       }
       // Wanne
       const col = t.color;
@@ -991,7 +1046,7 @@
       c.beginPath(); c.ellipse(-ts * 0.1, ts * 0.09, ts * 0.06, ts * 0.07, 0, 0, TAU); c.fill(); c.stroke();
       c.restore();
       if (t.T && t.T.accent) { c.fillStyle = t.T.accent; c.fillRect(L * 0.18, -Wd * 0.36, L * 0.08, Wd * 0.72); }
-      if (t.T && (t.T.hp > 1)) {
+      if ((t.T && t.T.hp > 1) || (t.team === 'p' && t.maxHp > 1)) {
         // Panzerplatten
         c.fillStyle = shade(col, -0.3); c.strokeStyle = shade(col, 0.25); c.lineWidth = Math.max(1, ts * 0.02);
         for (const sy of [-1, 1]) { rrect(c, -L * 0.42, sy * Wd * 0.3 - Wd * 0.07, L * 0.84, Wd * 0.14, ts * 0.03); c.fill(); c.stroke(); }
@@ -1001,6 +1056,15 @@
       c.save(); c.globalAlpha = alpha;
       c.translate(t.x * ts, t.y * ts); c.scale(sc, sc); c.rotate(t.ta);
       const rec = (t.recoil || 0) * ts * 0.08;
+      if (t.robo) { // zwei Kanonen-Arme
+        for (const k of [-1, 1]) {
+          c.fillStyle = shade(col, -0.35); c.beginPath(); c.arc(0, k * ts * 0.27, ts * 0.1, 0, TAU); c.fill(); c.strokeStyle = shade(col, -0.6); c.lineWidth = Math.max(1, ts * 0.02); c.stroke(); // Schulter
+          c.fillStyle = '#4a4d57'; rrect(c, ts * 0.02 - rec * 0.6, k * ts * 0.27 - ts * 0.05, ts * 0.42, ts * 0.1, ts * 0.03); c.fill();
+          c.fillStyle = '#2a2c33'; c.fillRect(ts * 0.4 - rec * 0.6, k * ts * 0.27 - ts * 0.062, ts * 0.07, ts * 0.124);
+          c.fillStyle = shade(col, 0.3); c.beginPath(); c.arc(0, k * ts * 0.27, ts * 0.05, 0, TAU); c.fill();
+          c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(-ts * 0.01, k * ts * 0.27, ts * 0.018, 0, TAU); c.fill();
+        }
+      }
       const bg = c.createLinearGradient(0, -ts * 0.06, 0, ts * 0.06);
       bg.addColorStop(0, shade(col, -0.1)); bg.addColorStop(0.35, shade(col, 0.25)); bg.addColorStop(1, shade(col, -0.5));
       c.fillStyle = bg;
@@ -1365,6 +1429,7 @@
         c.fillStyle = '#fff'; c.fillText(P.label, k.x * ts, ly + ts * 0.025);
         c.restore();
       }
+      this.drawCheese(c, G);
       // Panzer (von oben nach unten sortiert)
       const tanks = G.tanks.filter((t) => t.alive && !(t.T && t.T.fly)).sort((a, b) => a.y - b.y);
       for (const t of tanks) {
@@ -1473,6 +1538,9 @@
         if (p.kind === 'ring') {
           c.strokeStyle = p.color; c.lineWidth = ts * 0.15 * (1 - k);
           c.beginPath(); c.arc(p.x * ts, p.y * ts, p.size * ts * (0.3 + k * 0.8), 0, TAU); c.stroke();
+        } else if (p.kind === 'text') {
+          c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; c.font = '900 ' + Math.round(ts * p.size) + 'px system-ui, -apple-system, sans-serif'; c.textAlign = 'center';
+          c.lineWidth = ts * 0.06; c.strokeStyle = 'rgba(40,24,0,.85)'; c.strokeText(p.txt, p.x * ts, p.y * ts); c.fillStyle = p.color; c.fillText(p.txt, p.x * ts, p.y * ts);
         } else if (p.kind === 'chunk') {
           c.fillStyle = p.color; c.save(); c.translate(p.x * ts, p.y * ts); c.rotate(p.t * 8); c.fillRect(-p.size * ts / 2, -p.size * ts / 3, p.size * ts, p.size * ts * 0.66); c.restore();
         } else {
