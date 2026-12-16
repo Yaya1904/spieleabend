@@ -659,6 +659,7 @@ window.TankAudio = (() => {
     baron: { f: 135, sp: 0.3, type: 'sawtooth', vol: 0.09, glide: 0.85, len: 0.095 },
     fuchs: { f: 210, sp: 0.4, type: 'sawtooth', vol: 0.07, glide: 1.15, len: 0.08 },
     robo: { f: 180, sp: 0.1, type: 'square', vol: 0.05, glide: 1, len: 0.06 },
+    frostig: { f: 280, sp: 0.18, type: 'triangle', vol: 0.13, glide: 0.86, len: 0.09 },
     eule: { f: 330, sp: 0.12, type: 'sine', vol: 0.2, glide: 0.78, len: 0.13 },
     minister: { f: 160, sp: 0.18, type: 'square', vol: 0.055, glide: 0.9, len: 0.1 },
   };

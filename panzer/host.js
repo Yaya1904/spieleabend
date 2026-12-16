@@ -119,7 +119,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'frostig', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -339,7 +339,7 @@
     if (S.mGift) setTimeout(() => { if (S.level === lv && S.mode === 'arcade') toast('🚀 <b>Neue Rakete!</b> <b>L1</b> 2 Sekunden halten – fliegt durch Wände.', 'perk'); }, 2700);
   }
   // ---------- Spielablauf: Story ----------
-  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow', swamp: 'beach', deepnight: 'mine' };
+  const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow', swamp: 'beach', deepnight: 'mine', river: 'pitch' };
   function startStory(room, sv) {
     if (!S.players.length) return;
     S.mode = 'story';
@@ -498,6 +498,7 @@
   const WHO = {
     k: { name: () => ST.MICE[0].name, voice: 'kruemel', face: (z) => mouseFace(0, z), col: () => pc(0), p: 0 },
     f: { name: () => ST.MICE[1].name, voice: 'flocke', face: (z) => mouseFace(1, z), col: () => pc(1), p: 1 },
+    c: { name: () => 'Kapitänin Frostig', voice: 'frostig', face: (z) => frostigFace(z), col: () => '#e8c08a', dark: true },
     u: { name: () => 'Uhu Unhold', voice: 'eule', face: (z) => owlFace(z), col: () => '#c9a24a', dark: true },
     h: { name: () => 'Minister Hochnase', voice: 'minister', face: (z) => hochnaseFace(z), col: () => '#3b6fd1', dark: true },
     r: { name: () => 'Graf Rotpelz', voice: 'fuchs', face: (z) => foxFace(z), col: () => '#d9642a', dark: true },
@@ -550,6 +551,10 @@
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M14 12l8 18-12 2z" fill="#e07a2e"/><path d="M50 12l-8 18 12 2z" fill="#e07a2e"/><path d="M16 17l5 11-7 1z" fill="#2a2024"/><path d="M48 17l-5 11 7 1z" fill="#2a2024"/><ellipse cx="32" cy="36" rx="18" ry="15" fill="#e07a2e"/><path d="M18 40q14 18 28 0q-14 6-28 0z" fill="#fff1dc"/><circle cx="32" cy="47" r="3" fill="#1d1620"/><ellipse cx="24.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(15 24.5 33)"/><ellipse cx="39.5" cy="33" rx="3.2" ry="2" fill="#1d1620" transform="rotate(-15 39.5 33)"/><path d="M19 28l10 3M45 28l-10 3" stroke="#7a3a18" stroke-width="2.4" stroke-linecap="round"/><path d="M27 52q5 2 10-1" stroke="#5a2a10" stroke-width="1.6" fill="none"/><ellipse cx="20" cy="18" rx="7" ry="3" fill="rgba(255,255,255,.5)" transform="rotate(-35 20 18)"/></svg>`;
   }
   // Erfundener Minister: langes Gesicht, hohe glänzende Stirn, graue Haarkränze, strenger Blick, Anzug mit blauer Krawatte
+  // Erfundene Kapitänin: blonde, streng zurückgekämmte Haare mit Knoten, schmales Gesicht, dunkler Blazer, weißer Kragen
+  function frostigFace(sz) {
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M10 64q2-14 22-15q20 1 22 15z" fill="#26324f"/><path d="M24 50l8 7 8-7-8 3z" fill="#fff"/><circle cx="32" cy="10.5" r="5.5" fill="#e3b97f"/><ellipse cx="32" cy="31" rx="11.5" ry="16" fill="#f3cfae"/><path d="M20.5 27q0-13 11.5-13t11.5 13q-3-7-11.5-7t-11.5 7z" fill="#e8c08a"/><path d="M27 16l-2 7M32 15v7M37 16l2 7" stroke="rgba(160,120,60,.55)" stroke-width="1"/><path d="M24 28.5l6-1M40 28.5l-6-1" stroke="#8a6a3a" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="27" cy="31" rx="1.7" ry="1.1" fill="#1d1620"/><ellipse cx="37" cy="31" rx="1.7" ry="1.1" fill="#1d1620"/><path d="M32 31l-1.4 6.5h3z" fill="#e0b090"/><path d="M28.5 41.5h7" stroke="#a0404a" stroke-width="1.6" stroke-linecap="round"/><circle cx="20.6" cy="34" r="1.2" fill="#fff"/><circle cx="43.4" cy="34" r="1.2" fill="#fff"/></svg>`;
+  }
   function owlFace(sz) {
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M14 10l9 16-12 3z" fill="#7a6248"/><path d="M50 10l-9 16 12 3z" fill="#7a6248"/><ellipse cx="32" cy="36" rx="20" ry="18" fill="#7a6248"/><circle cx="23.5" cy="33" r="9" fill="#c8b494"/><circle cx="40.5" cy="33" r="9" fill="#c8b494"/><circle cx="23.5" cy="33" r="6" fill="#ffd34d"/><circle cx="40.5" cy="33" r="6" fill="#ffd34d"/><circle cx="24" cy="34" r="3.4" fill="#1d1620"/><circle cx="41" cy="34" r="3.4" fill="#1d1620"/><circle cx="22.6" cy="32" r="1.2" fill="#fff"/><circle cx="39.6" cy="32" r="1.2" fill="#fff"/><path d="M15 25l15 4M49 25l-15 4" stroke="#3a2a1a" stroke-width="2.4" stroke-linecap="round"/><path d="M29 40h6l-3 7z" fill="#e8a23a"/><path d="M22 49q10 5 20 0" stroke="#5a4636" stroke-width="1.4" fill="none"/></svg>`;
   }
@@ -952,11 +957,12 @@
         case 'dashwarn': A.play('charge'); break;
         case 'dash': A.play('mlaunch'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
         case 'bonk': A.play('clang'); A.play('stun'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
+        case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], frostig: ['frostig', 'Unerhört! Das melde ich, das melde ich alles!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
         case 'lantern': A.play('lantern'); hudDirty = true; break;
         case 'owlwarn': A.play('avwarn'); A.play('hoot'); break;
         case 'owlland': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 300)); break;
         case 'shadegrab': A.play('hiss'); break;
+        case 'buoydrop': A.play('splash'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
         case 'pumpsdown': A.play('pumpdown'); A.play('stun'); toast('💥 <b>Kraftfeld weg!</b> Die Kuppel ist offen – jetzt treffen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
         case 'pumpsup': A.play('pumpup'); break;

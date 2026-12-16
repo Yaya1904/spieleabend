@@ -4,6 +4,7 @@
 // 3–7 Klangsteine (Reihenfolge = seq)  U Bodenplatte (alle gleichzeitig besetzen)  Y Strom-Schalter (mit EMP treffen)
 // V Gitter (geht auf, wenn das Rätsel gelöst ist)  R Felsbrocken (nur der Bohrer kommt durch)
 // Gegner: n Ritter  m Plumpser  o Matrjoschka  s Schrauber  q Propeller  B Baron Krawall
+// Fluss: level.raft = Panzer schwimmen als Flöße, level.current = Strömung  A Kapitänin Frostig (Raddampfer)
 // Nacht: L Laterne (anschießen = Licht)  N Schattenschleicher  W Uhu Unhold
 // Sumpf: " Schilf (tarnt)  % Schlamm (bremst)  J Schnappkröte  I Sumpfpumpe  M Minister Hochnase  $ Käselaib
 (function () {
@@ -354,7 +355,67 @@
         '#.....L............L.......#',
         '#..........................#',
         '############################'] },
-    { name: 'Vor der Burg', chapter: 'Kapitel 5 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+    { name: 'Flussufer', chapter: 'Kapitel 5 · Der wilde Fluss', theme: 'river', raft: true, current: [0.9, 0], cameo: { from: [10, 9.5], to: [27.5, 9.5] }, tip: 'Eure Panzer schwimmen jetzt! Auf dem Wasser seid ihr Flöße: etwas langsamer, und die Strömung treibt euch mit. Die Tür ist am anderen Ufer.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1....##......a.....##....#',
+        '#.2....##..........g.......#',
+        '#..........................#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#..........................#',
+        '#....n.........##......r...E',
+        '#..........a...##..........E',
+        '#..g...................$...#',
+        '############################'] },
+    { name: 'Stromschnellen', theme: 'river', raft: true, current: [1.5, 0], mode: 'goal', tip: 'Stromschnellen! Lasst euch zur Zielflagge am anderen Ende treiben und weicht den Felsen aus. Beide müssen ankommen.',
+      map: [
+        '##############################',
+        '#....a.......#.......l.......#',
+        '#.....................g......#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~##~~~~~~~~~~~~~~~~~#',
+        '#1.~~~~~~~##~~~~~~~##~~~~~.ZZ#',
+        '#2.~~~~~~~~~~~~~~~~##~~~~~.ZZ#',
+        '#..~~~~~~~~~~~~##~~~~~~~~~.ZZ#',
+        '#~~~~~~~~~~~~~~##~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#......a.........#.....h.....#',
+        '#..$.........l...#...........#',
+        '##############################'] },
+    { name: 'Biberdamm', theme: 'river', raft: true, current: [0.8, 0], tip: 'Das Gitter vor der Tür öffnet sich, wenn ihr beide gleichzeitig auf den gelben Platten der zwei Inseln steht.',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1.....g.........n.....#..#',
+        '#.2.....................V..E',
+        '#~~~~~~~~~~~~~~~~~~~~~~~V..E',
+        '#~~~~~...~~~~~~~...~~~~~#..#',
+        '#~~~~~.U.~~~~~~~.U.~~~~~#..#',
+        '#~~~~~...~~~~~~~...~~~~~#..#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~#..#',
+        '#.....................a.#..#',
+        '#....a......r...........#..#',
+        '#.........$.............#..#',
+        '############################'] },
+    { name: 'Dampferanleger', theme: 'river', raft: true, current: [0.6, 0], midboss: true, tip: 'Kapitänin Frostig sitzt sicher unter ihrer Kuppel. Sie wirft rot-weiße Treibminen ab: Schießt eine Mine, wenn der Dampfer gerade daneben ist – dann ist er benommen und die Kuppel offen!',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1...##.........##........E',
+        '#.2........................E',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~A~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
+        '#..........................#',
+        '#.....##.........##........#',
+        '#..........................#',
+        '############################'] },
+    { name: 'Vor der Burg', chapter: 'Kapitel 6 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
       map: [
         '############################',
         '#..........................#',
@@ -470,13 +531,18 @@
     'Laternenweg': { start: [['k', 'Ein Gitter. Und vier alte Laternen.'], ['f', 'Ich wette, wir müssen alle anzünden. Einfach draufschießen!']] },
     'Eulenturm': { start: [['u', 'Schuhuu! Wer schleicht da durch meinen Wald? Zwei kleine Mäuschen!'], ['f', 'Eine Eule im Blechanzug!'], ['u', 'Eulen fressen Mäuse. Das weiß doch jedes Kind!'], ['k', 'Wenn ein roter Kreis auftaucht, sofort weg da! Nach dem Sturzflug sitzt er benommen am Boden.']],
       end: [['u', 'Schuhu! Das war nicht fair! Zwei gegen einen!'], ['f', 'Hihi, und weg ist er am Fallschirm.'], ['k', 'Bald wird es hell. Weiter, dem Baron hinterher!']] },
+    'Flussufer': { start: [['f', 'Ein Fluss! Und keine Brücke weit und breit.'], ['k', 'Kein Problem. Ich habe Schwimmkörper an unsere Panzer geschraubt!'], ['f', 'Wir sind ein Floß? Juhuu!'], ['k', 'Pass auf, die Strömung treibt uns mit.']] },
+    'Stromschnellen': { start: [['k', 'Stromschnellen! Lass dich treiben und weich den Felsen aus.'], ['f', 'Bis zur Flagge am anderen Ende. Achterbahn auf dem Wasser!']] },
+    'Biberdamm': { start: [['f', 'Ein Gitter vor der Tür. Und zwei gelbe Platten auf den Inseln.'], ['k', 'Wir müssen gleichzeitig draufstehen. Du links, ich rechts!']] },
+    'Dampferanleger': { start: [['c', 'Halt! Dieser Fluss gehört jetzt mir. Mäuse haben hier Fahrverbot!'], ['c', 'Früher war alles besser. Vor allem ohne Mäuse.'], ['f', 'Ein Dampfer mit Glaskuppel!'], ['k', 'Ihre Treibminen! Schieß eine ab, wenn der Dampfer gerade daneben fährt.']],
+      end: [['c', 'Unerhört! Mein schöner Dampfer! Das melde ich dem Baron!'], ['f', 'Hihi, die schwebt am Fallschirm davon und schimpft.'], ['k', 'Da hinten auf dem Hügel: die Burg vom Baron! Gleich haben wir ihn.']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 11, 15, 19, 23];
+  const CHECKPOINTS = [0, 4, 8, 11, 15, 19, 23, 27];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;

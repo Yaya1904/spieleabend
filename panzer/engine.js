@@ -23,6 +23,7 @@
   // Sumpf: Schlamm bremst, Schilf tarnt (bis man schießt oder ein Gegner ganz nah ist); Hochnase-Kuppel offen nach Pumpen-Ausfall
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
+  const RAFT_SLOW = 0.8, BUOY_R = 0.3, BUOY_BLAST = 1.5, BOAT_STUN = 4.5;
   const BEAM_LEN = 6.4, BEAM_ARC = 0.44, GLOW_R = 1.8, LANTERN_R = 3.6, OWL_HIT = 1.05, OWL_REST = 3.4;
   // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
   // kind 'item' = kommt ins Inventar und wird per Taste ausgelöst, 'buff' = wirkt sofort 15 s
@@ -79,6 +80,7 @@
     hochnase: { boss: true, name: 'Minister Hochnase', desc: 'Im Stelzen-Roboter · drei Pumpen geben ihm ein Kraftfeld – Pumpen zerstören, dann ist die Kuppel offen', color: '#2c3a5a', accent: '#c9d2e0', dome: true, pilot: 'hochnase', pumps: true, hp: 18, r: 0.7, speed: 0.75, turretSpeed: 2.2, maxB: 8, bounces: 1, bSpeed: SPD_N, cd: [1.5, 2.3], aim: 'bank', jitter: 0.04, bankTries: 3, mines: 0, dodge: 0, wander: 'roam', lobEvery: [4.5, 6.5], special: { kind: 'spread', n: 3, every: 3 } },
     schatten: { name: 'Schattenschleicher', desc: 'Schleicht nur im Dunkeln – Taschenlampe drauf, dann erstarrt er. Nicht berühren lassen!', color: '#3b2f5c', accent: '#c9a6ff', shade: true, r: 0.32, speed: 2.2, turretSpeed: 3, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [9, 9], aim: 'direct', jitter: 0, mines: 0, dodge: 0, wander: 'hunt' },
     uhu: { boss: true, name: 'Uhu Unhold', desc: 'Eulen-Roboter · kreist über allem und stürzt sich herab – danach sitzt er benommen am Boden, dann ist die Kuppel offen', color: '#5a4a3a', accent: '#ffd34d', dome: true, pilot: 'eule', owl: true, hp: 18, r: 0.7, speed: 0, turretSpeed: 3, maxB: 9, bounces: 0, bSpeed: SPD_N * 1.1, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0, special: { kind: 'spread', n: 5, every: 2 } },
+    frostig: { boss: true, name: 'Kapitänin Frostig', desc: 'Im Robo-Raddampfer · wirft Treibminen ab – schießt eine Mine, wenn der Dampfer daneben ist: Dann ist die Kuppel offen', color: '#2a3550', accent: '#e8d36b', dome: true, pilot: 'frostig', boat: true, hp: 18, r: 0.72, speed: 1.3, turretSpeed: 2.6, maxB: 9, bounces: 1, bSpeed: SPD_N * 1.05, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0 },
     flieger: { name: 'Propeller', desc: 'Fliegt über Mauern und wirft Bomben ab', color: '#ece4cf', accent: '#d6452f', fly: true, r: 0.4, speed: 2.3, turretSpeed: 0, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [2.2, 3.4], mines: 0, dodge: 0 },
   });
   // Endbosse: mehr Leben, größer, Spezialangriffe
@@ -93,7 +95,7 @@
     baron: { boss: true, name: 'Baron Krawall', desc: 'Der Bösewicht · Bomben, Flieger, Fächer & Feuerringe', color: '#4a3b6b', accent: '#e5484d', baron: true, hp: 30, r: 0.8, speed: 0.95, turretSpeed: 2.6, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.15, cd: [1.1, 1.7], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.2, dodge: 0.3, wander: 'hunt', lobEvery: [3.5, 5], special: { kind: 'spread', n: 5, every: 2 }, special2: { kind: 'ring', n: 10, every: 4, bounces: 1, speed: SPD_N }, summon: [['flieger', 'flieger'], ['mini', 'mini', 'flieger']] },
     drache: { boss: true, name: 'Blechdrache', desc: 'Großer Endboss · Feuerringe, Fächer, Minen', color: '#3f8f5a', accent: '#ffd34d', crown: true, hp: 22, r: 0.72, speed: 1.3, turretSpeed: 3.2, maxB: 18, bounces: 1, bSpeed: SPD_N * 1.3, cd: [0.9, 1.4], aim: 'bank', jitter: 0.01, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 12, every: 3, bounces: 1, speed: SPD_N * 1.1 }, special2: { kind: 'spread', n: 5, every: 2 } },
   });
-  const LETTER = { N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
+  const LETTER = { A: 'frostig', N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
     leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
@@ -145,7 +147,7 @@
       this.spawns = [];
       // Kartengröße aus der Mission
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
-      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
+      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.raft = !!level.raft; this.current = level.current || [0, 0]; this.buoys = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
       this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = [];
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
@@ -162,7 +164,7 @@
           else if (c === '$') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
-          else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim ? '~' : '.'; } // Kröten sitzen im Wasser
+          else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim || TYPES[LETTER[c]].boat ? '~' : '.'; } // Kröten sitzen im Wasser
           this.grid.push('#b~wxETYVRzL'.includes(c) ? c : '.');
         }
       }
@@ -477,7 +479,7 @@
       const rem = Math.abs(adiff(dir > 0 ? target : target + Math.PI, t.a));
       const f = rem < 0.3 ? 1 : Math.max(0, (Math.cos(rem) - 0.2) / 0.8);
       const inMud = this.mud.size && !(t.T && t.T.fly) && this.mud.has(Math.floor(t.y) * W + Math.floor(t.x));
-      const s = speed * Math.min(1, m) * f * dir * (inMud ? MUD_SLOW : 1);
+      const s = speed * Math.min(1, m) * f * dir * (inMud ? MUD_SLOW : 1) * (t.onWater ? RAFT_SLOW : 1);
       const ox = t.x, oy = t.y;
       t.x += Math.cos(t.a) * s * dt; t.y += Math.sin(t.a) * s * dt;
       this.collideWalls(t);
@@ -495,7 +497,7 @@
       for (let it = 0; it < 2; it++) {
         const x0 = Math.floor(t.x - r), x1 = Math.floor(t.x + r), y0 = Math.floor(t.y - r), y1 = Math.floor(t.y + r);
         for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-          if (!this.solidT(tx, ty)) continue;
+          if (!this.blockFor(t, tx, ty)) continue;
           const cx = clamp(t.x, tx, tx + 1), cy = clamp(t.y, ty, ty + 1);
           let dx = t.x - cx, dy = t.y - cy;
           const d2 = dx * dx + dy * dy;
@@ -723,7 +725,9 @@
           t.cd = Math.max(0, t.cd - dt);
           if (t.revealT > 0) t.revealT -= dt;
           t.camo = !this.mice && this.grass.size > 0 && this.grass.has(Math.floor(t.y) * W + Math.floor(t.x)) && !(t.revealT > 0);
+          t.onWater = this.raft && this.cell(Math.floor(t.x), Math.floor(t.y)) === '~';
           this.drive(t, p.input.mx, p.input.my, t.speed * (p.charging ? 0.45 : 1), dt);
+          if (t.onWater && (this.current[0] || this.current[1])) { t.x += this.current[0] * dt; t.y += this.current[1] * dt; this.collideWalls(t); t.drift = 1; } else t.drift = 0; // Strömung
           // Turm dreht weich zur (unterstützten) Zielrichtung
           const tgt = this.assistAim(t, p.aim), d = adiff(tgt, t.ta), mx = AIM_MAX * dt;
           t.ta += clamp(d * (1 - Math.exp(-dt * AIM_K)), -mx, mx);
@@ -772,10 +776,11 @@
       }
       this.pickups = this.pickups.filter((k) => !k.gone);
       this.updateCheese(dt);
+      if (this.buoys.length) this.updateBuoys(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
-        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else this.ai(t, dt);
+        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else if (t.T.boat) this.aiBoat(t, dt); else this.ai(t, dt);
       }
       this.updateShells(dt);
       for (const q of this.clusterQ) { q.t -= dt; if (q.t <= 0) { this.events.push({ e: 'blast', x: q.x, y: q.y, r: 1.15, small: true }); this.areaBlast(q.x, q.y, 1.15, q.owner, 'missile'); } }
@@ -1135,6 +1140,50 @@
         }
       }
     }
+    // Kapitänin Frostig: Raddampfer fährt im Fluss hin und her, schießt Fächer und wirft Treibminen ab
+    aiBoat(t, dt) {
+      const ai = t.ai, D = this.D;
+      if (ai.dir === undefined) { ai.dir = -1; ai.y0 = t.y; ai.mineT = 3; }
+      t.cd -= dt;
+      const ox = t.x, oy = t.y, ty = ai.y0 + Math.sin(this.time * 0.5) * 1.2;
+      t.x += ai.dir * t.speed * dt; t.y += clamp(ty - t.y, -1, 1) * dt;
+      this.collideWalls(t);
+      if (Math.abs(t.x - ox) < t.speed * dt * 0.3) ai.dir = -ai.dir; // Ufer oder Fels: wenden
+      t.a = ai.dir > 0 ? 0 : Math.PI; const mv = Math.hypot(t.x - ox, t.y - oy); t.moving = mv / dt; t.odo += mv;
+      const pl = this.nearestPlayer(t);
+      if (pl) { const a = Math.atan2(pl.y - t.y, pl.x - t.x); t.ta += clamp(adiff(a, t.ta), -t.T.turretSpeed * dt, t.T.turretSpeed * dt); }
+      if (pl && t.cd <= 0) { for (let k = -1; k <= 1; k++) this.shoot(t, t.ta + k * 0.22, k !== 0); t.cd = this.r(t.T.cd[0], t.T.cd[1]) * D.cd; }
+      ai.mineT -= dt;
+      if (ai.mineT <= 0 && this.buoys.length < 6) {
+        ai.mineT = this.r(3.2, 4.6) * D.cd;
+        const bx = t.x - Math.cos(t.a) * (t.r + 0.45), by = t.y;
+        if (this.cell(Math.floor(bx), Math.floor(by)) === '~') { this.buoys.push({ id: this.nid++, x: bx, y: by, t: 0, life: 18 }); this.events.push({ e: 'buoydrop', x: bx, y: by }); }
+      }
+    }
+    // Treibminen: treiben mit der Strömung; Berührung oder ein Schuss lässt sie hochgehen
+    updateBuoys(dt) {
+      for (const m of this.buoys) {
+        if (m.gone) continue;
+        m.t += dt;
+        const nx = m.x + this.current[0] * 0.55 * dt, ny = m.y + this.current[1] * 0.55 * dt;
+        if (this.cell(Math.floor(nx), Math.floor(ny)) === '~') { m.x = nx; m.y = ny; }
+        if (m.t > m.life) { this.explodeBuoy(m, null); continue; }
+        if (m.t > 0.8) for (const t of this.tanks) if (t.alive && t.team === 'p' && Math.hypot(t.x - m.x, t.y - m.y) < t.r + BUOY_R) { this.explodeBuoy(m, null); break; }
+        if (m.gone) continue;
+        for (const b of this.bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < BUOY_R + BULLET_R) { b.dead = true; this.explodeBuoy(m, b.owner); break; }
+      }
+      this.buoys = this.buoys.filter((m) => !m.gone);
+    }
+    explodeBuoy(m, owner) {
+      if (m.gone) return; m.gone = true;
+      this.events.push({ e: 'blast', x: m.x, y: m.y, r: BUOY_BLAST });
+      for (const t of this.tanks) {
+        if (!t.alive || Math.hypot(t.x - m.x, t.y - m.y) > BUOY_BLAST + t.r * 0.5) continue;
+        if (t.T && t.T.boat) { t.stunT = Math.max(t.stunT || 0, BOAT_STUN); t.dizzy = BOAT_STUN; this.kill(t, owner, 'barrel'); this.events.push({ e: 'stun', x: t.x, y: t.y, boss: true }); }
+        else this.kill(t, owner, 'barrel');
+      }
+      for (const o of this.buoys) if (!o.gone && o !== m && Math.hypot(o.x - m.x, o.y - m.y) < BUOY_BLAST) this.explodeBuoy(o, owner);
+    }
     // Minister Hochnase: Pumpen halten das Kraftfeld – alle kaputt = Kuppel offen, danach bauen sie sich neu auf
     aiPumps(t) {
       const ai = t.ai;
@@ -1264,6 +1313,13 @@
       let best = null, bd = 1e9;
       for (const p of this.visiblePlayers(t)) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd) { bd = d; best = p; } }
       return best;
+    }
+    // Fluss: Spielerpanzer werden auf dem Wasser zu Flößen; der Raddampfer bleibt im Wasser
+    blockFor(t, tx, ty) {
+      const c = this.cell(tx, ty);
+      if (t.T && t.T.boat) return c !== '~';
+      if (c === '~' && this.raft && t.team === 'p' && !t.mouse) return false;
+      return this.solidT(tx, ty);
     }
     walkable(tx, ty) { return !this.solidT(tx, ty) && this.cell(tx, ty) !== '~'; }
     bfs(sx, sy, goalFn, maxNodes) {
