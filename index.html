@@ -66,6 +66,23 @@
   }
   const nav = () => { const a = audio(); if (a) { const t = a.currentTime; tone(1320, t, 0.09, 'sine', 0.06); tone(1980, t + 0.01, 0.07, 'sine', 0.025); } };
   const pick = () => { const a = audio(); if (a) { const t = a.currentTime, rv = verb(); [660, 990, 1320].forEach((f, i) => tone(f, t + i * 0.06, 0.6, 'sine', 0.07, rv)); } };
+  // Hintergrundmusik der Spieleauswahl: weiche Akkordflächen (gleicher Klang wie im Blechpanzer-Menü, damit es nahtlos weitergeht)
+  let amb = null;
+  function hubMusic(on) {
+    const a = audio(); if (!a) return;
+    if (!on) { if (amb) { clearInterval(amb.timer); amb.g.gain.setTargetAtTime(0.0001, a.currentTime, 0.35); amb = null; } return; }
+    if (amb) return;
+    const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination); g.gain.setTargetAtTime(0.32, a.currentTime, 1.2);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.5; lp.connect(g);
+    const rv = verb(); const send = a.createGain(); send.gain.value = 0.35; lp.connect(send); send.connect(rv);
+    const CH = [[48, 55, 64, 67, 71, 74], [45, 52, 60, 64, 67, 71], [41, 48, 57, 64, 67, 69], [43, 50, 59, 62, 69, 74]], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    let k = 0, next = a.currentTime + 0.1, tw = a.currentTime + 1;
+    const pad = (m, t0, dur) => { for (const [type, det, vol] of [['sawtooth', -6, 0.05], ['sawtooth', 7, 0.05], ['triangle', 0, 0.08]]) { const o = a.createOscillator(), e = a.createGain(); o.type = type; o.frequency.value = hz(m); o.detune.value = det; e.gain.setValueAtTime(0.0001, t0); e.gain.linearRampToValueAtTime(vol, t0 + 2.2); e.gain.setValueAtTime(vol, t0 + dur - 1); e.gain.linearRampToValueAtTime(0.0001, t0 + dur + 2.5); o.connect(e); e.connect(lp); o.start(t0); o.stop(t0 + dur + 2.6); } };
+    amb = { g, timer: setInterval(() => {
+      while (next < a.currentTime + 1) { CH[k++ % CH.length].forEach((m) => pad(m, next, 7)); next += 7; }
+      while (tw < a.currentTime + 0.5) { const ch = CH[(k + CH.length - 1) % CH.length], m = ch[2 + Math.floor(Math.random() * 4)] + 24; tone(hz(m), tw, 2, 'sine', 0.05, rv); tw += 0.9 + Math.random() * 1.8; }
+    }, 200) };
+  }
   // tiefes, basslastiges „Eintauchen“ beim Spielstart (eigener Klang)
   function diveSound() {
     const a = audio(); if (!a) return; const t = a.currentTime + 0.02, rv = verb();
@@ -89,7 +106,7 @@
   let going = false;
   function go() {
     if (going) return; going = true;
-    diveSound(); if (has3d && Bg3D.dive) Bg3D.dive();
+    diveSound(); hubMusic(false); if (has3d && Bg3D.dive) Bg3D.dive();
     document.body.classList.add('diving'); sessionStorage.setItem('sa_jump', String(Date.now()));
     const url = GAMES[sel].tv; setTimeout(() => { location.href = url; }, 1150);
   }
@@ -110,7 +127,7 @@
   let entered = false;
   function enter(instant) {
     if (entered) return; entered = true;
-    if (!instant) bootSound();
+    if (!instant) { bootSound(); setTimeout(() => hubMusic(true), 2400); } else hubMusic(true);
     if (has3d) Bg3D.fly(instant);
     document.body.classList.add('booting');
     setTimeout(() => { $('splash').classList.add('hidden'); $('hub').classList.remove('hidden'); render(true); document.body.classList.remove('booting'); }, instant ? 0 : 2600);
