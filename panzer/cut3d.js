@@ -254,7 +254,7 @@
     for (let i = 0; i < 500; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 10, fx = Math.cos(a) * r - 1, fz = Math.sin(a) * r * 0.8 + 1; mm.makeTranslation(fx, 0.13 + rnd() * 0.08, fz); if (Math.hypot(fx + 3.3, fz - 2.7) < 1.3 || (fz > 2 && fz < 3.4 && fx > -4.8)) mm.makeScale(0, 0, 0); fl.setMatrixAt(i, mm); fl.setColorAt(i, cc.set([0xffffff, 0xffe15a, 0xff8ab0, 0xb79bff, 0xffb347][i % 5])); }
     scene.add(fl);
     // Bäume
-    const bark = mat(0x5a3d26, 0.95), nearTrees = [];
+    const bark = mat(0x5a3d26, 0.95), nearTrees = [], riverTrees = [];
     for (let i = 0; i < 70; i++) {
       const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3;
       if (z > 6 && Math.abs(x) < 8) continue; // Blick der Kamera frei lassen
@@ -265,12 +265,14 @@
       for (let k = 0; k < 4; k++) mesh(blob(1, 3, 0.18, rnd() * 10), leaf, tr, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7);
       trunk.castShadow = true;
       if (z > 3 && z < 8 && Math.abs(x) < 5) nearTrees.push(tr); // stehen beim Tanzfest der Kamera im Weg
+      if (z > -13.5 && z < -8.5 && Math.abs(x) < 16) riverTrees.push(tr); // stünden im Fluss (Cliffhanger)
     }
     for (let i = 0; i < 60; i++) { // ferne Bäume
       const a = (i / 60) * 6.283, r = 27 + rnd() * 10, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3, h = 3 + rnd() * 3, tr = new T.Group(); tr.position.set(x, 0, z); scene.add(tr);
       mesh(new T.CylinderGeometry(0.15, 0.25, h, 8), bark, tr, 0, h / 2, 0);
       const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(0.25 + rnd() * 0.06, 0.45, 0.22), roughness: 0.9 });
       for (let k = 0; k < 2; k++) mesh(blob(1.4, 2, 0.15, rnd() * 10), leaf, tr, (rnd() - 0.5), h + k * 0.8, (rnd() - 0.5), 1.1, 1, 1.1);
+      if (z > -13.5 && z < -8.5 && Math.abs(x) < 16) riverTrees.push(tr);
     }
     // Steine, Farne, Pilze
     for (let i = 0; i < 18; i++) { const a = rnd() * 6.283, r = 5.5 + rnd() * 5; if (Math.sin(a) * r * 0.7 - 1 > 1.4) continue; mesh(blob(0.25 + rnd() * 0.3, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), scene, Math.cos(a) * r, 0.05, Math.sin(a) * r * 0.7 - 1, 1, 0.6, 1); }
@@ -287,7 +289,7 @@
     mesh(blob(0.7, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.5, 0, 1.2, 0.8, 1);
 
     // Figuren
-    world = { nearTrees };
+    world = { nearTrees, riverTrees };
     world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
     world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
     world.mice = [makeMouse(0xc9c3c8, 0x2f6dff), makeMouse(0xd8b08a, 0xff4f9a)];
@@ -341,7 +343,116 @@
     world.confData = Array.from({ length: NC }, (_, i) => { world.confetti.setColorAt(i, cc.set([0xff4f9a, 0xffd34d, 0x4fc3ff, 0x7dff8a, 0xb38cff, 0xff8a3d][i % 6])); return { x: (rnd() - 0.5) * 6, z: (rnd() - 0.5) * 4, y: rnd() * 4, sp: 0.4 + rnd() * 0.5, r: rnd() * 6, w: 2 + rnd() * 4 }; });
     world.confetti.castShadow = false; world.confetti.visible = false; scene.add(world.confetti);
     world.party = [0xff4f9a, 0x4fc3ff, 0xffd34d].map((c) => { const l = new T.PointLight(c, 0, 7, 1.4); scene.add(l); return l; });
+    buildCliff();
     world.dust = Array.from({ length: 40 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,250,220,.9)', 'rgba(255,250,220,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 })); s.scale.setScalar(0.03); s.userData = { x: (rnd() - 0.5) * 8, y: 0.3 + rnd() * 2.5, z: (rnd() - 0.5) * 5, p: rnd() * 6 }; scene.add(s); return s; });
+  }
+
+  // ---------- Cliffhanger-Kulissen (Kapitelende): Berge, Pumpen, Eulenbaum, Fluss mit Dampfer, Burg ----------
+  function buildCliff() {
+    const C = world.cliff = {};
+    // Berge mit Schneekappen, weit hinten
+    C.berg = new T.Group(); scene.add(C.berg);
+    const rock = mat(0x7d8796, 0.95), snow = mat(0xf6f8fc, 0.6);
+    [[-24, -55, 16, 30], [-8, -62, 21, 40], [8, -54, 15, 32], [22, -60, 19, 38], [36, -55, 14, 27], [-38, -52, 13, 24]].forEach(([x, z, r, h]) => {
+      mesh(new T.ConeGeometry(r, h, 7), rock, C.berg, x, h / 2 - 0.5, z);
+      mesh(new T.ConeGeometry(r * 0.38, h * 0.38, 7), snow, C.berg, x, h - h * 0.19 - 0.45, z);
+    });
+    C.snow = new T.InstancedMesh(SPH_LO, mat(0xffffff, 0.5), 500); C.snowD = Array.from({ length: 500 }, () => ({ x: (rnd() - 0.5) * 16, z: (rnd() - 0.5) * 14 - 1, y: rnd() * 6, s: 0.5 + rnd() * 0.6, p: rnd() * 6 }));
+    C.snow.castShadow = false; scene.add(C.snow);
+    // Sumpf-Pumpen: dicke Türme mit Kolben, Rohren und roter Warnlampe
+    C.sumpf = new T.Group(); scene.add(C.sumpf); C.pistons = []; C.lamps = [];
+    const steel = mat(0x4a5a52, 0.5, 0.5), rust = mat(0x8a5a3a, 0.8, 0.2);
+    [[2.6, -6.5, 1], [-1.6, -8.5, 0.85]].forEach(([x, z, k]) => {
+      const g = new T.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); C.sumpf.add(g);
+      mesh(CYL, steel, g, 0, 1.4, 0, 0.75, 2.8, 0.75);
+      mesh(CYL, rust, g, 0, 0.25, 0, 0.95, 0.5, 0.95);
+      C.pistons.push(mesh(CYL, mat(0xb8c0c8, 0.3, 0.8), g, 0, 3.1, 0, 0.3, 1.2, 0.3));
+      const pipe = mesh(new T.TorusGeometry(0.9, 0.12, 10, 24, Math.PI), rust, g, 0.9, 1.8, 0); pipe.rotation.y = Math.PI / 2;
+      C.lamps.push(mesh(SPH_LO, new T.MeshStandardMaterial({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 2 }), g, 0, 3.9, 0, 0.16, 0.16, 0.16));
+    });
+    // Eulenbaum mit leuchtenden Augen
+    C.nacht = new T.Group(); C.nacht.position.set(3.6, 0, -4.2); scene.add(C.nacht);
+    mesh(new T.CylinderGeometry(0.22, 0.4, 3.2, 10), mat(0x3a2a1e, 0.95), C.nacht, 0, 1.6, 0);
+    const lf = mat(0x1e3a24, 0.9); for (let k = 0; k < 5; k++) mesh(blob(1, 3, 0.18, k * 3), lf, C.nacht, (rnd() - 0.5) * 1.4, 3.3 + (rnd() - 0.3) * 0.8, (rnd() - 0.5) * 1.2, 1.1 + rnd() * 0.4, 0.9, 1.1);
+    C.eyes = [-1, 1].map((k) => mesh(SPH_LO, new T.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffc030, emissiveIntensity: 4 }), C.nacht, k * 0.3, 2.9, 1.75, 0.19, 0.19, 0.08));
+    C.eyeGlow = new T.PointLight(0xffc030, 0, 4, 1.5); C.eyeGlow.position.set(0, 2.9, 2.2); C.nacht.add(C.eyeGlow);
+    C.moon = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,252,235,1)', 'rgba(200,215,255,0)'), transparent: true, depthWrite: false, fog: false })); C.moon.position.set(-14, 18, -45); C.moon.scale.setScalar(12); scene.add(C.moon);
+    // Fluss mit Raddampfer
+    C.fluss = new T.Group(); scene.add(C.fluss);
+    const wc = document.createElement('canvas'); wc.width = wc.height = 256; const w2 = wc.getContext('2d'); w2.fillStyle = '#2f78b8'; w2.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) { w2.fillStyle = `rgba(220,240,255,${0.15 + rnd() * 0.35})`; w2.fillRect(rnd() * 256, rnd() * 256, 8 + rnd() * 30, 1.5); }
+    C.waterT = new T.CanvasTexture(wc); C.waterT.wrapS = C.waterT.wrapT = T.RepeatWrapping; C.waterT.repeat.set(20, 1); C.waterT.colorSpace = T.SRGBColorSpace;
+    const water = mesh(new T.PlaneGeometry(90, 3.4), new T.MeshPhysicalMaterial({ map: C.waterT, roughness: 0.15, clearcoat: 1 }), C.fluss, 0, 0.04, -11); water.rotation.x = -Math.PI / 2; water.castShadow = false;
+    const boat = C.boat = new T.Group(); boat.position.set(2.5, 0, -11.2); C.fluss.add(boat);
+    mesh(rbox(3.2, 0.55, 1.2, 0.25), mat(0x2a3550, 0.5), boat, 0, 0.35, 0);
+    mesh(new T.BoxGeometry(1.6, 0.6, 0.9), mat(0xf4f1ea, 0.7), boat, -0.2, 0.95, 0);
+    mesh(new T.BoxGeometry(1.8, 0.08, 1.05), mat(0xe8d36b, 0.6), boat, -0.2, 1.29, 0);
+    mesh(CYL, mat(0xc0392b, 0.6), boat, 0.3, 1.75, 0, 0.16, 0.9, 0.16);
+    C.wheel = new T.Group(); C.wheel.position.set(-1.35, 0.45, 0); boat.add(C.wheel);
+    mesh(new T.CylinderGeometry(0.5, 0.5, 0.9, 16, 1, true), mat(0x8a3a2a, 0.7), C.wheel, 0, 0, 0).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 6; k++) { const pdl = mesh(new T.BoxGeometry(0.08, 1.0, 0.86), mat(0x5a3a24), C.wheel, 0, 0, 0); pdl.rotation.z = k * Math.PI / 6; }
+    // Burg auf dem Hügel
+    C.burg = new T.Group(); scene.add(C.burg);
+    mesh(SPH, mat(0x2f4a2a, 0.95), C.burg, 3, -3, -40, 22, 15, 12);
+    const stone = mat(0x5a5468, 0.9), roofM = mat(0x5a2a7a, 0.6), win = new T.MeshStandardMaterial({ color: 0xffd36b, emissive: 0xffb040, emissiveIntensity: 2.2 });
+    const cs = new T.Group(); cs.position.set(3, 11.5, -40); cs.scale.setScalar(1.6); C.burg.add(cs);
+    mesh(new T.BoxGeometry(9, 3.2, 4), stone, cs, 0, 1.6, 0);
+    for (let i = 0; i < 9; i++) mesh(new T.BoxGeometry(0.5, 0.5, 4.1), stone, cs, -4.25 + i * 1.06, 3.45, 0);
+    [[-4.6, 2.2], [4.6, 2.2], [-4.6, -2.2], [4.6, -2.2], [0, 0]].forEach(([x, z], k) => { const h = k === 4 ? 7.5 : 5.2, r = k === 4 ? 1.3 : 0.95; mesh(new T.CylinderGeometry(r, r * 1.05, h, 14), stone, cs, x, h / 2, z); mesh(new T.ConeGeometry(r * 1.3, r * 2.2, 14), roofM, cs, x, h + r * 1.1, z); });
+    for (let i = 0; i < 6; i++) mesh(new T.BoxGeometry(0.35, 0.55, 0.05), win, cs, -3.2 + i * 1.3, 1.9, 2.03);
+    mesh(new T.BoxGeometry(1.2, 1.7, 0.08), mat(0x2a1a14), cs, 0, 0.85, 2.04);
+    C.flag = mesh(new T.PlaneGeometry(1.4, 0.8), new T.MeshStandardMaterial({ color: 0xd8452f, side: T.DoubleSide }), cs, 0.7, 8.9, 0); 
+    mesh(CYL, mat(0x333333), cs, 0, 8.6, 0, 0.05, 1.6, 0.05);
+    ['berg', 'sumpf', 'nacht', 'fluss', 'burg'].forEach((k) => { C[k].visible = false; }); C.snow.visible = false; C.moon.visible = false;
+  }
+  const MOOD = {
+    berg: { sun: 0xf0f6ff, si: 2.6, hemi: 1.1, fog: 0xdfe8f2, fn: 18, ff: 120, top: 0x6a9ad8, hor: 0xeef4fa, dir: [0.5, 0.35, -0.8] },
+    sumpf: { sun: 0xd8e8c0, si: 1.5, hemi: 0.8, fog: 0x9fb39a, fn: 4, ff: 30, top: 0x6f8a78, hor: 0xb9c8b0, dir: [0.4, 0.3, -0.8] },
+    nacht: { sun: 0x8fa8ff, si: 0.9, hemi: 0.3, fog: 0x141c3a, fn: 10, ff: 60, top: 0x060a22, hor: 0x24345e, dir: [-0.3, 0.4, -0.9] },
+    fluss: { sun: 0xffe0b0, si: 2.8, hemi: 1.0, fog: 0xd8e6f0, fn: 16, ff: 70, top: 0x5aa0e8, hor: 0xffe6c8, dir: [0.6, 0.25, -0.7] },
+    burg: { sun: 0xff9a7a, si: 1.6, hemi: 0.55, fog: 0x5a3a6a, fn: 14, ff: 90, top: 0x22143e, hor: 0xc0706a, dir: [-0.7, 0.15, -0.6] },
+  };
+  const CLIFF_SHOTS = {
+    berg: [0, 6.2, 1.4, 1.2, 4.6, 0, 12, -55],
+    sumpf: [6.2, 0, 2.2, 1.7, 1.0, 1, 1.8, -7.5],
+    nacht: [6.2, 0, 1.6, 1.5, 3.4, 3.4, 2.8, -4.2],
+    fluss: [6.2, 0, 1.4, 1.9, 1.6, 2.5, 0.9, -11.2],
+    burg: [6.2, 0, 1.6, 1.0, 4.4, 3, 14, -40],
+  };
+  function cliff(t, v) {
+    const M = MOOD[v] || MOOD.berg, C = world.cliff, { btank, baron, mama, kitz, mice, mtanks } = world;
+    hideFx();
+    sun.color.set(M.sun); sun.intensity = M.si; hemi.intensity = M.hemi; scene.fog.color.set(M.fog); scene.fog.near = M.fn; scene.fog.far = M.ff;
+    sky.material.uniforms.top.value.set(M.top); sky.material.uniforms.hor.value.set(M.hor); sky.material.uniforms.sunDir.value.set(...M.dir).normalize();
+    mama.root.visible = kitz.root.visible = false; mice.forEach((m) => { m.root.visible = false; }); mtanks.forEach((tk) => { tk.root.visible = false; });
+    C[v].visible = true; world.nearTrees.forEach((tr) => { tr.visible = false; });
+    scene.environmentIntensity = v === 'nacht' ? 0.06 : v === 'burg' ? 0.15 : v === 'sumpf' ? 0.2 : 0.35; R.toneMappingExposure = v === 'nacht' ? 0.85 : 1.05;
+    if (v === 'berg') {
+      C.snow.visible = true; const mm = new T.Matrix4(), one = V(1, 1, 1), q = new T.Quaternion();
+      C.snowD.forEach((d, i) => { const y = 6 - ((d.y + t * 0.6 * d.s) % 6); mm.compose(V(d.x + Math.sin(t + d.p) * 0.3, y, d.z), q, one.set(0.025 * d.s, 0.025 * d.s, 0.025 * d.s)); C.snow.setMatrixAt(i, mm); });
+      C.snow.instanceMatrix.needsUpdate = true;
+    }
+    if (v === 'sumpf') { C.pistons.forEach((p, k) => { p.position.y = 3.1 + Math.sin(t * 3 + k * 1.7) * 0.45; }); C.lamps.forEach((l, k) => { l.material.emissiveIntensity = Math.sin(t * 6 + k) > 0 ? 3 : 0.2; }); for (let i = 0; i < 8; i++) { const k = ((t * 0.4 + i / 8) % 1); puff(i, i % 2 ? 2.6 : -1.6, 4.2, i % 2 ? -6.5 : -8.5, k, 1.4, 0.5); } }
+    if (v === 'nacht') { C.moon.visible = true; const open = t > 6.6 && (t % 3.1) > 0.15; C.eyes.forEach((e) => { e.scale.y = open ? 0.19 : 0.01; }); C.eyeGlow.intensity = open ? 3 : 0; }
+    if (v === 'fluss') { world.riverTrees.forEach((tr) => { tr.visible = false; }); C.waterT.offset.x = t * 0.12; C.wheel.rotation.z = -t * 3; C.boat.position.y = Math.sin(t * 2) * 0.03; for (let i = 0; i < 8; i++) { const k = ((t * 0.5 + i / 8) % 1); puff(i, 2.8 - k * 1.2, 2.3, -11.2, k, 0.9, 0.55); } }
+    if (v === 'burg') { const fl = (t % 3.3) < 0.09 || ((t + 0.15) % 3.3) < 0.05; hemi.intensity = fl ? 3 : M.hemi; if (fl) sky.material.uniforms.top.value.set(0x9a8ad8); C.flag.rotation.y = Math.sin(t * 3) * 0.25; }
+    // Baron: rollt heran, hält an, dreht sich zur Kamera und lacht, fährt dann weiter
+    let bx = lerp(-12, -2.6, sm(seg(t, 0, 3.4))), bz = -1, bang = 0, bmov = t < 3.4 ? 1 : 0;
+    if (t > 6.6) { const k = seg(t, 6.6, 10.2); bx = lerp(-2.6, 7, k * k); bz = lerp(-1, -4, k * k); bang = Math.atan2(-3, 9.6); bmov = 1; }
+    placeTank(btank, bx, bz, bang, t, bmov);
+    btank.tur.rotation.y = t > 3.4 && t < 6.6 ? -Math.atan2(5.5 - bz, 1.2 - bx) * sm(seg(t, 3.4, 4.0)) * (t < 6.2 ? 1 : 1 - sm(seg(t, 6.2, 6.6))) : 0;
+    const laugh = t > 3.6 && t < 6.4;
+    baron.head.rotation.z = laugh ? Math.sin(t * 14) * 0.12 : 0; baron.head.position.y = 0.42 + (laugh ? Math.abs(Math.sin(t * 14)) * 0.03 : 0);
+    baron.mouth.scale.y = laugh ? 0.02 + Math.abs(Math.sin(t * 14)) * 0.035 : 0.01;
+    baron.arm.rotation.z = laugh ? -0.6 + Math.sin(t * 10) * 0.5 : 0.2;
+    btank.lid.parent.rotation.z = 1.4;
+    for (let i = 8; i < 14; i++) { const k = ((t * 1.2 + i / 6) % 1); puff(i, bx - 1.2, 0.3, bz, k, 0.5, bmov ? 0.45 : 0); }
+    world.dust.forEach((d) => { const u = d.userData; d.position.set(u.x + Math.sin(t * 0.3 + u.p) * 0.3, u.y + Math.sin(t * 0.5 + u.p) * 0.2, u.z); d.visible = v !== 'nacht'; });
+    const c = CLIFF_SHOTS[v] || CLIFF_SHOTS.berg;
+    camShot([
+      { t: 0, d: 6.2, from: [1.8, 1.5, 6.0, -5, 0.9, -1], to: [1.0, 1.3, 4.8, -3, 0.9, -1] },
+      { t: 6.2, d: 4, from: [1.0, 1.3, 4.8, -3, 0.9, -1], to: [c[2], c[3], c[4], c[5], c[6], c[7]] },
+    ], t);
   }
 
   // ---------- Animation ----------
@@ -388,11 +499,12 @@
     world.puffs.forEach((p) => { p.material.opacity = 0; }); world.stars.forEach((s) => { s.visible = false; }); world.tears.forEach((s) => { s.visible = false; });
     world.birds.forEach((b) => { b.visible = false; }); world.mud.visible = false; world.berries.visible = false; world.kitz.band.visible = false;
     world.hosp.visible = world.bed.visible = false; world.hearts.forEach((h) => { h.visible = false; }); world.confetti.visible = false; world.party.forEach((l) => { l.intensity = 0; });
-    world.mice.forEach((m) => m.root.scale.setScalar(1)); world.nearTrees.forEach((tr) => { tr.visible = true; }); world.kitz.root.visible = world.mama.root.visible = true; world.kitz.body.rotation.z = world.mama.body.rotation.z = 0; world.mice.forEach((m) => { m.root.visible = true; m.root.rotation.set(0, 0, 0); m.body.scale.setScalar(1); });
+    world.mice.forEach((m) => m.root.scale.setScalar(1)); world.nearTrees.forEach((tr) => { tr.visible = true; }); world.riverTrees.forEach((tr) => { tr.visible = true; });
+    const C = world.cliff; ['berg', 'sumpf', 'nacht', 'fluss', 'burg'].forEach((k) => { C[k].visible = false; }); C.snow.visible = C.moon.visible = false; world.mtanks.forEach((tk) => { tk.root.visible = true; }); world.dust.forEach((d) => { d.visible = true; }); world.kitz.root.visible = world.mama.root.visible = true; world.kitz.body.rotation.z = world.mama.body.rotation.z = 0; world.mice.forEach((m) => { m.root.visible = true; m.root.rotation.set(0, 0, 0); m.body.scale.setScalar(1); });
   }
   function setLight(evening) {
     sun.color.set(evening ? 0xffc890 : 0xfff0d0); sun.intensity = evening ? 2.4 : 3.0; sun.position.set(evening ? -10 : 9, evening ? 6 : 14, evening ? 4 : 7);
-    hemi.intensity = evening ? 0.8 : 1.1; scene.fog.color.set(evening ? 0xf0c9a8 : 0xcfe3f0);
+    hemi.intensity = evening ? 0.8 : 1.1; scene.fog.color.set(evening ? 0xf0c9a8 : 0xcfe3f0); scene.fog.near = 14; scene.fog.far = 55; scene.environmentIntensity = 0.35; R.toneMappingExposure = 1.05;
     sky.material.uniforms.top.value.set(evening ? 0x5a6fc0 : 0x3f86d8); sky.material.uniforms.hor.value.set(evening ? 0xffc9a0 : 0xd6ecf7);
     sky.material.uniforms.sunDir.value.set(evening ? -0.8 : 0.5, evening ? 0.12 : 0.35, evening ? -0.5 : -0.8).normalize();
   }
@@ -536,18 +648,18 @@
 
   function resetBaron() { const { btank, baron } = world; if (baron.g.parent !== btank.tur) { scene.remove(baron.g); btank.tur.add(baron.g); } baron.g.position.set(-0.12, 0.06, 0); baron.g.scale.setScalar(0.55); baron.g.rotation.set(0, 0, 0); btank.root.rotation.z = 0; }
   function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
-  function render(which, t, colors) {
+  function render(which, t, colors, v) {
     if (!R) return;
     const w = cvs.clientWidth || 1280, h = cvs.clientHeight || 720;
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(w, h);
     tint(colors);
-    if (which === 'outro') outro(t); else { resetBaron(); intro(t); }
+    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
     R.render(scene, cam);
   }
-  function still(which, t, w, h, colors) {
+  function still(which, t, w, h, colors, v) {
     if (!R) return null;
     R.setPixelRatio(1); size(w, h); tint(colors);
-    if (which === 'outro') outro(t); else { resetBaron(); intro(t); }
+    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
     R.render(scene, cam);
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(R.domElement, 0, 0, w, h);
     sizeKey = ''; return c;
