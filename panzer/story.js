@@ -161,7 +161,7 @@
         '#.........h......s..r....#',
         '#........................#',
         '##########################'] },
-    { name: 'Nebelwald', theme: 'night', tip: 'Nachts sieht man wenig – Phantome verraten sich nur durch Spuren. Zwei Strom-Schalter öffnen das Gitter, der Felsen braucht den Bohrer.',
+    { name: 'Nebelwald', cliff: 'berg', theme: 'night', tip: 'Nachts sieht man wenig – Phantome verraten sich nur durch Spuren. Zwei Strom-Schalter öffnen das Gitter, der Felsen braucht den Bohrer.',
       map: [
         '############################',
         '#.........#................#',
@@ -220,7 +220,7 @@
         '#.........~~~~~~~~.........#',
         '#.........~~~~~~~~.........#',
         '############################'] },
-    { name: 'Gipfel', theme: 'mountain', midboss: true, aval: { every: [3.5, 5] }, tip: 'Graf Rotpelz ist in seinem Robo-Anzug unverwundbar. Wenn er rammt, springt zur Seite – kracht er gegen eine Wand, klappt die Kuppel auf. Dann schnell treffen! Auch EMP und Lawinen helfen.',
+    { name: 'Gipfel', cliff: 'sumpf', theme: 'mountain', midboss: true, aval: { every: [3.5, 5] }, tip: 'Graf Rotpelz ist in seinem Robo-Anzug unverwundbar. Wenn er rammt, springt zur Seite – kracht er gegen eine Wand, klappt die Kuppel auf. Dann schnell treffen! Auch EMP und Lawinen helfen.',
       map: [
         '############################',
         '#....^..............^......#',
@@ -280,7 +280,7 @@
         '#.....l..""""""""""""""""""..#',
         '#$.......""""..........""""..#',
         '##############################'] },
-    { name: 'Pumpwerk', theme: 'swamp', midboss: true, tip: 'Minister Hochnase sitzt in einem Kraftfeld. Zerstört alle drei Pumpen – dann ist seine Kuppel ein paar Sekunden offen. Danach bauen sich die Pumpen neu auf.',
+    { name: 'Pumpwerk', cliff: 'nacht', theme: 'swamp', midboss: true, tip: 'Minister Hochnase sitzt in einem Kraftfeld. Zerstört alle drei Pumpen – dann ist seine Kuppel ein paar Sekunden offen. Danach bauen sich die Pumpen neu auf.',
       map: [
         '############################',
         '#..........................#',
@@ -340,7 +340,7 @@
         '#...........#...........#..#',
         '#....L.............L....#$.#',
         '############################'] },
-    { name: 'Eulenturm', theme: 'deepnight', midboss: true, tip: 'Uhu Unhold kreist über allem und ist in der Luft unverwundbar. Ein roter Kreis zeigt, wo er sich gleich herabstürzt – sofort raus! Danach sitzt er benommen am Boden: Jetzt treffen! Laternen anschießen bringt Licht.',
+    { name: 'Eulenturm', cliff: 'fluss', theme: 'deepnight', midboss: true, tip: 'Uhu Unhold kreist über allem und ist in der Luft unverwundbar. Ein roter Kreis zeigt, wo er sich gleich herabstürzt – sofort raus! Danach sitzt er benommen am Boden: Jetzt treffen! Laternen anschießen bringt Licht.',
       map: [
         '############################',
         '#..........................#',
@@ -400,7 +400,7 @@
         '#....a......r...........#..#',
         '#.........$.............#..#',
         '############################'] },
-    { name: 'Dampferanleger', theme: 'river', raft: true, current: [0.6, 0], midboss: true, tip: 'Kapitänin Frostig sitzt sicher unter ihrer Kuppel. Sie wirft rot-weiße Treibminen ab: Schießt eine Mine, wenn der Dampfer gerade daneben ist – dann ist er benommen und die Kuppel offen!',
+    { name: 'Dampferanleger', cliff: 'burg', theme: 'river', raft: true, current: [0.6, 0], midboss: true, tip: 'Kapitänin Frostig sitzt sicher unter ihrer Kuppel. Sie wirft rot-weiße Treibminen ab: Schießt eine Mine, wenn der Dampfer gerade daneben ist – dann ist er benommen und die Kuppel offen!',
       map: [
         '############################',
         '#..........................#',
@@ -551,8 +551,8 @@
     'Biberdamm': { start: [['f', 'Ein Gitter vor der Tür. Und zwei gelbe Platten auf den Inseln.'], ['k', 'Wir müssen gleichzeitig draufstehen. Du links, ich rechts!']] },
     'Dampferanleger': { start: [['c', 'Halt! Dieser Fluss gehört jetzt mir. Mäuse haben hier Fahrverbot!'], ['c', 'Früher war alles besser. Vor allem ohne Mäuse.'], ['f', 'Ein Dampfer mit Glaskuppel!'], ['k', 'Ihre Treibminen! Schieß eine ab, wenn der Dampfer gerade daneben fährt.']],
       end: [['c', 'Unerhört! Mein schöner Dampfer! Das melde ich dem Baron!'], ['f', 'Hihi, die schwebt am Fallschirm davon und schimpft.'], ['k', 'Da hinten auf dem Hügel: die Burg vom Baron! Gleich haben wir ihn.']] },
-    'Burgberg': { start: [['m', 'Ihr kleinen Mäuse! Ihr sucht meine Pünktchen?'], ['k', 'Mama Reh! Wir bringen sie zurück, versprochen!'], ['j', 'Halali! Da ist ja das große Reh! Heute gehört es mir!'], ['m', 'Der schon wieder. Der Jäger vom Baron.'], ['f', 'Der hat ja ein Netz-Gewehr!'], ['k', 'Wenn sie im Netz hängt, schießen wir sie frei. Und dann: Anlauf, Mama Reh!']],
-      end: [['j', 'Mein Hut! Mein schöner Hut! Das sag ich dem Baron!'], ['m', 'Danke, ihr zwei. Jetzt holt mein Kind zurück.'], ['f', 'Wird gemacht! Und danach Käse.'], ['k', 'Da oben ist die Burg. Gleich haben wir ihn!']] },
+    'Burgberg': { start: [['m', 'Da seid ihr ja, ihr tapferen Mäuse! Pünktchen ist beim alten Igel in Sicherheit.'], ['k', 'Mama Reh! Wie geht es ihr?'], ['m', 'Ihr Bein tut weh. Aber sie hat gesagt: Schnappt euch den Baron!'], ['j', 'Halali! Da ist ja das große Reh! Heute gehört es mir!'], ['m', 'Der schon wieder. Der Jäger vom Baron.'], ['f', 'Der hat ja ein Netz-Gewehr!'], ['k', 'Wenn sie im Netz hängt, schießen wir sie frei. Und dann: Anlauf, Mama Reh!']],
+      end: [['j', 'Mein Hut! Mein schöner Hut! Das sag ich dem Baron!'], ['m', 'Danke, ihr zwei. Und jetzt: Schnappt ihn euch – für Pünktchen!'], ['f', 'Wird gemacht! Und danach Käse.'], ['k', 'Da oben ist die Burg. Gleich haben wir ihn!']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
@@ -584,6 +584,14 @@
     { t: 22, d: 7, cap: 'Und dann feiert der ganze Wald – das große Tanzfest!' },
     { t: 29, d: 5.5, cap: 'ENDE' },
   ];
+  // Cliffhanger am Kapitelende: der Baron flieht weiter, und man sieht, was als Nächstes wartet
+  const CLIFF = {
+    berg: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Hahaha! Über den Bergpass kriegt ihr mich nie!“' }, { t: 6.2, d: 4, cap: 'Hoch oben in den Bergen grollt schon der Schnee …' }],
+    sumpf: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Im Sumpf wartet mein Freund, der Minister. Hahaha!“' }, { t: 6.2, d: 4, cap: 'Im Nebelsumpf stampfen riesige Pumpen …' }],
+    nacht: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Gleich wird es dunkel. Und im Dunkeln wartet mein gefiederter Freund!“' }, { t: 6.2, d: 4, cap: 'Im finsteren Wald öffnen sich zwei große, gelbe Augen …' }],
+    fluss: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Ahoi! Die Kapitänin bringt mich sicher über den Fluss!“' }, { t: 6.2, d: 4, cap: 'Am Ufer qualmt schon ein Raddampfer …' }],
+    burg: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Endlich zu Hause! Da kommen die Mäuse niemals rein!“' }, { t: 6.2, d: 4, cap: 'Auf dem Hügel thront die Burg von Baron Krawall …' }],
+  };
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function scene(c, W, H, t, night) {
     // Himmel, Sonne, Hügel, Bäume, Wiese
@@ -770,5 +778,20 @@
     }
     const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  function drawCliff(c, W, H, t, v) {
+    const s = H * 0.16, gy = H * 0.78, night = v === 'nacht' || v === 'burg';
+    scene(c, W, H, t, night);
+    c.save();
+    if (v === 'berg') { c.fillStyle = '#c9d4e2'; for (let i = 0; i < 4; i++) { const x = W * (0.15 + i * 0.25); c.beginPath(); c.moveTo(x - W * 0.2, H * 0.6); c.lineTo(x, H * (0.12 + (i % 2) * 0.08)); c.lineTo(x + W * 0.2, H * 0.6); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - W * 0.05, H * 0.27); c.lineTo(x, H * (0.12 + (i % 2) * 0.08)); c.lineTo(x + W * 0.05, H * 0.27); c.fill(); c.fillStyle = '#c9d4e2'; } c.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { c.beginPath(); c.arc((i * 97 + t * 20) % W, (i * 53 + t * 60) % H, 3, 0, TAU); c.fill(); } }
+    if (v === 'sumpf') { c.fillStyle = 'rgba(150,180,140,.45)'; c.fillRect(0, 0, W, H); c.fillStyle = '#4a5a4a'; for (const x of [0.62, 0.8]) { c.fillRect(W * x, H * 0.3, W * 0.06, H * 0.35); c.fillStyle = Math.sin(t * 6) > 0 ? '#ff5040' : '#802020'; c.beginPath(); c.arc(W * x + W * 0.03, H * 0.28, 8, 0, TAU); c.fill(); c.fillStyle = '#4a5a4a'; } }
+    if (v === 'nacht') { c.fillStyle = 'rgba(10,16,48,.55)'; c.fillRect(0, 0, W, H); const op = Math.sin(t * 1.5) > -0.8 ? 1 : 0.1; c.fillStyle = 'rgba(255,211,77,' + op + ')'; for (const k of [-1, 1]) { c.beginPath(); c.arc(W * 0.72 + k * 18, H * 0.35, 12, 0, TAU); c.fill(); } }
+    if (v === 'fluss') { c.fillStyle = '#3f86c8'; c.fillRect(0, H * 0.6, W, H * 0.08); c.fillStyle = '#2a3550'; rr(c, W * 0.62, H * 0.5, W * 0.2, H * 0.1, 8); c.fill(); c.fillStyle = '#c0392b'; c.fillRect(W * 0.7, H * 0.38, W * 0.025, H * 0.13); }
+    if (v === 'burg') { c.fillStyle = '#2a1e36'; c.fillRect(W * 0.55, H * 0.32, W * 0.3, H * 0.28); for (const x of [0.55, 0.68, 0.82]) { c.fillRect(W * x, H * 0.22, W * 0.04, H * 0.38); c.beginPath(); c.moveTo(W * x - 6, H * 0.22); c.lineTo(W * x + W * 0.02, H * 0.14); c.lineTo(W * x + W * 0.04 + 6, H * 0.22); c.fill(); } c.fillStyle = '#ffd36b'; for (let i = 0; i < 5; i++) c.fillRect(W * (0.58 + i * 0.05), H * 0.4, 8, 12); }
+    c.restore();
+    const bx = W * (-0.2 + Math.min(1, t / 3.5) * 0.55);
+    sideTank(c, bx, gy, s * 1.6, { color: '#3a3040', baron: true, laugh: t > 3.6 && t < 6.2, odo: t < 3.5 ? t : 3.5 });
+    if (t > 3.6 && t < 6.2) bubble(c, bx, gy - s * 1.9, 'Hahaha!', W);
+    const b = beatAt(CLIFF[v], t); caption(c, W, H, b.cap, t - b.t);
+  }
+  window.TANK_STORY = { CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

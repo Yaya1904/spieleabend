@@ -374,8 +374,8 @@
       setTimeout(() => el.classList.add('hidden'), 3000); renderAll();
     }, delay);
   }
-  function playCut(which) {
-    S.phase = 'cut'; S.cutWhich = which; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
+  function playCut(which, v) {
+    S.phase = 'cut'; S.cutWhich = which; S.cutVar = v; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
     S.cut3d = !!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')));
     $(S.cut3d ? 'cut3d' : 'cut').classList.remove('hidden'); $('cutCap').classList.remove('hidden'); $('cutCap').innerHTML = '';
     A.stopMusic(); A.ambient(true);
@@ -385,11 +385,12 @@
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); try { speechSynthesis.cancel(); } catch (e) {}
     A.ambient(false);
     if (S.cutWhich === 'intro') startRoom(0);
+    else if (S.cutWhich === 'cliff') openShop();
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
   function cutTick(dt) {
     S.cutT += dt;
-    const list = S.cutWhich === 'intro' ? ST.INTRO : ST.OUTRO, len = S.cutWhich === 'intro' ? ST.INTRO_LEN : ST.OUTRO_LEN;
+    const cl = S.cutWhich === 'cliff', list = cl ? ST.CLIFF[S.cutVar] : S.cutWhich === 'intro' ? ST.INTRO : ST.OUTRO, len = cl ? ST.CLIFF_LEN : S.cutWhich === 'intro' ? ST.INTRO_LEN : ST.OUTRO_LEN;
     const k = list.findIndex((b) => b === ST.beatAt(list, S.cutT));
     if (k !== S.cutBeat) {
       S.cutBeat = k; const b = list[k];
@@ -400,12 +401,13 @@
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
       if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(37.8)) A.play('drillon'); if (at(38.6)) A.play('respawn');
+    } else if (cl) { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(0.2)) A.play('summon'); if (at(6.2)) A.play(S.cutVar === 'nacht' ? 'hoot' : S.cutVar === 'sumpf' ? 'croak' : S.cutVar === 'burg' ? 'thunder' : S.cutVar === 'berg' ? 'avwarn' : 'splash');
     } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) A.play('firework'); }
-    if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
+    if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
     const c = cv.getContext('2d');
-    try { (S.cutWhich === 'intro' ? ST.drawIntro : ST.drawOutro)(c, cv.width, cv.height, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); }
+    try { if (cl) ST.drawCliff(c, cv.width, cv.height, S.cutT, S.cutVar); else (S.cutWhich === 'intro' ? ST.drawIntro : ST.drawOutro)(c, cv.width, cv.height, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); }
     if (S.cutT > len) endCut();
   }
 
@@ -597,8 +599,9 @@
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
           const tk = ST.TALK[ST.ROOMS[S.room].name], r = S.room;
           S.talked = S.talked || {};
-          if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) openShop(); }); }
-          else openShop();
+          const after = () => { const cl = ST.ROOMS[r].cliff; if (cl && !S.talked[r + 'x']) { S.talked[r + 'x'] = 1; playCut('cliff', cl); } else openShop(); };
+          if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) after(); }); }
+          else after();
         } else if (S.level + 1 >= LEVELS.length) victory();
         else slideTo(() => startLevel(S.level + 1));
       }
