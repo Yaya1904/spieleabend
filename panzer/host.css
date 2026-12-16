@@ -345,3 +345,10 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .chap.go .ch-k { animation: chin 1s .1s cubic-bezier(.2,.9,.3,1) both; } .chap.go .ch-t { animation: chin 1.1s .35s cubic-bezier(.2,.9,.3,1) both; }
 @keyframes chfade { 0% { opacity: 0; } 12% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes chin { from { opacity: 0; transform: translateY(18px) scale(.96); letter-spacing: .6em; } }
+/* Sammelsachen: Garderobe in der Werkstatt, Album im Handbuch */
+.sh-look { display: flex; gap: 14px; flex-wrap: wrap; margin: -4px 0 8px 4px; font-size: .9em; color: #f5e2a8; }
+.sh-look b { color: #fff; }
+.album { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.al { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.15); animation: infin .4s var(--d, 0ms) ease both; }
+.al.on { border: 1px solid #c77dff; background: rgba(199,125,255,.12); }
+.al > span { font-size: 1.5em; } .al b { display: block; font-size: .95em; } .al small { color: var(--muted); font-size: .74em; line-height: 1.15; display: block; }
