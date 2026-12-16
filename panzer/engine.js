@@ -3,6 +3,8 @@
   'use strict';
   // Kartengröße kommt aus der Mission (Standard 22×15, größere Karten möglich)
   let W = 22, H = 15;
+  // fliegt über dem Boden (feindliche Flieger, Spieler-Helikopter): keine Minen, kein Feuer, kein Schlamm
+  const flying = (t) => !!((t.T && t.T.fly) || t.heli);
   const TANK_R = 0.36, BULLET_R = 0.09, MINE_R = 0.24, BARREL = 0.62;
   const MINE_BLAST = 1.6, MINE_FUSE = 10, MINE_TRIGGER = 1.05, MINE_ARM = 0.6;
   const SPD_N = 4.3, SPD_F = 8.0;
@@ -49,7 +51,7 @@
   };
   function modsFor(perks, lo) {
     // Story-Modus: Ausrüstung statt Abzeichen
-    if (lo) return { bounces: lo.bounces ?? 1, maxB: lo.maxB ?? P_MAXB, mines: lo.mines ?? 0, speed: P_SPEED * (lo.speed || 1), revive: lo.revive || 2.5, shieldStart: !!lo.armor, twin: !!lo.twin, homing: !!lo.homing, cluster: !!lo.cluster, big: !!lo.big, robo: !!lo.robo };
+    if (lo) return { bounces: lo.bounces ?? 1, maxB: lo.maxB ?? P_MAXB, mines: lo.mines ?? 0, speed: P_SPEED * (lo.speed || 1), revive: lo.revive || 2.5, shieldStart: !!lo.armor, twin: !!lo.twin, homing: !!lo.homing, cluster: !!lo.cluster, big: !!lo.big, robo: !!lo.robo, heli: !!lo.heli };
     const has = (k) => perks && perks.includes(k);
     return { bounces: has('banden') ? 2 : 1, maxB: has('knacker') ? 7 : P_MAXB, mines: has('minen') ? 3 : P_MINES, speed: P_SPEED * (has('flitzer') ? 1.15 : 1), revive: has('sani') ? 1.25 : 2.5, shieldStart: has('eisern') };
   }
@@ -85,6 +87,8 @@
     uhu: { boss: true, name: 'Uhu Unhold', desc: 'Eulen-Roboter · kreist über allem und stürzt sich herab – danach sitzt er benommen am Boden, dann ist die Kuppel offen', color: '#5a4a3a', accent: '#ffd34d', dome: true, pilot: 'eule', owl: true, hp: 18, r: 0.7, speed: 0, turretSpeed: 3, maxB: 9, bounces: 0, bSpeed: SPD_N * 1.1, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0, special: { kind: 'spread', n: 5, every: 2 } },
     grimm: { boss: true, name: 'Jäger Grimm', desc: 'Im Jagd-Roboter · fängt Mama Reh mit Netzen – schießt das Netz kaputt, dann rammt sie ihn: Die Kuppel ist offen', color: '#4a5a32', accent: '#d9b35a', dome: true, pilot: 'jaeger', hunter: true, hp: 16, r: 0.68, speed: 0.95, turretSpeed: 2.4, maxB: 7, bounces: 1, bSpeed: SPD_N, cd: [1.6, 2.4], aim: 'bank', jitter: 0.05, bankTries: 2, mines: 0, dodge: 0, wander: 'roam', special: { kind: 'spread', n: 3, every: 3 } },
     frostig: { boss: true, name: 'Kapitänin Frostig', desc: 'Im Robo-Raddampfer · wirft Treibminen ab – schießt eine Mine, wenn der Dampfer daneben ist: Dann ist die Kuppel offen', color: '#2a3550', accent: '#e8d36b', dome: true, pilot: 'frostig', boat: true, hp: 18, r: 0.72, speed: 1.3, turretSpeed: 2.6, maxB: 9, bounces: 1, bSpeed: SPD_N * 1.05, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0 },
+    lauerer: { name: 'Lauerer', desc: 'Schießt aus der Deckung und duckt sich wieder weg – von der Seite überraschen, dann flieht er!', color: '#6b7b4a', accent: '#d9c98a', cover: true, speed: 1.35, turretSpeed: 2.8, maxB: 2, bounces: 1, bSpeed: SPD_N * 1.12, cd: [0.9, 1.5], aim: 'direct', jitter: 0.04, mines: 0, dodge: 0.45, wander: 'cover' },
+    wiesel: { name: 'Wiesel', desc: 'Schleicht sich in euren Rücken – immer wieder umdrehen!', color: '#b9824a', accent: '#f3e6cf', speed: 2.05, turretSpeed: 3.0, maxB: 1, bounces: 1, bSpeed: SPD_N * 1.05, cd: [1.3, 2.1], aim: 'lead', jitter: 0.05, bankTries: 2, mines: 0, dodge: 0.75, wander: 'flank' },
     flieger: { name: 'Propeller', desc: 'Fliegt über Mauern und wirft Bomben ab', color: '#ece4cf', accent: '#d6452f', fly: true, r: 0.4, speed: 2.3, turretSpeed: 0, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [2.2, 3.4], mines: 0, dodge: 0 },
   });
   // Endbosse: mehr Leben, größer, Spezialangriffe
@@ -99,7 +103,7 @@
     baron: { boss: true, name: 'Baron Krawall', desc: 'Der Bösewicht · Bomben, Flieger, Fächer & Feuerringe', color: '#4a3b6b', accent: '#e5484d', baron: true, hp: 30, r: 0.8, speed: 0.95, turretSpeed: 2.6, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.15, cd: [1.1, 1.7], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.2, dodge: 0.3, wander: 'hunt', lobEvery: [3.5, 5], special: { kind: 'spread', n: 5, every: 2 }, special2: { kind: 'ring', n: 10, every: 4, bounces: 1, speed: SPD_N }, summon: [['flieger', 'flieger'], ['mini', 'mini', 'flieger']] },
     drache: { boss: true, name: 'Blechdrache', desc: 'Großer Endboss · Feuerringe, Fächer, Minen', color: '#3f8f5a', accent: '#ffd34d', crown: true, hp: 22, r: 0.72, speed: 1.3, turretSpeed: 3.2, maxB: 18, bounces: 1, bSpeed: SPD_N * 1.3, cd: [0.9, 1.4], aim: 'bank', jitter: 0.01, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 12, every: 3, bounces: 1, speed: SPD_N * 1.1 }, special2: { kind: 'spread', n: 5, every: 2 } },
   });
-  const LETTER = { H: 'grimm', A: 'frostig', N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
+  const LETTER = { e: 'lauerer', v: 'wiesel', H: 'grimm', A: 'frostig', N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
     leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
@@ -246,7 +250,7 @@
       t.maxB = M.maxB + (b.rapid > 0 ? 2 : 0);
       t.bounces = M.bounces + (b.rubber > 0 ? 1 : 0);
       t.bSpeed = SPD_N * (b.rapid > 0 ? 1.45 : 1);
-      t.mineMax = M.mines;
+      t.mineMax = t.heli ? Math.max(2, M.mines) : M.mines;
       t.cdMax = P_CD * (b.rapid > 0 ? 0.5 : 1);
     }
     spawnPlayer(i, pos) {
@@ -255,6 +259,7 @@
       t.pIdx = i; this.ownerP.set(t.id, i); t.hat = p.hat; t.paint = p.paint;
       p.tank = t; this.applyMods(p);
       if (this.mice) { t.mouse = true; t.r = 0.2; t.speed = 3.3; t.maxB = 0; t.mineMax = 0; }
+      else if (p.mods.heli) { t.r = 0.42; t.hp = t.maxHp = 2; t.heli = true; t.air = true; t.mineMax = Math.max(2, t.mineMax || 0); }
       else if (p.mods.robo) { t.r = 0.46; t.hp = t.maxHp = 3; t.robo = true; }
       else if (p.mods.big) { t.r = 0.44; t.hp = t.maxHp = 2; }
       this.collideWalls(t);
@@ -340,6 +345,12 @@
       const t = p.tank; if (!t || !t.alive || t.mouse) return false;
       if (typeof aim === 'number' && isFinite(aim)) { p.aim = aim; t.ta = this.assistAim(t, aim); } // Handy: Schuss genau dorthin, wo der Finger zielte
       if (t.cd > 0) return false;
+      if (t.heli) { // Maschinengewehr: Feuerstoß aus drei kleinen Kugeln (drei Treffer = ein Panzerschuss)
+        const rounds = this.bullets.filter((b) => b.owner === t.id).length + (p.burst ? p.burst.n : 0);
+        if (rounds + 3 > t.maxB * 3) { this.events.push({ e: 'empty', p: i }); return false; }
+        p.burst = { n: 3, t: 0 }; p.stats.shots++; t.cd = (t.cdMax || P_CD) * 2.4;
+        return true;
+      }
       const have = this.bullets.filter((b) => b.owner === t.id).length;
       if (have >= t.maxB) { this.events.push({ e: 'empty', p: i }); return false; }
       let ok;
@@ -464,11 +475,22 @@
     layMine(i) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
       const t = p.tank; if (!t || !t.alive) return false;
-      const ok = this.placeMine(t);
+      let ok;
+      if (t.heli) { // Bombe: fällt unter den Helikopter und zündet kurz danach
+        ok = this.mines.filter((m) => m.owner === t.id).length < (t.mineMax || 2);
+        if (ok) { this.mines.push({ id: this.nid++, x: t.x, y: t.y, owner: t.id, team: t.team, t: 0, trig: 0.75, bomb: true }); this.events.push({ e: 'bomb', x: t.x, y: t.y }); }
+      } else ok = this.placeMine(t);
       if (ok) p.stats.mines++;
       return ok;
     }
 
+    mgRound(t, p, k) {
+      const ang = t.ta + (this.rand() - 0.5) * 0.07, side = p.mods.twin ? (k % 2 ? 0.12 : -0.12) : 0;
+      const x = t.x + Math.cos(ang) * 0.42 - Math.sin(ang) * side, y = t.y + Math.sin(ang) * 0.42 + Math.cos(ang) * side, sp = SPD_N * 1.75;
+      const b = { id: this.nid++, x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, b: 0, owner: t.id, team: t.team, dist: 0, age: 0, fast: true, mg: true, ghost: this.solidBAt(x, y), color: t.color };
+      this.bullets.push(b); t.recoil = 0.6; t.revealT = REVEAL_T;
+      this.events.push({ e: 'mg', x, y, a: ang, p: t.pIdx, hx: t.x, hy: t.y });
+    }
     shoot(t, ang, quiet) {
       const br = BARREL * (t.r / TANK_R);
       const tx = t.x + Math.cos(ang) * br, ty = t.y + Math.sin(ang) * br;
@@ -503,7 +525,7 @@
       t.a += clamp(d, -turn, turn);
       const rem = Math.abs(adiff(dir > 0 ? target : target + Math.PI, t.a));
       const f = rem < 0.3 ? 1 : Math.max(0, (Math.cos(rem) - 0.2) / 0.8);
-      const inMud = this.mud.size && !(t.T && t.T.fly) && this.mud.has(Math.floor(t.y) * W + Math.floor(t.x));
+      const inMud = this.mud.size && !flying(t) && this.mud.has(Math.floor(t.y) * W + Math.floor(t.x));
       const s = speed * Math.min(1, m) * f * dir * (inMud ? MUD_SLOW : 1) * (t.onWater ? RAFT_SLOW : 1);
       const ox = t.x, oy = t.y;
       t.x += Math.cos(t.a) * s * dt; t.y += Math.sin(t.a) * s * dt;
@@ -515,7 +537,7 @@
     }
     collideWalls(t) {
       const r = t.r || TANK_R;
-      if (this.gondolas && this.gondolas.length && !(t.T && t.T.fly)) {
+      if (this.gondolas && this.gondolas.length && !flying(t)) {
         const g = this.gondolaAt(t.x, t.y);
         if (g && g.wait <= 0) { t.x = clamp(t.x, g.x + r, g.x + g.w - r); t.y = clamp(t.y, g.y + r, g.y + g.h - r); return; }
       }
@@ -564,6 +586,7 @@
       const sx = Math.sign(ux), sy = Math.sign(uy);
       let bx = false, by = false;
       b.hit = null;
+      if (b.ghost) { b.x = nx; b.y = ny; b.dist += dist; if (!this.solidBAt(nx, ny)) b.ghost = false; return null; } // aus der Luft abgefeuert, über der Mauer
       if (sx && this.solidBAt(nx + sx * BULLET_R, b.y)) { bx = true; b.hit = [nx + sx * BULLET_R, b.y]; }
       if (sy && this.solidBAt(b.x, ny + sy * BULLET_R)) { by = true; b.hit = b.hit || [b.x, ny + sy * BULLET_R]; }
       if (!bx && !by && sx && sy && this.solidBAt(nx + sx * BULLET_R, ny + sy * BULLET_R)) { bx = by = true; b.hit = [nx + sx * BULLET_R, ny + sy * BULLET_R]; }
@@ -716,6 +739,7 @@
         if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < MINE_BLAST + t.r * 0.4) {
           const own = this.tanks.find((o) => o.id === m.owner);
           if (!this.opts.friendlyFire && t.team === 'p' && own && own.team === 'p') continue;
+          if (m.bomb && flying(t)) continue; // eigene Bomben treffen nur den Boden
           this.kill(t, m.owner, 'mine');
         }
       }
@@ -747,11 +771,12 @@
         if ((!t || !t.alive) && p.charging) { p.charging = false; p.charge = 0; }
         if (t && t.shieldHit) t.shieldHit = Math.max(0, t.shieldHit - dt * 2);
         if (t && t.guardT > 0) { t.guardT -= dt; if (t.guardT <= 0) { t.guardT = 0; this.events.push({ e: 'guardend', p: p.idx }); } }
+        if (p.burst) { if (!t || !t.alive) p.burst = null; else { p.burst.t -= dt; while (p.burst && p.burst.t <= 0) { this.mgRound(t, p, p.burst.n); p.burst.n--; p.burst.t += 0.065; if (p.burst.n <= 0) p.burst = null; } } }
         if (t && t.alive) {
           t.cd = Math.max(0, t.cd - dt);
           if (t.revealT > 0) t.revealT -= dt;
           t.camo = !this.mice && this.grass.size > 0 && this.grass.has(Math.floor(t.y) * W + Math.floor(t.x)) && !(t.revealT > 0);
-          t.onWater = this.raft && this.cell(Math.floor(t.x), Math.floor(t.y)) === '~';
+          t.onWater = this.raft && !t.heli && this.cell(Math.floor(t.x), Math.floor(t.y)) === '~';
           this.drive(t, p.input.mx, p.input.my, t.speed * (p.charging ? 0.45 : 1), dt);
           if (t.onWater && (this.current[0] || this.current[1])) { t.x += this.current[0] * dt; t.y += this.current[1] * dt; this.collideWalls(t); t.drift = 1; } else t.drift = 0; // Strömung
           // Turm dreht weich zur (unterstützten) Zielrichtung
@@ -820,7 +845,7 @@
       if (this.blaze && this.time > this.blaze.start) {
         if (!this.blaze.on) { this.blaze.on = true; this.events.push({ e: 'fire' }); }
         this.blaze.x = Math.min(W + 1, this.blaze.x + this.blaze.speed * dt);
-        for (const t of this.tanks) if (t.alive && !(t.T && t.T.fly) && t.x < this.blaze.x - 0.15) this.kill(t, null, 'fire');
+        for (const t of this.tanks) if (t.alive && !flying(t) && t.x < this.blaze.x - 0.15) this.kill(t, null, 'fire');
         for (const b of this.bullets) if (b.x < this.blaze.x - 0.3) b.dead = true;
         const fx = Math.floor(this.blaze.x - 0.5);
         if (fx >= 0 && fx < W) for (let y = 0; y < H; y++) { const k = this.grid[y * W + fx]; if (k === 'w' || k === 'b') { this.grid[y * W + fx] = '.'; this.events.push({ e: 'wallbreak', x: fx + 0.5, y: y + 0.5, burn: true }); } if (k === 'x') this.queueBarrel(fx, y, null); }
@@ -890,7 +915,14 @@
                   continue;
                 }
               }
-              b.dead = true; this.kill(t, b.owner, b.bounced ? 'bounce' : 'bullet'); break;
+              b.dead = true;
+              if (b.mg) { // MG-Kugel: erst die dritte zählt als Treffer
+                if (this.time - (t.mgT || 0) > 1.4) t.mgAcc = 0;
+                t.mgT = this.time; t.mgAcc = (t.mgAcc || 0) + 1;
+                if (t.mgAcc < 3) { t.hurt = Math.max(t.hurt || 0, 0.35); this.events.push({ e: 'mghit', x: b.x, y: b.y }); break; }
+                t.mgAcc = 0;
+              }
+              this.kill(t, b.owner, b.bounced ? 'bounce' : 'bullet'); break;
             }
           }
           if (b.dead) break;
@@ -923,7 +955,7 @@
         if (m.t >= MINE_FUSE) { this.explodeMine(m); continue; }
         if (m.t > MINE_ARM) {
           for (const t of this.tanks) {
-            if (t.alive && t.team !== m.team && !(t.T && t.T.fly) && Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER + t.r) { m.trig = 0.18; this.events.push({ e: 'armed', x: m.x, y: m.y }); break; }
+            if (t.alive && t.team !== m.team && !flying(t) && Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER + t.r) { m.trig = 0.18; this.events.push({ e: 'armed', x: m.x, y: m.y }); break; }
           }
         }
       }
@@ -958,7 +990,7 @@
       }
       if (s.kind === 'net') { const d = this.deer; if (d && d.st !== 'happy' && Math.hypot(d.x - x, d.y - y) < NET_R) { d.st = 'net'; d.net = NET_HP; d.t = 0; this.events.push({ e: 'netted', x: d.x, y: d.y }); } else this.events.push({ e: 'netmiss', x, y }); return; }
       this.events.push({ e: 'shellboom', x, y, r });
-      for (const t of this.tanks) if (t.alive && !(t.T && t.T.fly) && Math.hypot(t.x - x, t.y - y) < r + t.r * 0.4 && (t.team === 'p' || s.team === 'p')) this.kill(t, s.owner, 'shell');
+      for (const t of this.tanks) if (t.alive && !flying(t) && Math.hypot(t.x - x, t.y - y) < r + t.r * 0.4 && (t.team === 'p' || s.team === 'p')) this.kill(t, s.owner, 'shell');
       const rr = Math.ceil(r);
       for (let ty = Math.floor(y) - rr; ty <= Math.floor(y) + rr; ty++) for (let tx = Math.floor(x) - rr; tx <= Math.floor(x) + rr; tx++) {
         if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) >= r + 0.3) continue;
@@ -1327,7 +1359,7 @@
         const tx = Math.floor(b.x), ty = Math.floor(b.y + b.r * 0.7);
         if (this.breakable(tx, ty)) { this.hitWall(tx + 0.5, ty + 0.5, null); if (this.breakable(tx, ty)) this.hitWall(tx + 0.5, ty + 0.5, null); b.gone = true; }
         else if (this.solidB(tx, ty) || this.cell(tx, ty) === '~' || ty >= H - 1) b.gone = true;
-        for (const t of this.tanks) if (!b.gone && t.alive && !(t.T && t.T.fly) && Math.hypot(t.x - b.x, t.y - b.y) < b.r + t.r * 0.85) { this.kill(t, null, 'aval'); b.gone = true; }
+        for (const t of this.tanks) if (!b.gone && t.alive && !flying(t) && Math.hypot(t.x - b.x, t.y - b.y) < b.r + t.r * 0.85) { this.kill(t, null, 'aval'); b.gone = true; }
         for (const u of this.bullets) if (!b.gone && !u.dead && Math.hypot(u.x - b.x, u.y - b.y) < b.r + BULLET_R) { u.dead = true; b.gone = true; }
         if (b.gone) this.events.push({ e: 'snowpuff', x: b.x, y: b.y, r: b.r });
       }
@@ -1340,7 +1372,7 @@
         const tgt = g.dir > 0 ? g.x1 : g.x0, ox = g.x;
         g.x += clamp(tgt - g.x, -g.sp * dt, g.sp * dt);
         const dx = g.x - ox;
-        for (const t of this.tanks) if (t.alive && !(t.T && t.T.fly) && t.x > ox && t.x < ox + g.w && t.y > g.y && t.y < g.y + g.h) t.x += dx;
+        for (const t of this.tanks) if (t.alive && !flying(t) && t.x > ox && t.x < ox + g.w && t.y > g.y && t.y < g.y + g.h) t.x += dx;
         for (const m of this.mines) if (m.x > ox && m.x < ox + g.w && m.y > g.y && m.y < g.y + g.h) m.x += dx;
         if (Math.abs(g.x - tgt) < 1e-4) { g.x = tgt; g.dir = -g.dir; g.wait = g.waitMax; this.events.push({ e: 'gondolastop', x: g.x + g.w / 2, y: g.y + g.h / 2 }); }
         void was;
@@ -1404,6 +1436,7 @@
     }
     // Fluss: Spielerpanzer werden auf dem Wasser zu Flößen; der Raddampfer bleibt im Wasser
     blockFor(t, tx, ty) {
+      if (t.heli) return tx <= 0 || ty <= 0 || tx >= W - 1 || ty >= H - 1;
       const c = this.cell(tx, ty);
       if (t.T && t.T.boat) return c !== '~';
       if (c === '~' && this.raft && t.team === 'p' && !t.mouse) return false;
@@ -1437,11 +1470,64 @@
       }
       return null;
     }
+    // freie Sichtlinie (nur Mauern/Kisten blockieren, Wasser nicht)
+    los(ax, ay, bx, by) {
+      const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.2);
+      for (let i = 1; i < n; i++) { const k = i / n; if (this.solidBAt(ax + (bx - ax) * k, ay + (by - ay) * k)) return false; }
+      return true;
+    }
+    seenBy(x, y) { return this.tanks.find((p) => p.team === 'p' && p.alive && !p.mouse && this.los(p.x, p.y, x, y)) || null; }
+    // Lauerer: Deckung suchen -> warten -> kurz hervorkommen und schießen -> zurück. Flankiert = Deckung verloren, er flieht schnell.
+    coverTick(t, dt) {
+      const ai = t.ai;
+      if (!ai.cv) { ai.cv = 'seek'; ai.cvT = 0; ai.hold = false; }
+      ai.cvT -= dt; ai.boostT = Math.max(0, (ai.boostT || 0) - dt);
+      if (ai.cv === 'hide' && ai.hold) {
+        const spot = this.seenBy(t.x, t.y), pl = this.nearestPlayer(t);
+        if ((spot && ai.cvT < ai.hideFor - 0.35) || (pl && Math.hypot(pl.x - t.x, pl.y - t.y) < 1.8)) {
+          ai.cv = 'seek'; ai.hold = false; ai.path = null; ai.repath = 0; ai.boostT = 1.7; ai.threat = (spot || pl).id;
+          this.events.push({ e: 'alarm', x: t.x, y: t.y, id: t.id }); t.surprise = 1.2;
+        } else if (ai.cvT <= 0) { ai.cv = 'peek'; ai.hold = false; ai.path = null; ai.repath = 0; ai.cvT = 3; }
+      } else if (ai.cv === 'peek') {
+        if (ai.hold && ai.cvT <= 0) { ai.cv = 'seek'; ai.hold = false; ai.path = null; ai.repath = 0; }
+        if (!ai.hold && ai.cvT <= 0) { ai.cv = 'seek'; ai.path = null; ai.repath = 0; }
+      }
+      if (t.surprise) t.surprise = Math.max(0, t.surprise - dt);
+    }
+    coverArrived(t) {
+      const ai = t.ai;
+      if (ai.cv === 'seek') { ai.cv = 'hide'; ai.hold = true; ai.hideFor = ai.cvT = this.r(1.3, 2.4) * this.D.cd; }
+      else if (ai.cv === 'peek') { ai.hold = true; ai.cvT = this.r(1.3, 1.9); }
+    }
     pickGoal(t) {
       const T = t.T, ai = t.ai;
       const tx = Math.floor(t.x), ty = Math.floor(t.y);
       const pl = this.nearestPlayer(t);
       let fn;
+      if (T.wander === 'cover' && pl) {
+        const ps = this.tanks.filter((p) => p.team === 'p' && p.alive && !p.mouse), nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const th = ai.threat != null && ai.boostT > 0 ? this.tanks.find((p) => p.id === ai.threat) || pl : pl;
+        if (ai.cv === 'peek') { // ein Feld daneben, von dem aus man schießen kann
+          ai.path = this.bfs(tx, ty, (x, y) => this.los(x + 0.5, y + 0.5, pl.x, pl.y), 30);
+          if (!ai.path) { ai.cv = 'seek'; }
+          else { ai.repath = 9; return; }
+        }
+        ai.path = this.bfs(tx, ty, (x, y) => {
+          const cx = x + 0.5, cy = y + 0.5, d = Math.hypot(cx - th.x, cy - th.y);
+          if (d < 2.6 || d > 9) return false;
+          if (ps.some((p) => this.los(p.x, p.y, cx, cy))) return false; // muss verdeckt sein
+          return nb.some(([dx, dy]) => this.walkable(x + dx, y + dy) && this.los(x + dx + 0.5, y + dy + 0.5, th.x, th.y)); // daneben gibt es eine Schussposition
+        }, 500);
+        if (ai.path) { ai.repath = 9; return; }
+        ai.cv = 'seek'; // keine Deckung auf der Karte: wie ein Jäger
+      }
+      if (T.wander === 'flank' && pl) { // in den Rücken des Spielers schleichen (gegenüber seinem Turm)
+        const back = pl.ta + Math.PI, want = this.r(3, 5);
+        fn = (x, y) => { const dx = x + 0.5 - pl.x, dy = y + 0.5 - pl.y, d = Math.hypot(dx, dy); return Math.abs(d - want) < 0.9 && Math.abs(adiff(Math.atan2(dy, dx), back)) < 1.0 && this.rand() < 0.5; };
+        ai.path = this.bfs(tx, ty, fn, 600) || this.bfs(tx, ty, (x, y) => Math.abs(Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y) - want) < 0.8 && this.rand() < 0.3, 400) || this.bfs(tx, ty, (x, y) => this.rand() < 0.1, 60);
+        ai.repath = this.r(1.2, 2.0);
+        return;
+      }
       if (T.shade && pl) { // Schattenschleicher will direkt hin
         fn = (x, y) => Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y) < 0.9;
       } else if (T.wander === 'hunt' && pl) {
@@ -1531,12 +1617,14 @@
           [mx, my] = dg;
           ai.path = null; ai.repath = Math.min(ai.repath, 0.4);
         } else {
-          if (!ai.path || !ai.path.length || ai.repath <= 0) this.pickGoal(t);
-          const path = ai.path;
+          const cover = T.wander === 'cover';
+          if (cover) this.coverTick(t, dt);
+          if (!(cover && ai.hold) && (!ai.path || !ai.path.length || ai.repath <= 0)) this.pickGoal(t);
+          const path = cover && ai.hold ? null : ai.path;
           if (path && path.length) {
             const [wx, wy] = path[0];
             mx = wx - t.x; my = wy - t.y;
-            if (Math.hypot(mx, my) < 0.22) path.shift();
+            if (Math.hypot(mx, my) < 0.22) { path.shift(); if (cover && !path.length) this.coverArrived(t); }
           }
           if (dg) { mx += dg[0] * 0.5; my += dg[1] * 0.5; }
         }
@@ -1554,7 +1642,7 @@
         }
         const len = Math.hypot(mx, my);
         if (len > 0.01) { mx /= len; my /= len; }
-        this.drive(t, mx, my, t.speed, dt);
+        this.drive(t, mx, my, t.speed * (ai.boostT > 0 ? 1.4 : 1), dt);
         // festgefahren?
         ai.stuckT += dt;
         if (ai.stuckT > 1.2) {

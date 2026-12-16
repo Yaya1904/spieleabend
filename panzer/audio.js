@@ -117,6 +117,34 @@ window.TankAudio = (() => {
     eng.mot.frequency.setTargetAtTime(44 + pitch * 30, t, 0.1);
     eng.f.frequency.setTargetAtTime(320 + pitch * 260, t, 0.1);
   }
+  // ---------- Helikopter: Rotor-Wummern (eigener Klang) ----------
+  let rot = null;
+  function rotor(n, move) {
+    if (!ctx) return;
+    if (!rot) {
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(sfxBus);
+      // Blattschlag: tiefes Rauschen, rhythmisch zerhackt (Rechteck-LFO), dazu ein Bass-Puls im gleichen Takt
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 1.2;
+      const chop = ctx.createGain(); chop.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 12.5;
+      const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(chop.gain);
+      const off = ctx.createConstantSource ? ctx.createConstantSource() : null; if (off) { off.offset.value = 0.5; off.connect(chop.gain); off.start(); }
+      src.connect(lp); lp.connect(chop); chop.connect(out);
+      const thump = ctx.createOscillator(); thump.type = 'sine'; thump.frequency.value = 50;
+      const tg = ctx.createGain(); tg.gain.value = 0; const tl = ctx.createGain(); tl.gain.value = 0.35; lfo.connect(tl); tl.connect(tg.gain);
+      thump.connect(tg); tg.connect(out);
+      // Turbine: leises, hohes Pfeifen
+      const tur = ctx.createOscillator(); tur.type = 'triangle'; tur.frequency.value = 1180; const tug = ctx.createGain(); tug.gain.value = 0.025; tur.connect(tug); tug.connect(out);
+      src.start(); lfo.start(); thump.start(); tur.start();
+      rot = { out, lfo, lp, tur };
+    }
+    const t = ctx.currentTime;
+    rot.out.gain.setTargetAtTime(n > 0 ? Math.min(0.5, 0.3 + 0.1 * n) : 0, t, n > 0 ? 0.25 : 0.4);
+    rot.lfo.frequency.setTargetAtTime(12 + (move || 0) * 3, t, 0.3);
+    rot.lp.frequency.setTargetAtTime(480 + (move || 0) * 260, t, 0.3);
+    rot.tur.frequency.setTargetAtTime(1150 + (move || 0) * 120, t, 0.3);
+  }
   // ---------- Rakete: Ladeton und Fluggeräusch (Dauertöne) ----------
   let mis = null;
   function missile(n, charge) {
@@ -128,8 +156,8 @@ window.TankAudio = (() => {
       const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.9;
       const fg = ctx.createGain(); fg.gain.value = 0; src.connect(f); f.connect(fg); fg.connect(out);
-      const rum = ctx.createOscillator(); rum.type = 'sawtooth'; rum.frequency.value = 70;
-      const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 220;
+      const rum = ctx.createOscillator(); rum.type = 'sawtooth'; rum.frequency.value = 46;
+      const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 170;
       const rg = ctx.createGain(); rg.gain.value = 0; rum.connect(rl); rl.connect(rg); rg.connect(out);
       // Ladeton: zwei leicht verstimmte Töne, die steigen
       const c1 = ctx.createOscillator(), c2 = ctx.createOscillator(); c1.type = 'triangle'; c2.type = 'sawtooth';
@@ -144,7 +172,7 @@ window.TankAudio = (() => {
     mis.fg.gain.setTargetAtTime(fly ? 0.32 : 0, t, 0.08);
     mis.rg.gain.setTargetAtTime(fly ? 0.18 : 0, t, 0.08);
     mis.f.frequency.setTargetAtTime(fly ? 700 + 500 * Math.sin(t * 7) : 900, t, 0.05);
-    mis.rum.frequency.setTargetAtTime(fly ? 62 + 10 * Math.sin(t * 5) : 60, t, 0.05);
+    mis.rum.frequency.setTargetAtTime(fly ? 44 + 7 * Math.sin(t * 5) : 42, t, 0.05);
     const ch = charge > 0;
     mis.cg.gain.setTargetAtTime(ch ? 0.05 + charge * 0.08 : 0, t, 0.03);
     mis.tg.gain.setTargetAtTime(ch ? 0.02 + charge * 0.04 : 0, t, 0.03);
@@ -191,28 +219,53 @@ window.TankAudio = (() => {
       [65.4, 98, 130.8, 196, 246.9, 329.6].forEach((f, i) => { tone(f, 4.2 - i * 0.2, { vol: 0.06, type: 'triangle', at: 0.6 + i * 0.25, attack: 1.2 }); tone(f * 1.006, 4 - i * 0.2, { vol: 0.04, type: 'sawtooth', at: 0.6 + i * 0.25, attack: 1.5 }); });
     },
     shot() {
+      // Blaster-Schuss (eigener Klang): schneller Abwärts-Sweep zweier verstimmter Sägezähne durch ein Resonanzfilter, dazu ein tiefer Stoß
       const now = ctx.currentTime; if (now - lastShot < 0.03) return; lastShot = now;
-      noise(0.11, { filter: 'bandpass', freq: 1800, to: 500, q: 1.0, vol: 0.5 });
-      tone(420, 0.09, { to: 90, vol: 0.4, type: 'sine' });
-      tone(160, 0.14, { to: 55, vol: 0.35, type: 'sine' });
-      tone(1500, 0.03, { to: 700, vol: 0.08, type: 'square' });
+      const v = 0.92 + Math.random() * 0.16, t0 = now, out = jBus || sfxBus;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 7; f.frequency.setValueAtTime(3200 * v, t0); f.frequency.exponentialRampToValueAtTime(420, t0 + 0.17);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.42, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      [0, 11].forEach((det) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det * 10; o.frequency.setValueAtTime(1500 * v, t0); o.frequency.exponentialRampToValueAtTime(140, t0 + 0.18); o.connect(f); o.start(t0); o.stop(t0 + 0.22); });
+      f.connect(g); g.connect(out);
+      tone(120 * v, 0.16, { to: 38, vol: 0.5, type: 'sine' });
+      noise(0.035, { filter: 'highpass', freq: 2500, vol: 0.14 });
     },
+    mg() {
+      // MG-Feuerstoß: harter, trockener Knall mit metallischem Klick (je Kugel)
+      tone(170 + Math.random() * 30, 0.07, { to: 60, vol: 0.4, type: 'sine' });
+      noise(0.06, { filter: 'bandpass', freq: 2600 + Math.random() * 600, q: 1.4, vol: 0.32 });
+      tone(3200, 0.015, { vol: 0.05, type: 'square' });
+    },
+    mghit() { noise(0.04, { filter: 'highpass', freq: 3500, vol: 0.12 }); tone(1800 + Math.random() * 400, 0.03, { vol: 0.05, type: 'triangle' }); },
+    casing() { const f = 4200 + Math.random() * 1500; tone(f, 0.05, { vol: 0.025, type: 'sine' }); tone(f * 1.33, 0.04, { vol: 0.015, type: 'sine', at: 0.05 }); },
+    bombdrop() { tone(1900, 0.7, { to: 500, vol: 0.06, type: 'sine' }); noise(0.15, { filter: 'lowpass', freq: 600, vol: 0.15 }); },
     rocket() {
-      noise(0.32, { filter: 'highpass', freq: 900, to: 3000, vol: 0.22, attack: 0.02 });
-      tone(220, 0.14, { to: 80, vol: 0.3 });
+      // Raketenstart: tiefer Druckstoß und aufsteigendes Fauchen
+      tone(95, 0.55, { to: 34, vol: 0.6, attack: 0.01 }); tone(48, 0.8, { to: 26, vol: 0.45, attack: 0.02 });
+      noise(0.6, { filter: 'lowpass', freq: 260, to: 2600, q: 1.5, vol: 0.35, attack: 0.03 });
+      noise(0.25, { filter: 'highpass', freq: 3500, vol: 0.1, at: 0.02 });
     },
     bounce() { const f = 1900 + Math.random() * 300; tone(f, 0.09, { to: f * 0.7, vol: 0.18, type: 'triangle' }); tone(f * 1.5, 0.06, { vol: 0.07, type: 'sine' }); noise(0.03, { filter: 'highpass', freq: 4000, vol: 0.08 }); },
     fizzle() { noise(0.12, { filter: 'bandpass', freq: 2500, vol: 0.12 }); },
     clash() { tone(2400, 0.08, { to: 1600, vol: 0.12, type: 'triangle' }); tone(3100, 0.06, { vol: 0.06, type: 'sine', at: 0.02 }); noise(0.1, { filter: 'highpass', freq: 2000, vol: 0.12 }); },
     boom() {
-      noise(0.9, { freq: 1400, to: 90, vol: 0.6, q: 0.5 });
-      tone(110, 0.6, { to: 30, vol: 0.5 });
-      tone(2200, 0.05, { vol: 0.08, type: 'square', to: 800 });
+      // Panzer verpufft: satter, tiefer Knall mit Nachgrollen
+      noise(1.1, { freq: 2200, to: 70, vol: 0.65, q: 0.6 });
+      tone(95, 0.9, { to: 24, vol: 0.65, attack: 0.005 }); tone(52, 1.3, { to: 22, vol: 0.4, attack: 0.02 });
+      noise(0.9, { filter: 'bandpass', freq: 380, to: 120, q: 1.2, vol: 0.25, at: 0.12, attack: 0.08, bus: jBus || sfxBus });
+      tone(1900, 0.06, { vol: 0.06, type: 'square', to: 700 });
     },
     blast() {
-      noise(1.3, { freq: 1800, to: 60, vol: 0.7, q: 0.4 });
-      tone(80, 0.9, { to: 25, vol: 0.6 });
-      noise(0.3, { filter: 'highpass', freq: 3000, vol: 0.15, at: 0.02 });
+      // große Detonation (Mine, Rakete, Fass): kurzes Ansaugen, dann ein metallisch singender Tiefton-Schlag mit langem Nachhall
+      const t0 = ctx.currentTime, out = jBus || sfxBus;
+      noise(0.12, { filter: 'bandpass', freq: 600, to: 3000, q: 2, vol: 0.12, attack: 0.1 });
+      noise(1.6, { freq: 2600, to: 50, vol: 0.75, q: 0.5, at: 0.11 });
+      tone(78, 1.4, { to: 21, vol: 0.75, at: 0.11, attack: 0.004 });
+      [55, 87.3, 138.6, 220.4, 349].forEach((fq, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(fq, t0 + 0.11); o.frequency.exponentialRampToValueAtTime(fq * 0.82, t0 + 2.2);
+        g.gain.setValueAtTime(0.0001, t0 + 0.11); g.gain.exponentialRampToValueAtTime(0.16 / (1 + i * 0.5), t0 + 0.13); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3 - i * 0.2);
+        o.connect(g); g.connect(out); o.start(t0 + 0.11); o.stop(t0 + 2.4);
+      });
+      noise(0.35, { filter: 'highpass', freq: 3200, vol: 0.14, at: 0.12 });
     },
     mine() { tone(620, 0.04, { type: 'square', vol: 0.08 }); tone(880, 0.08, { type: 'triangle', vol: 0.12, at: 0.05 }); tone(1320, 0.1, { type: 'triangle', vol: 0.1, at: 0.11 }); },
     armed() { tone(1500, 0.06, { type: 'square', vol: 0.09 }); tone(1500, 0.06, { type: 'square', vol: 0.09, at: 0.09 }); },
@@ -255,6 +308,25 @@ window.TankAudio = (() => {
     squeak() { const f = 2300 + Math.random() * 700; tone(f, 0.09, { to: f * 1.35, type: 'sine', vol: 0.09 }); tone(f * 1.3, 0.07, { to: f * 1.05, type: 'sine', vol: 0.07, at: 0.08 }); },
     cheese() { const f = 1500 + Math.random() * 300; tone(f, 0.06, { to: f * 1.6, type: 'sine', vol: 0.1 }); tone(f * 2, 0.08, { type: 'triangle', vol: 0.04, at: 0.04 }); },
     cheesebig() { [79, 84, 88, 91].forEach((m, i) => tone(n(m + 12), 0.18, { type: 'sine', vol: 0.11, at: i * 0.06 })); fx.squeak(); },
+    // Werkstatt: jede Ausbaurichtung klingt anders (eigene Klänge, morgen ggf. durch Aufnahmen ersetzt)
+    reload() { // Munition: Magazin rastet ein, Verschluss wird durchgeladen
+      noise(0.05, { filter: 'bandpass', freq: 2400, q: 3, vol: 0.35 }); tone(180, 0.06, { to: 90, vol: 0.3 });
+      noise(0.05, { filter: 'bandpass', freq: 3200, q: 4, vol: 0.3, at: 0.16 }); noise(0.07, { filter: 'bandpass', freq: 1700, q: 3, vol: 0.35, at: 0.24 }); tone(140, 0.08, { to: 70, vol: 0.3, at: 0.24 });
+    },
+    armor() { // Panzerung: Schuss prallt singend von der Platte ab
+      noise(0.03, { filter: 'highpass', freq: 3000, vol: 0.3 }); tone(160, 0.12, { to: 70, vol: 0.35 });
+      tone(3400, 0.55, { to: 2300, vol: 0.12, type: 'sine', at: 0.01 }); tone(5100, 0.35, { to: 4200, vol: 0.05, type: 'sine', at: 0.01 });
+    },
+    rev() { tone(70, 0.6, { to: 190, vol: 0.25, type: 'sawtooth', attack: 0.05 }); noise(0.6, { filter: 'bandpass', freq: 300, to: 900, q: 2, vol: 0.18, attack: 0.05 }); },
+    lockon() { [0, 0.09, 0.18].forEach((at, k) => tone(1400 + k * 300, 0.06, { vol: 0.08, type: 'square', at })); tone(2600, 0.25, { vol: 0.07, type: 'sine', at: 0.3 }); noise(0.4, { filter: 'highpass', freq: 1500, to: 5000, vol: 0.12, at: 0.3, attack: 0.1 }); },
+    clunk() { tone(110, 0.15, { to: 60, vol: 0.4 }); noise(0.08, { filter: 'lowpass', freq: 900, vol: 0.3 }); tone(1300, 0.06, { vol: 0.06, type: 'square', at: 0.18 }); tone(1300, 0.06, { vol: 0.06, type: 'square', at: 0.3 }); },
+    charge() { tone(300, 0.5, { to: 2400, vol: 0.08, type: 'sawtooth', attack: 0.05 }); tone(2400, 0.2, { vol: 0.07, type: 'sine', at: 0.5 }); },
+    spinup() { tone(30, 1.2, { to: 90, vol: 0.3, type: 'sawtooth', attack: 0.2 }); [0, 0.25, 0.45, 0.6, 0.72, 0.82, 0.9, 0.97].forEach((at) => noise(0.05, { filter: 'lowpass', freq: 500, vol: 0.25, at })); },
+    rankup() { // Stufe voll: kurzer militärischer Wirbel + Akkord
+      [0, 0.05, 0.1, 0.15, 0.2].forEach((at) => noise(0.04, { filter: 'bandpass', freq: 1800, q: 1, vol: 0.18, at }));
+      [60, 64, 67, 72].forEach((m) => tone(n(m), 0.9, { type: 'sawtooth', vol: 0.05, at: 0.26, attack: 0.02 })); tone(n(36), 0.9, { vol: 0.3, at: 0.26 });
+    },
+    pauseon() { tone(520, 0.12, { to: 260, vol: 0.12, type: 'triangle' }); tone(130, 0.25, { vol: 0.2, at: 0.02 }); },
     buy() { [84, 91].forEach((m, i) => tone(n(m + 12), 0.2, { type: 'triangle', vol: 0.12, at: i * 0.07 })); noise(0.12, { filter: 'highpass', freq: 6000, vol: 0.08, at: 0.12 }); setTimeout(() => fx.squeak(), 180); },
     patter() { noise(0.025, { filter: 'bandpass', freq: 3200 + Math.random() * 900, q: 2, vol: 0.07 }); },
     alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
@@ -272,6 +344,7 @@ window.TankAudio = (() => {
     croak() { tone(110, 0.16, { to: 85, type: 'sawtooth', vol: 0.09 }); tone(105, 0.14, { to: 80, type: 'sawtooth', vol: 0.08, at: 0.2 }); },
     pumpdown() { tone(180, 0.9, { to: 40, type: 'sawtooth', vol: 0.16 }); noise(0.6, { filter: 'lowpass', freq: 900, to: 150, vol: 0.25 }); },
     pumpup() { tone(60, 0.8, { to: 240, type: 'sawtooth', vol: 0.12 }); tone(120, 0.8, { to: 480, type: 'triangle', vol: 0.08 }); },
+    spotted() { tone(520, 0.07, { to: 780, type: 'triangle', vol: 0.11 }); tone(780, 0.1, { to: 1180, type: 'triangle', vol: 0.1, at: 0.08 }); noise(0.18, { filter: 'bandpass', freq: 900, q: 1.2, vol: 0.12, at: 0.05 }); },
     nope() { tone(420, 0.09, { to: 300, type: 'triangle', vol: 0.12 }); tone(330, 0.12, { to: 240, type: 'triangle', vol: 0.12, at: 0.1 }); },
     charge() { tone(330, 0.12, { to: 520, type: 'triangle', vol: 0.12 }); },
     chargeoff() { tone(520, 0.15, { to: 200, type: 'triangle', vol: 0.1 }); },
@@ -666,6 +739,10 @@ window.TankAudio = (() => {
     enter() { fx.enter(); H('timp_2', 0, 0.7); H('bd_1', 0, 0.75); J('tuba', 31, 0.02, 2.6, 0.55); J('tuba', 24, 0.02, 3.2, 0.5); J('horn', 43, 0.12, 2.4, 0.22); J('horn', 50, 0.2, 2.2, 0.14); },
     boot() { fx.boot(); [76, 79, 83, 86, 88, 91].forEach((m, i) => { J('glock', m + 12, 2.6 + i * 0.09, 2.2, 0.32); J('harp', m - 12, 2.6 + i * 0.09, 2.2, 0.4); }); },
     select() { fx.select(); J('glock', 96, 0, 0.4, 0.15); },
+    reload() { fx.reload(); H('sn_1', 0, 0.12); },
+    armor() { fx.armor(); },
+    rankup() { H('roll_1', 0, 0.05, { to: 0.5, len: 0.3 }); [60, 64, 67, 72].forEach((m) => J('tpt', m, 0.3, 0.7, 0.35)); J('tuba', 36, 0.3, 0.7, 0.6); H('crash_2', 0.3, 0.35); H('bd_3', 0.3, 0.5); },
+    pauseon() { fx.pauseon(); J('horn', 55, 0, 0.5, 0.25); },
     upgrade() { [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { J('harp', m, i * 0.06, 0.9, 0.5); J('glock', m + 24, i * 0.06, 0.9, 0.2); }); [60, 64, 67].forEach((m) => J('horn', m, 0.45, 1.2, 0.35)); H('crash_2', 0.45, 0.35); },
   };
   // Brabbel-Stimmen (eigene Umsetzung): pro Silbe ein kurzer Ton mit Vokal-Formant
@@ -737,6 +814,7 @@ window.TankAudio = (() => {
   return {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
     missile(n, c) { try { missile(n, c); } catch (e) {} },
+    rotor(n, m) { try { rotor(n, m); } catch (e) {} },
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },

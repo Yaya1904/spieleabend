@@ -35,7 +35,7 @@
     const opts = [null, ...ST.COLLECT.filter((c) => c.kind === kind && COL.found.includes(c.id)).map((c) => c.id)];
     if (opts.length < 2) { A.play('nope'); return; }
     const eq = COL.equip[i] || (COL.equip[i] = {}), k = opts.indexOf(eq[kind] || null);
-    eq[kind] = opts[(k + 1) % opts.length]; saveCol(); A.play('select'); renderAll();
+    eq[kind] = opts[(k + 1) % opts.length]; saveCol(); S.shopBought = true; A.play('select'); renderAll();
   }
   function lookHtml(i) {
     const eq = COL.equip[i] || {}, nm = (id, none) => id ? `${colItem(id).icon} ${esc(colItem(id).name)}` : none;
@@ -130,7 +130,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'frostig', 'grimm', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'lauerer', 'wiesel', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'frostig', 'grimm', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -255,7 +255,7 @@
   }
   function drawInfoArt(cv) { // kleines Standbild aus der Story
     const c = cv.getContext('2d');
-    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) { try { const s = Cut3D.still('intro', 31.5, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); } }
+    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) { try { const s = Cut3D.still('intro', 42.2, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); } }
     try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
   }
@@ -291,7 +291,7 @@
     S.paused = false; game = null; S.phase = 'none'; pauseMenu.stack = [];
     $('overlay').innerHTML = ''; $('overlay').classList.add('hidden'); $('cut').classList.add('hidden');
     
-    A.stopMusic(); A.engine(0, 0); A.missile(0, 0); A.ambient(true);
+    A.stopMusic(); A.engine(0, 0); A.missile(0, 0); A.rotor(0, 0); A.ambient(true);
     showScreen('menu'); menu.open(mainPage());
   }
 
@@ -299,7 +299,7 @@
   const pauseMenu = new Menu(document.createElement('div'), null);
   function openPause() {
     if (game) game.players.forEach((gp, k) => { game.chargeMissile(k, false); game.setDrill(k, false); });
-    S.paused = true; A.play('beep');
+    S.paused = true; A.play('pauseon');
     pauseMenu.listEl = document.createElement('div');
     pauseMenu.open({ title: 'Pause', items: () => [
       { icon: '▶', label: 'Weiter', act: () => resume() },
@@ -316,7 +316,7 @@
   function playerOpts(lo, abil) {
     const story = S.mode === 'story';
     return S.players.map((p, i) => {
-      const plo = story ? ST.loadoutFor(S.room, p.shop).lo : null;
+      const plo = story ? ST.loadoutFor(S.room, p.shop, (S.players[1 - i] || {}).shop).lo : null;
       const eq = COL.equip[i] || {};
       return { name: p.name, hat: eq.hat || null, paint: eq.paint || null, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0,
         abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] };
@@ -339,7 +339,11 @@
     S.players.forEach((p) => { if (!p.stats) p.stats = newStats(); if (!p.perks) p.perks = []; });
     startCampaign(sv.level || 0, true, sv.lives);
   }
-  function beginLevel(L, theme, stage, lo, abil, song) {
+  function beginLevel(L, theme, stage, lo, abil, song, quiet) {
+    if (quiet) { // nur neu aufbauen (z. B. nach Einkauf in der Werkstatt), ohne Klang und Gespräche
+      game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', ultimate: S.mode === 'story', ult: S.ult || 0, players: playerOpts(lo || {}, abil) });
+      game.load(L); layout(); renderer.setGame(game, theme); renderAll(); return;
+    }
     S.paused = false; S.talk = null; $('talk').classList.add('hidden'); renderer.talker = undefined;
     game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', ultimate: S.mode === 'story', ult: S.ult || 0, players: playerOpts(lo || {}, abil) });
     game.load(L);
@@ -381,11 +385,14 @@
     if (!intro) A.ambient(false); showScreen('game');
     if (intro) playCut('intro'); else startRoom(room);
   }
-  function startRoom(r) {
+  function startRoom(r, quiet) {
     S.mode = 'story'; S.room = r;
     const R0 = ST.ROOMS[r], R = R0.secret && COL.found.includes(R0.secret) ? Object.assign({}, R0, { secret: null }) : R0, { lo, abil } = ST.loadoutFor(r);
-    beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug');
+    beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug', quiet);
+    if (quiet) return;
     saveStory();
+    // Reinfahren: die Panzer rollen von links ins Bild, während der Raum hereingleitet
+    if (S.arrived && game) { S.driveIn = { t: 0, list: game.players.map((p) => p.tank).filter(Boolean).map((t) => { const d = Math.max(0, Math.min(1.1, t.x - 1.45)); return { t, x0: t.x, d }; }) }; S.driveIn.list.forEach((q) => { q.t.x -= q.d; }); }
     S.talked = S.talked || {};
     const tk = ST.TALK[R.name];
     let wait = S.sliding ? 1250 : 500;
@@ -413,7 +420,7 @@
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
     A.ambient(false);
     if (S.cutWhich === 'intro') startRoom(0);
-    else if (S.cutWhich === 'cliff') openShop();
+    else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
   function cutTick(dt) {
@@ -428,7 +435,10 @@
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
-      if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(37.8)) A.play('drillon'); if (at(38.6)) A.play('respawn');
+      if (at(21.5)) A.play('summon'); if (at(30.22)) { A.play('shot'); } if (at(30.58)) A.play('mboom');
+      if (S.cutT > 46.6 && S.cutT < 48.7 && Math.floor(S.cutT / 0.11) !== Math.floor((S.cutT - dt) / 0.11)) A.play('patter'); // Mäusefüßchen
+      if (at(48.5) || at(49.0)) A.play('clunk'); if (at(49.0) || at(49.5) || at(49.85) || at(50.35)) A.play('squeak');
+      if (at(52.4)) A.play('drillon'); if (at(53.4)) A.play('respawn');
     } else if (cl) { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(0.2)) A.play('summon'); if (at(6.2)) A.play(S.cutVar === 'nacht' ? 'hoot' : S.cutVar === 'sumpf' ? 'croak' : S.cutVar === 'burg' ? 'thunder' : S.cutVar === 'berg' ? 'avwarn' : 'splash');
     } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) A.play('firework'); }
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
@@ -443,8 +453,24 @@
     if (S.phase === 'cut') { endCut(); return; }
     if (S.talk) { talkNext(); return; }
     if (S.phase === 'upgrade') { S.phase = 'none'; startRoom(S.room + 1); return; }
+    if (S.phase === 'intro' && S.ready === false && S.count >= 4) S.arrived = false;
     if (S.phase !== 'intro' || S.ready || S.paused) return;
     S.ready = true; S.phaseT = 0; A.play('beep'); renderAll();
+  }
+  // Nach einem Raum: Gespräch, Tagebuchseiten, Kapitel-Cliffhanger, dann flüssig in den nächsten Raum
+  function afterRoom(r) {
+    const tk = ST.TALK[ST.ROOMS[r].name];
+    S.talked = S.talked || {};
+    const after0 = () => { const cl = ST.ROOMS[r].cliff; if (cl && !S.talked[r + 'x']) { S.talked[r + 'x'] = 1; playCut('cliff', cl); } else goNext(r); };
+    const after = () => { const sn = (S.snips || []).splice(0); if (sn.length) { S.phase = 'talkend'; talk(sn.map((id) => ['n', colItem(id).text]), () => { if (S.room === r) after0(); }); } else after0(); };
+    if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) after(); }); }
+    else after();
+  }
+  function goNext(r, noSlide) {
+    S.pendingUp = ST.UPGRADES.find((u) => u.after === r) || null;
+    S.arrived = true; S.phase = 'none'; $('toasts').innerHTML = '';
+    if (noSlide) startRoom(r + 1); else slideTo(() => startRoom(r + 1));
+    if (S.pendingUp) setTimeout(() => A.play('upgrade'), 1300);
   }
   // Raumwechsel: Das alte Bild fährt nach links hinaus, der neue Raum kommt von rechts
   function slideTo(next) {
@@ -465,13 +491,13 @@
   // ---------- Käse-Werkstatt (nach jedem Raum): jeder Spieler kauft mit seinem Controller ----------
   function shopRows(i) {
     const p = S.players[i], lv = p.shop || (p.shop = {});
-    return ST.SHOP.filter((it) => ST.shopOk(it, lv, S.room + 1)).map((it) => {
+    return ST.SHOP.filter((it) => ST.shopOk(it, lv, S.room)).map((it) => {
       const n = lv[it.id] || 0, max = it.cost.length, cost = n < max ? it.cost[n] : null;
       return { it, n, max, cost, can: cost !== null && (p.wallet || 0) >= cost };
     });
   }
   function openShop() {
-    S.phase = 'shop'; S.phaseT = 0;
+    S.phase = 'shop'; S.phaseT = 0; S.shopBought = false;
     S.shop = S.players.map((p, i) => ({ i: 0, done: false, flash: 0, rows: shopRows(i).length }));
     // erste Auswahl: etwas Bezahlbares
     S.shop.forEach((sh, i) => { const r = shopRows(i), k = r.findIndex((x) => x.can); sh.i = k >= 0 ? k : r.length; });
@@ -492,23 +518,30 @@
     const r = rows[sh.i], p = S.players[i];
     if (!r.can) { A.play('nope'); sh.flash = Date.now(); renderAll(); return; }
     p.wallet -= r.cost; p.shop[r.it.id] = r.n + 1; sh.bought = r.it.id; sh.boughtAt = Date.now();
-    A.play('buy'); rumble(i, 0.3, 0.6, 140);
+    { const SND = { mag: 'reload', twin: 'reload', guard: 'armor', hull: 'armor', speed: 'rev', missile: 'lockon', homing: 'lockon', cluster: 'lockon', mines: 'clunk', bounce: 'armor', spec: 'charge', heli: 'spinup' };
+      A.play('buy'); setTimeout(() => A.play(SND[r.it.id] || 'select'), 120);
+      if (r.n + 1 === r.max) setTimeout(() => A.play('rankup'), 650); } // Stufe voll: Erfolgston
+    rumble(i, 0.3, 0.6, 140);
     if (r.it.id === 'hull' && r.n + 1 === 3) toast(`🤖 <b style="color:${pc(i)}">${esc(p.name)}</b> fährt jetzt einen <b>Kampfroboter</b>!`, 'perk');
-    S.room++; saveStory(); S.room--;
+    if (r.it.id === 'heli') toast(`🚁 <b style="color:${pc(i)}">${esc(p.name)}</b> fliegt jetzt einen <b>Helikopter</b>!`, 'perk');
+    S.shopBought = true; saveStory();
     renderAll();
   }
   function shopCheck() {
     if (!S.shop || !S.shop.every((sh, i) => sh.done || !online.has(S.players[i].pid) && i > 0)) return;
-    S.shop = null; S.phase = 'none';
-    const up = ST.UPGRADES.find((u) => u.after === S.room);
-    S.pendingUp = up || null;
-    slideTo(() => startRoom(S.room + 1));
-    if (up) setTimeout(() => A.play('upgrade'), 1300);
+    S.shop = null; S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = false;
+    if (S.shopBought) startRoom(S.room, true); // Einkäufe gelten sofort
+    A.play('select'); renderAll();
+  }
+  function combosHtml() {
+    if (S.players.length < 2) return '';
+    const a = S.players[0].shop || {}, b = S.players[1].shop || {}, on = ST.combosFor(a, b).map((c) => c.id);
+    return `<div class="combos"><div class="cb-h">Kombi-Boni <small>für beide, wenn sich eure Teile ergänzen</small></div>${ST.COMBOS.map((c) => `<div class="cb ${on.includes(c.id) ? 'on' : ''}"><span class="cb-i">${c.icon}</span><b>${esc(c.name)}</b><small>${on.includes(c.id) ? '✓ ' + esc(c.desc) : esc(c.need) + ' → ' + esc(c.desc)}</small></div>`).join('')}</div>`;
   }
   function shopHtml() {
     const cols = S.players.map((p, i) => {
       const sh = S.shop[i], rows = shopRows(i), lv = p.shop || {}, M = ST.MICE[i] || ST.MICE[0];
-      const hull = ST.HULL_NAMES[lv.hull || 0];
+      const hull = lv.heli ? 'Helikopter' : ST.HULL_NAMES[lv.hull || 0];
       const list = rows.map((r, k) => {
         const pips = Array.from({ length: r.max }, (_, q) => `<i class="${q < r.n ? 'on' : ''}"></i>`).join('');
         const price = r.cost === null ? '<span class="sh-max">MAX</span>' : `<span class="sh-cost ${r.can ? '' : 'no'}">🧀 ${r.cost}</span>`;
@@ -522,7 +555,7 @@
         <div class="sh-gain">+${g[0]} gesammelt · +${g[1]} Raum-Bonus</div>${lookHtml(i)}
         <div class="sh-list">${list}</div><div class="sh-desc ${sh.flash && Date.now() - sh.flash < 400 ? 'shake' : ''}">${desc}</div></div>`;
     }).join('');
-    return `<div class="card-ov shop"><div class="world">Raum ${S.room + 1} geschafft · nächster: ${esc((ST.ROOMS[S.room + 1] || {}).name || '')}</div><h1>🧀 Käse-Werkstatt</h1><div class="sh-cols n${S.players.length}">${cols}</div><div class="pm-help">${gk('ud')} ◀ ▶ Auswählen ${gk('x')} Kaufen · auf <b>Fertig</b> ${gk('x')} wenn ihr bereit seid</div></div>`;
+    return `<div class="card-ov shop"><div class="world">Vor Raum ${S.room + 1}: ${esc((ST.ROOMS[S.room] || {}).name || '')}</div><h1>🧀 Käse-Werkstatt</h1><div class="sh-cols n${S.players.length}">${cols}</div>${combosHtml()}<div class="pm-help">${gk('ud')} ◀ ▶ Auswählen ${gk('x')} Kaufen · auf <b>Fertig</b> ${gk('x')} wenn ihr bereit seid</div></div>`;
   }
   // ---------- Gespräche: Sprechblase rechts, Porträt, Schreibmaschine + Brabbel-Stimme ----------
   const WHO = {
@@ -609,6 +642,11 @@
   function phaseTick(dt) {
     if (S.paused) return;
     S.phaseT += dt;
+    if (S.driveIn) { // Reinfahren in den neuen Raum
+      const D = S.driveIn; D.t += dt; const k = Math.min(1, D.t / 1.25), e = 1 - Math.pow(1 - k, 2);
+      D.list.forEach((q) => { const nx = q.x0 - q.d * (1 - e); q.t.moving = (nx - q.t.x) / Math.max(dt, 1e-3); q.t.odo = (q.t.odo || 0) + (nx - q.t.x); q.t.x = nx; q.t.a = 0; });
+      if (k >= 1) { D.list.forEach((q) => { q.t.x = q.x0; q.t.moving = 0; }); S.driveIn = null; }
+    }
     if (S.phase === 'intro') {
       const c = !S.ready ? 4 : 3 - Math.floor(S.phaseT / 0.7);
       if (c !== S.count) {
@@ -622,16 +660,15 @@
       if (game.state === 'doom') { S.phase = 'doom'; S.phaseT = 0; A.stopMusic(); renderer.doomT = 0; renderAll(); }
       else if (game.state === 'lost' && game.caught) { if (game.endT > 1.1) caughtRetry(); }
       else if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
+    } else if (S.phase === 'exitdrive') {
+      // Raum geschafft: die Panzer fahren durch die offene Tür hinaus
+      if (game) game.players.forEach((p) => { const t = p.tank; if (t && t.alive) { const sp = 3.6 * Math.min(1, S.phaseT * 3); t.a = 0; t.x += sp * dt; t.moving = sp; t.odo = (t.odo || 0) + sp * dt; } });
+      if (S.phaseT > 0.9) { S.phase = 'none'; afterRoom(S.room); }
     } else if (S.phase === 'clear') {
       if (S.phaseT > (S.mode === 'story' ? 2.4 : 3.6)) {
         if (S.mode === 'story') {
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
-          const tk = ST.TALK[ST.ROOMS[S.room].name], r = S.room;
-          S.talked = S.talked || {};
-          const after0 = () => { const cl = ST.ROOMS[r].cliff; if (cl && !S.talked[r + 'x']) { S.talked[r + 'x'] = 1; playCut('cliff', cl); } else openShop(); };
-          const after = () => { const sn = (S.snips || []).splice(0); if (sn.length) { S.phase = 'talkend'; talk(sn.map((id) => ['n', colItem(id).text]), () => { if (S.room === r) after0(); }); } else after0(); };
-          if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) after(); }); }
-          else after();
+          S.phase = 'none'; afterRoom(S.room);
         } else if (S.level + 1 >= LEVELS.length) victory();
         else slideTo(() => startLevel(S.level + 1));
       }
@@ -644,7 +681,7 @@
       if (at(3.6)) {
         commitCheese(ST.CHEESE.room); const r = S.room; S.room++; saveStory(); S.room--;
         const tk = ST.TALK[ST.ROOMS[r].name];
-        talk(tk && tk.doom, () => { renderer.doomT = undefined; if (S.room === r) slideTo(() => startRoom(r + 1)); });
+        talk(tk && tk.doom, () => { renderer.doomT = undefined; if (S.room === r) goNext(r); });
       }
     } else if (S.phase === 'fail') {
       if (S.phaseT > 3.2) {
@@ -667,7 +704,7 @@
     S.lk = game ? game.players.map((gp) => gp.lk || 0) : []; S.ok = game ? game.otherKills || 0 : 0;
     if (S.mode === 'arcade' && game) game.players.forEach((gp, i) => { if (S.players[i]) { S.players[i].missiles = gp.missiles; S.players[i].guards = gp.guards; } });
     A.stopMusic(); A.play('won');
-    S.phase = 'clear'; S.phaseT = 0;
+    S.phase = S.mode === 'story' && !ST.ROOMS[S.room].boss && !ST.ROOMS[S.room].midboss && game && game.mode === 'exit' ? 'exitdrive' : 'clear'; S.phaseT = 0;
     if (S.mode === 'story') {
       S.extra = false;
       commitCheese(ST.ROOMS[S.room].boss || ST.ROOMS[S.room].midboss ? ST.CHEESE.boss : ST.CHEESE.room);
@@ -820,13 +857,16 @@
       const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : L.midboss ? ' · Bosskampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
       const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(S.pendingUp.desc)}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
+      const canBuy = story ? S.players.map((p, i) => shopRows(i).filter((r) => r.can).length) : [];
+      const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
+      const shopHint = story && S.room > 0 && !S.ready ? `<div class="shop-hint">${gk('tr')} Käse-Werkstatt${canBuy.some((n) => n > 0) ? ' <b>· etwas kaufbar!</b>' : ''}</div>` : '';
       if (S.count >= 4 && (L.boss || L.midboss)) {
         const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
         const B = E.TYPES[bt];
         h = `<div class="card-ov intro boss">${head}<h1>${esc(L.name)}</h1>
           <div class="boss-pic">${foeIcon(bt, 120)}</div><div class="boss-name">${esc(B.name)}</div><p>${esc(B.desc)} · ${(game.tanks.find((t) => t.T === B) || {}).maxHp || B.hp} Treffer</p>
-          ${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}</div>`;
-      } else if (S.count >= 4) h = `<div class="card-ov intro">${head}<h1>${esc(L.name)}</h1>${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}</div>`;
+          ${arr}${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}${shopHint}</div>`;
+      } else if (S.count >= 4) h = `<div class="card-ov intro">${head}<h1>${esc(L.name)}</h1>${arr}${tip}<div class="foes">${list}</div><div class="lives-big">${lv}</div>${goHint}${shopHint}</div>`;
       else h = `<div class="count" key="${S.count}">${S.count}</div>`;
     } else if (S.phase === 'clear') {
       const rows = S.players.map((p, i) => `<div class="res" style="--pc:${pc(i)}"><b>${esc(p.name)}</b><span>${S.lk[i] || 0} ${S.lk[i] === 1 ? 'Abschuss' : 'Abschüsse'}</span></div>`).join('');
@@ -931,9 +971,9 @@
     if (S.screen !== 'game') {
       drawBg(dt);
       if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
-      A.engine(0, 0); return;
+      A.engine(0, 0); A.rotor(0, 0); return;
     }
-    if (S.phase === 'cut') { if (!S.paused) cutTick(dt); return; }
+    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); if (!S.paused) cutTick(dt); return; }
     if (DEBUG) debugInput();
     if (S.talk) talkTick(dt);
     phaseTick(dt);
@@ -969,8 +1009,9 @@
           if (t.team === 'p') { lv += m; pv += m; np++; } else lv += m * 0.25;
         }
         A.engine(Math.min(1.6, lv), np ? pv / np : 0);
+        const hel = game.tanks.filter((t) => t.alive && t.heli); A.rotor(hel.length, hel.length ? Math.min(1, Math.max(...hel.map((t) => (t.moving || 0) / (t.speed || 1)))) : 0);
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
-      } else { A.engine(0, 0); A.missile(0, 0); }
+      } else { A.engine(0, 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
     if (S.phase === 'play' || S.phase === 'intro') hud();
   }
@@ -984,6 +1025,9 @@
     for (const ev of evs) {
       switch (ev.e) {
         case 'shot': A.play(ev.rocket ? 'rocket' : 'shot'); hudDirty = true; break;
+        case 'mg': A.play('mg'); if (Math.random() < 0.5) setTimeout(() => A.play('casing'), 260 + Math.random() * 120); break;
+        case 'mghit': A.play('mghit'); break;
+        case 'bomb': A.play('bombdrop'); break;
         case 'bounce': A.play('bounce'); break;
         case 'fizzle': A.play('fizzle'); break;
         case 'clash': A.play('clash'); break;
@@ -1016,6 +1060,7 @@
         case 'gondola': A.play('ring'); break;
         case 'gondolastop': A.play('crate'); break;
         case 'step': A.play(ev.n % 7 === 0 ? 'squeak' : 'patter'); break;
+        case 'alarm': A.play('spotted'); break;
         case 'caught': A.play('alarm'); S.players.forEach((p, k) => rumble(k, 0.6, 0.8, 300)); break;
         case 'treefall': A.play('barrel'); toast('🔥 <b>Das Feuer kommt auch von rechts!</b> Der Weg ist versperrt …', 'perk'); break;
         case 'cheese': { const now = performance.now(); if (ev.big) A.play('cheesebig'); else if (now - (S.lastCheeseSnd || 0) > 55) { S.lastCheeseSnd = now; A.play('cheese'); } hudDirty = true; break; }
@@ -1162,6 +1207,7 @@
       if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(3)) cycleLook(i, 'hat'); else if (down(2)) cycleLook(i, 'paint'); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
+      if (ph === 'intro' && S.mode === 'story' && !S.paused && !S.ready && !S.talk && !S.sliding && !S.driveIn && S.room > 0 && down(3)) { openShop(); continue; }
       if (S.paused) {
         const before = JSON.stringify([pauseMenu.page() && pauseMenu.page().i, pauseMenu.stack.length]);
         navInput(st, gp, now, pauseMenu);

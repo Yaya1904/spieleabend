@@ -356,3 +356,26 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 /* Schwarzblende für Übergänge */
 .fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; transition: opacity .5s ease; }
 .fade.on { opacity: 1; }
+/* Übersicht beim Betreten eines Raums: gespeichert, Käse, Werkstatt */
+.arrive { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 10px; font-weight: 700; }
+.arrive span { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+.arrive .sv { color: #b8f5c8; }
+.arrive .gn { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
+.arrive small { opacity: .7; font-weight: 600; }
+.shop-hint { margin-top: 10px; font-size: 1.05em; font-weight: 700; color: #ffe39a; opacity: .92; }
+.shop-hint b { color: #fff; }
+/* Kombi-Boni in der Werkstatt */
+.combos { margin: 10px auto 4px; max-width: 1100px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.combos .cb-h { grid-column: 1 / -1; font-weight: 800; letter-spacing: .04em; color: #ffe39a; text-align: left; }
+.combos .cb-h small { font-weight: 600; opacity: .7; margin-left: 6px; }
+.combos .cb { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; text-align: left; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); opacity: .75; }
+.combos .cb small { grid-column: 2; font-size: .78em; opacity: .8; line-height: 1.25; }
+.combos .cb-i { grid-row: span 2; font-size: 1.4em; }
+.combos .cb.on { opacity: 1; background: rgba(120,255,170,.1); border-color: rgba(140,255,180,.5); box-shadow: 0 0 18px rgba(120,255,170,.18); }
+/* iPad im Querformat (4:3): Mitte der Kopfzeile kompakter, damit nichts über die Spielerkarten ragt */
+@media (max-width: 1180px) {
+  .hud { gap: 6px; }
+  .hud .mname { display: none; }
+  .hud-t { gap: 9px; }
+  .mission, .lives { font-size: 1.15em; }
+}
