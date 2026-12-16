@@ -190,7 +190,7 @@
         '#......b.........b.........#',
         '#..........................#',
         '############################'] },
-    { name: 'Lawinenhang', theme: 'mountain', aval: { every: [1.8, 3.2] }, tip: 'Lockt die Gegner unter die Lawinen – Schneekugeln zermalmen auch sie!',
+    { name: 'Lawinenhang', newFoe: 'lauerer', theme: 'mountain', aval: { every: [1.8, 3.2] }, tip: 'Lockt die Gegner unter die Lawinen – Schneekugeln zermalmen auch sie!',
       map: [
         '##############################',
         '#..^....^....^....^....^.....#',
@@ -200,7 +200,7 @@
         '#.1....o.........m.......o...E',
         '#.2..........................E',
         '#......ww....bb.....ww.......#',
-        '#.........f..........h.......#',
+        '#.........f..........e.......#',
         '#............................#',
         '#....RR.........RR.......RR..#',
         '#............................#',
@@ -295,14 +295,14 @@
         '#......""""........""""....#',
         '#......""""........""""..$.#',
         '############################'] },
-    { name: 'Mondlichtung', chapter: 'Kapitel 4 · Die finstere Nacht', theme: 'deepnight', lanternsLit: true, tip: 'Stockfinster! Eure Taschenlampen leuchten dorthin, wohin ihr zielt. Gegner sieht man nur im Licht – oder kurz, wenn sie schießen.',
+    { name: 'Mondlichtung', newFoe: 'wiesel', chapter: 'Kapitel 4 · Die finstere Nacht', theme: 'deepnight', lanternsLit: true, tip: 'Stockfinster! Eure Taschenlampen leuchten dorthin, wohin ihr zielt. Gegner sieht man nur im Licht – oder kurz, wenn sie schießen.',
       map: [
         '############################',
         '#..........................#',
         '#.1.....L.......##....a....#',
         '#.2.............##.........#',
         '#......##..................#',
-        '#......##.....g......L.....E',
+        '#......##.....v......L.....E',
         '#..........................E',
         '#....L.........##....r.....#',
         '#..............##..........#',
@@ -331,7 +331,7 @@
         '#....L.............L....#..#',
         '#.1........#.......n....#..#',
         '#.2........#............#..#',
-        '#..........#..g.........#..#',
+        '#..........#..e.........#..#',
         '#.......................V..E',
         '#.........N.............V..E',
         '#.....##.........N......#..#',
@@ -360,7 +360,7 @@
         '############################',
         '#..........................#',
         '#.1....##......a.....##....#',
-        '#.2....##..........g.......#',
+        '#.2....##..........v.......#',
         '#..........................#',
         '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
         '#~~~~~~~~~~~~~~~~~~~~~~~~~~#',
@@ -368,7 +368,7 @@
         '#..........................#',
         '#....n.........##......r...E',
         '#..........a...##..........E',
-        '#..g...................$...#',
+        '#..e...................$...#',
         '############################'] },
     { name: 'Stromschnellen', theme: 'river', raft: true, current: [1.5, 0], mode: 'goal', tip: 'Stromschnellen! Lasst euch zur Zielflagge am anderen Ende treiben und weicht den Felsen aus. Beide müssen ankommen.',
       map: [
@@ -389,7 +389,7 @@
       map: [
         '############################',
         '#..........................#',
-        '#.1.....g.........n.....#..#',
+        '#.1.....v.........n.....#..#',
         '#.2.....................V..E',
         '#~~~~~~~~~~~~~~~~~~~~~~~V..E',
         '#~~~~~...~~~~~~~...~~~~~#..#',
@@ -434,7 +434,7 @@
       map: [
         '############################',
         '#..........................#',
-        '#.1...zz.......k.....q.....#',
+        '#.1...zz.......k.....v.....#',
         '#.2...z.......####.........#',
         '#.....z..n....#..#.....s...#',
         '#.............#..#.........#',
@@ -492,24 +492,34 @@
   // ---------- Käse-Werkstatt: jeder Spieler kauft dauerhaft für seinen eigenen Panzer ----------
   // lv = gekaufte Stufe (0 = nichts). Kosten je Stufe in Käse.
   const SHOP = [
-    { id: 'mag', icon: '🔫', name: 'Magazin', cost: [8, 16, 26, 40], lv: ['2 Schüsse gleichzeitig', '3 Schüsse gleichzeitig', '4 Schüsse gleichzeitig', '5 Schüsse gleichzeitig'], fx: (lo, n) => { lo.maxB = 1 + n; } },
-    { id: 'speed', icon: '⚙️', name: 'Motor', cost: [10, 20, 32], lv: ['8 % schneller', '16 % schneller', '24 % schneller'], fx: (lo, n) => { lo.speed = 1 + 0.08 * n; } },
-    { id: 'bounce', icon: '🎾', name: 'Gummigeschosse', cost: [14, 32], lv: ['Schüsse prallen 2× ab', 'Schüsse prallen 3× ab'], fx: (lo, n) => { lo.bounces = 1 + n; } },
-    { id: 'mines', icon: '💣', name: 'Minenleger', cost: [8, 16], lv: ['L2 legt Minen (2 gleichzeitig)', '3 Minen gleichzeitig'], fx: (lo, n) => { lo.mines = n + 1; } },
-    { id: 'guard', icon: '🛡️', name: 'Abwehrschild', cost: [14, 30], lv: ['□: 4 s unverwundbar, Schüsse prallen zurück (1 pro Raum)', '2 Abwehrschilde pro Raum'], fx: (lo, n) => { lo.guards = n; } },
-    { id: 'missile', icon: '🚀', name: 'Raketen', cost: [18, 34, 55], lv: ['L1 2 s halten: fliegt durch Wände (1 pro Raum)', '2 Raketen pro Raum', '3 Raketen pro Raum'], fx: (lo, n) => { lo.missiles = n; } },
-    { id: 'homing', icon: '🎯', name: 'Zielsuchkopf', cost: [40], need: ['missile', 1], lv: ['Raketen lenken selbst zum nächsten Gegner'], fx: (lo) => { lo.homing = true; } },
-    { id: 'cluster', icon: '🎆', name: 'Splitterraketen', cost: [50], need: ['missile', 1], lv: ['Raketen zerplatzen in sechs Nachexplosionen'], fx: (lo) => { lo.cluster = true; } },
-    { id: 'twin', icon: '🔱', name: 'Doppelrohr', cost: [45], need: ['mag', 2], lv: ['Jeder Schuss kommt doppelt'], fx: (lo) => { lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } },
-    { id: 'spec', icon: '✨', name: 'Spezialfähigkeit', cost: [24, 45], needAbil: true, lv: ['EMP: größer, schneller bereit · Bohrer: schneller', 'Maximale Stufe'], fx: (lo, n) => { lo.spec = n; } },
-    { id: 'hull', icon: '🔧', name: 'Panzer-Ausbau', cost: [22, 55, 110], lv: ['Panzerplatten: jeder Raum beginnt mit Schutzhülle', 'Großer Panzer: hält 2 Treffer aus', 'KAMPFROBOTER: Beine, zwei Kanonen-Arme, 3 Treffer'], fx: (lo, n) => { if (n >= 1) lo.armor = true; if (n >= 2) lo.big = true; if (n >= 3) { lo.robo = true; lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } } },
+    { id: 'mag', icon: '🔫', name: 'Magazin', cost: [12, 24, 40, 60], lv: ['2 Schüsse gleichzeitig', '3 Schüsse gleichzeitig', '4 Schüsse gleichzeitig', '5 Schüsse gleichzeitig'], fx: (lo, n) => { lo.maxB = 1 + n; } },
+    { id: 'speed', icon: '⚙️', name: 'Motor', cost: [16, 30, 48], lv: ['8 % schneller', '16 % schneller', '24 % schneller'], fx: (lo, n) => { lo.speed = 1 + 0.08 * n; } },
+    { id: 'bounce', icon: '🎾', name: 'Gummigeschosse', cost: [20, 48], lv: ['Schüsse prallen 2× ab', 'Schüsse prallen 3× ab'], fx: (lo, n) => { lo.bounces = 1 + n; } },
+    { id: 'mines', icon: '💣', name: 'Minenleger', cost: [12, 24], lv: ['L2 legt Minen (2 gleichzeitig)', '3 Minen gleichzeitig'], fx: (lo, n) => { lo.mines = n + 1; } },
+    { id: 'guard', icon: '🛡️', name: 'Abwehrschild', cost: [20, 44], lv: ['□: 4 s unverwundbar, Schüsse prallen zurück (1 pro Raum)', '2 Abwehrschilde pro Raum'], fx: (lo, n) => { lo.guards = n; } },
+    { id: 'missile', icon: '🚀', name: 'Raketen', cost: [28, 52, 82], lv: ['L1 2 s halten: fliegt durch Wände (1 pro Raum)', '2 Raketen pro Raum', '3 Raketen pro Raum'], fx: (lo, n) => { lo.missiles = n; } },
+    { id: 'homing', icon: '🎯', name: 'Zielsuchkopf', cost: [60], need: ['missile', 1], lv: ['Raketen lenken selbst zum nächsten Gegner'], fx: (lo) => { lo.homing = true; } },
+    { id: 'cluster', icon: '🎆', name: 'Splitterraketen', cost: [76], need: ['missile', 1], lv: ['Raketen zerplatzen in sechs Nachexplosionen'], fx: (lo) => { lo.cluster = true; } },
+    { id: 'twin', icon: '🔱', name: 'Doppelrohr', cost: [68], need: ['mag', 2], lv: ['Jeder Schuss kommt doppelt'], fx: (lo) => { lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } },
+    { id: 'spec', icon: '✨', name: 'Spezialfähigkeit', cost: [36, 68], needAbil: true, lv: ['EMP: größer, schneller bereit · Bohrer: schneller', 'Maximale Stufe'], fx: (lo, n) => { lo.spec = n; } },
+    { id: 'hull', icon: '🔧', name: 'Panzer-Ausbau', cost: [32, 82, 164], lv: ['Panzerplatten: jeder Raum beginnt mit Schutzhülle', 'Großer Panzer: hält 2 Treffer aus', 'KAMPFROBOTER: Beine, zwei Kanonen-Arme, 3 Treffer'], fx: (lo, n) => { if (n >= 1) lo.armor = true; if (n >= 2) lo.big = true; if (n >= 3) { lo.robo = true; lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } } },
+    { id: 'heli', icon: '🚁', name: 'Helikopter', cost: [260], need: ['hull', 2], lv: ['HELIKOPTER: fliegt über Mauern und Wasser · MG-Feuerstöße (3 Kugeln = 1 Treffer) · L2 wirft Bomben · hält 2 Treffer aus'], fx: (lo) => { lo.heli = true; } },
   ];
   const HULL_NAMES = ['Blechpanzer', 'Gepanzerter Blechpanzer', 'Großer Panzer', 'Kampfroboter'];
   const shopOk = (it, levels, room) => !(it.need && (levels[it.need[0]] || 0) < it.need[1]) && !(it.needAbil && room < 2);
-  function loadoutFor(room, levels) {
+  // Kombi-Boni: gelten für BEIDE Mäuse, wenn sich ihre Teile ergänzen (lohnt Absprache beim Einkauf)
+  const COMBOS = [
+    { id: 'konvoi', icon: '🚚', name: 'Konvoi', need: 'Beide: Motor Stufe 2', ok: (a, b) => (a.speed || 0) >= 2 && (b.speed || 0) >= 2, desc: 'beide +8 % schneller und mit Schutzhülle', fx: (lo) => { lo.speed = (lo.speed || 1) + 0.08; lo.armor = true; } },
+    { id: 'schwarm', icon: '🚀', name: 'Raketenschwarm', need: 'Beide: Raketen', ok: (a, b) => (a.missile || 0) >= 1 && (b.missile || 0) >= 1, desc: 'jede Maus +1 Rakete pro Raum', fx: (lo) => { lo.missiles = (lo.missiles || 0) + 1; } },
+    { id: 'wall', icon: '🛡️', name: 'Schutzwall', need: 'Eine: Abwehrschild · andere: Panzer-Ausbau', ok: (a, b) => ((a.guard || 0) >= 1 && (b.hull || 0) >= 1) || ((b.guard || 0) >= 1 && (a.hull || 0) >= 1), desc: 'jede Maus +1 Abwehrschild pro Raum', fx: (lo) => { lo.guards = (lo.guards || 0) + 1; } },
+    { id: 'prall', icon: '🎱', name: 'Querschläger', need: 'Eine: Gummigeschosse · andere: Doppelrohr', ok: (a, b) => ((a.bounce || 0) >= 1 && (b.twin || 0) >= 1) || ((b.bounce || 0) >= 1 && (a.twin || 0) >= 1), desc: 'Schüsse beider Mäuse prallen 1× mehr ab', fx: (lo) => { lo.bounces = (lo.bounces || 1) + 1; } },
+  ];
+  const combosFor = (a, b) => b ? COMBOS.filter((c) => c.ok(a || {}, b || {})) : [];
+  function loadoutFor(room, levels, partner) {
     const lo = { maxB: 1, bounces: 1, mines: 0, guards: 0, missiles: 0, speed: 1 }; let abil = false;
     levels = levels || {};
     for (const it of SHOP) { const n = Math.min(levels[it.id] || 0, it.cost.length); if (n) it.fx(lo, n); }
+    for (const c of combosFor(levels, partner)) c.fx(lo);
     for (const u of UPGRADES) if (u.after < room) { Object.assign(lo, u.lo || {}); if (u.abil) abil = true; }
     lo.maxB = Math.min(lo.maxB, 7);
     return { lo, abil };
@@ -518,7 +528,7 @@
   // k = Krümel, f = Flocke, b = Baron Krawall, m = Mama Reh, p = Pünktchen
   const TALK = {
     'Waldrand': { start: [['k', 'Da! Die Kettenspuren vom Baron. Sie führen tief in den Wald.'], ['f', 'Dann nichts wie hinterher! Für Pünktchen!'], ['k', 'Und sammel unterwegs Käse ein. Daraus baue ich uns bessere Panzer.']],
-      end: [['f', 'Hihi, die sind verpufft wie Seifenblasen!'], ['k', 'Ab in die Käse-Werkstatt. Jeder kauft für seinen eigenen Panzer.']] },
+      end: [['f', 'Hihi, die sind verpufft wie Seifenblasen!'], ['k', 'Vor jedem Raum öffnet △ die Käse-Werkstatt. Jeder kauft für seinen eigenen Panzer.']] },
     'Am Bach': { start: [['f', 'Wasser! Mäuse hassen nasse Pfoten.'], ['k', 'Unsere Schüsse fliegen einfach drüber. Und du nimmst die Stege.']] },
     'Pilzhain': { start: [['k', 'Schau mal, was ich aus einem Kronkorken gebastelt habe: eine EMP-Granate!'], ['f', 'Und ich hab mir einen Bohrer drangeschraubt. Brrrrrrr!'], ['k', 'Aber Vorsicht bei den roten Fässern …'], ['f', 'Rote Fässer? Klingt nach Spaß!'], ['k', 'Flocke!!']] },
     'Ritterlager': { start: [['f', 'Die haben ja Schilde vorne dran!'], ['k', 'Dann treffen wir sie von der Seite. Oder von hinten über die Bande.']] },
@@ -564,18 +574,22 @@
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;
   const INTRO = [
-    { t: 0, d: 5, cap: 'Im Zauberwald lebt das kleine Rehkitz Pünktchen mit seiner Mama.' },
-    { t: 5, d: 4.5, say: 'mama', cap: '„Ich hole uns schnell ein paar Beeren. Bleib schön hier, Pünktchen!“' },
-    { t: 9.5, d: 2.2, cap: 'Pünktchen spielt mit einem Schmetterling …' },
-    { t: 11.7, d: 1.3, cap: 'Zwei kleine Mäuse schauen zu.' },
-    { t: 13, d: 3, cap: 'Doch plötzlich bebt der Boden …' },
-    { t: 16, d: 4, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
-    { t: 20, d: 2.5, cap: '' },
-    { t: 22.5, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
-    { t: 26, d: 4.5, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
-    { t: 30.5, d: 4.5, cap: 'Die zwei Mäuse haben alles gesehen. Das lassen sie nicht zu!' },
-    { t: 35, d: 7, cap: 'Sie springen in ihre Blechpanzer und nehmen die Verfolgung auf!' },
+    { t: 0, d: 7, cap: 'Im Zauberwald lebt das kleine Rehkitz Pünktchen mit seiner Mama.' },
+    { t: 7, d: 5.5, say: 'mama', cap: '„Ich hole uns schnell ein paar Beeren. Bleib schön hier, Pünktchen!“' },
+    { t: 12.5, d: 4, cap: 'Pünktchen spielt mit einem Schmetterling …' },
+    { t: 16.5, d: 5, cap: 'Hinter einem Pilz sitzen Krümel und Flocke, zwei kleine Mäuse, und schauen zu.' },
+    { t: 21.5, d: 3.5, cap: 'Doch plötzlich bebt der Boden …' },
+    { t: 25, d: 4.5, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
+    { t: 29.5, d: 3, cap: '' },
+    { t: 32.5, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
+    { t: 36, d: 5, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
+    { t: 41, d: 5.5, cap: 'Krümel und Flocke haben alles gesehen. Das lassen sie nicht zu!' },
+    { t: 46.5, d: 7, cap: 'Schnell zu ihren Blechpanzern: Klappe auf und rein!' },
+    { t: 53.5, d: 6.5, cap: 'Die Verfolgung beginnt!' },
   ];
+  // Das Intro wurde ruhiger geschnitten: neue Zeit -> alte Choreografie-Zeit (für Figuren und die 2D-Ersatzfassung)
+  const INTRO_MAP = [[0, 7, 0, 5], [7, 12.5, 5, 9.5], [12.5, 16.5, 9.5, 11.7], [16.5, 21.5, 11.7, 13], [21.5, 25, 13, 16], [25, 29.5, 16, 20], [29.5, 32.5, 20, 22.5], [32.5, 36, 22.5, 26], [36, 41, 26, 30.5], [41, 46.5, 30.5, 35], [46.5, 60, 35, 42.5]];
+  function introOld(t) { for (const [a, b, c, d] of INTRO_MAP) if (t < b) return c + (Math.max(t, a) - a) / (b - a) * (d - c); return 42.5 + (t - 60); }
   const OUTRO = [
     { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
     { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
@@ -703,7 +717,8 @@
   }
   function beatAt(list, t) { let b = list[0]; for (const x of list) if (t >= x.t) b = x; return b; }
   // Intro: t in Sekunden. colors = Panzerfarben der Spieler
-  function drawIntro(c, W, H, t, colors) {
+  function drawIntro(c, W, H, tn, colors) {
+    const t = introOld(tn);
     const s = H * 0.16, gy = H * 0.78;
     let shake = 0; if (t > 13 && t < 16) shake = Math.sin(t * 60) * H * 0.006 * (t - 13);
     if (t > 20.6 && t < 21.4) shake = Math.sin(t * 80) * H * 0.02;
@@ -743,7 +758,7 @@
       if (t > 33) bubble(c, W * 0.15, gy - s * 0.6, 'Los, hinterher!', W);
     }
     c.restore();
-    const b = beatAt(INTRO, t); caption(c, W, H, b.cap, t - b.t);
+    const b = beatAt(INTRO, tn); caption(c, W, H, b.cap, tn - b.t);
   }
   function drawOutro(c, W, H, t, colors) {
     const s = H * 0.16, gy = H * 0.78;
@@ -812,5 +827,5 @@
     if (t > 3.6 && t < 6.2) bubble(c, bx, gy - s * 1.9, 'Hahaha!', W);
     const b = beatAt(CLIFF[v], t); caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 60, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();
