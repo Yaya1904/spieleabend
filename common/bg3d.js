@@ -3,14 +3,14 @@
 // Nutzung: Bg3D.start(canvas, { hue }) · Bg3D.fly() startet den Anflug · Bg3D.pause(true/false) · Bg3D.ok
 (() => {
   const T = window.THREE;
-  const api = { ok: false, start, fly, pause, snapshot: null };
+  const api = { ok: false, start, fly, dive, pause, snapshot: null };
   window.Bg3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
   api.ok = true;
 
-  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false;
-  let towers, edges, glowTops, orbs, orbData, streaks, nebula = [];
+  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false, diveT = -1;
+  let towers, edges, glowTops, orbs, orbData, streaks, nebula = [], mist = [], beams = [], keyL, rimL, dprCap = 1.5, slow = 0, fast = 0;
   const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
   // weiches Leuchtpunkt-Bild für Lichter
@@ -33,12 +33,18 @@
 
   function build(opts) {
     scene = new T.Scene();
-    scene.background = new T.Color(0x04030c);
-    scene.fog = new T.FogExp2(0x070418, 0.05);
+    scene.background = new T.Color(0x0e0a2a);
+    scene.fog = new T.FogExp2(0x1d1248, 0.036);
     cam = new T.PerspectiveCamera(52, 16 / 9, 0.1, 200);
-    scene.add(new T.HemisphereLight(0x8a7dff, 0x05030a, 0.5));
-    const key = new T.PointLight(0xb47bff, 60, 40, 1.6); key.position.set(0, 8, -6); scene.add(key);
-    const rim = new T.PointLight(0x3fb4ff, 40, 40, 1.6); rim.position.set(-10, 3, 6); scene.add(rim);
+    scene.add(new T.HemisphereLight(0x9a8dff, 0x0a0620, 0.85));
+    const key = keyL = new T.PointLight(0xb47bff, 80, 44, 1.5); key.position.set(0, 8, -6); scene.add(key);
+    const rim = rimL = new T.PointLight(0x3fb4ff, 55, 44, 1.5); rim.position.set(-10, 3, 6); scene.add(rim);
+    // heller Horizont: Lichtband in Lila und Blau hinter den Türmen
+    { const c = document.createElement('canvas'); c.width = 8; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(20,10,60,0)'); gr.addColorStop(0.45, 'rgba(120,60,255,.55)'); gr.addColorStop(0.62, 'rgba(60,150,255,.75)'); gr.addColorStop(0.75, 'rgba(200,90,255,.35)'); gr.addColorStop(1, 'rgba(20,10,60,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 8, 256); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
+      const hz = new T.Mesh(new T.PlaneGeometry(220, 34), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+      hz.position.set(0, 4, -70); scene.add(hz); }
 
     // Glas-Türme aus gestapelten Würfeln (Instanzen)
     let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
@@ -70,7 +76,7 @@
       g.userData = { ph: i * 1.7, base: g.position.y }; scene.add(g); return g;
     });
     // Spiegelnder Boden mit Gitter
-    const floor = new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshStandardMaterial({ color: 0x07061a, roughness: 0.35, metalness: 0.7 }));
+    const floor = new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshStandardMaterial({ color: 0x0d0b2c, roughness: 0.3, metalness: 0.75 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -2.06; scene.add(floor);
     const grid = new T.GridHelper(80, 80, 0x3b2a8a, 0x1b1550); grid.position.y = -2.05; grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
 
@@ -81,6 +87,22 @@
       sp.position.set(x, y, z); sp.scale.set(s, s * 0.7, 1); scene.add(sp); nebula.push(sp);
     });
 
+    // Bodennebel: große, langsam ziehende Schwaden in Lila, Blau und Magenta
+    for (let i = 0; i < 16; i++) {
+      const col = [0x7a3cff, 0x2f7bff, 0xd04cff, 0x4a5cff][i % 4];
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: dt, color: col, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false }));
+      sp.userData = { x: -30 + rnd() * 60, y: -1.4 + rnd() * 2.2, z: -26 + rnd() * 30, v: (0.25 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1), s: 10 + rnd() * 12, ph: rnd() * 6.3 };
+      sp.scale.set(sp.userData.s, sp.userData.s * 0.28, 1); scene.add(sp); mist.push(sp);
+    }
+    // Suchscheinwerfer: Lichtkegel, die langsam über den Himmel schwenken
+    { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); // hell am Scheinwerfer, zum Ende hin verblassend
+      const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
+      const geo = new T.CylinderGeometry(0.06, 2.6, 40, 24, 1, true); geo.translate(0, -20, 0); geo.rotateX(Math.PI); // Spitze unten, Kegel nach oben
+      [[-9, -24, 0x9b6bff], [8, -28, 0x4aa8ff], [-3, -36, 0xff6bd8], [12, -20, 0x7f8bff]].forEach(([x, z, col], i) => {
+        const b = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: 0.11, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+        b.position.set(x, -1.6, z); b.userData = { ph: i * 1.9, sp: 0.18 + i * 0.05 }; scene.add(b); beams.push(b);
+      }); }
     // schwebende Lichter (lila, violett, blau, etwas Türkis)
     const N = 340, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
     orbData = [];
@@ -114,7 +136,7 @@
 
   function resize() {
     const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(dprCap, devicePixelRatio || 1);
     if (R.getPixelRatio() !== dpr) R.setPixelRatio(dpr);
     const sz = R.getSize(new T.Vector2());
     if (sz.x !== w || sz.y !== h) { R.setSize(w, h, false); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -131,10 +153,18 @@
     let fk = 0;
     if (flyT >= 0) { flyT += dt; fk = ease(flyT / 4.2); }
     const drift = Math.sin(t * 0.13) * 1.6, sway = Math.sin(t * 0.09) * 0.25;
-    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7, 13 + (1 - fk) * 26);
+    let dz = 0; if (diveT >= 0) { diveT += dt; dz = Math.pow(Math.min(1, diveT / 1.1), 2.2) * 22; }
+    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7 - dz * 0.06, 13 + (1 - fk) * 26 - dz);
     cam.lookAt(drift * 0.4 + sway, 1.4 - (1 - fk) * 2, -14);
-    bloom.strength = 0.6 + (1 - fk) * 1.5;
-    R.toneMappingExposure = flyT < 0 ? 0.5 : 0.5 + 0.45 * Math.min(1, flyT / 1.6) - 0.15 * fk;
+    bloom.strength = 0.6 + (1 - fk) * 1.5 + (diveT >= 0 ? Math.min(1.6, diveT * 1.6) : 0);
+    R.toneMappingExposure = flyT < 0 ? 0.55 : 0.55 + 0.5 * Math.min(1, flyT / 1.6) - 0.1 * fk;
+    // Nebel, Scheinwerfer und Licht in Bewegung
+    mist.forEach((m) => { const u = m.userData; u.x += u.v * dt; if (u.x > 34) u.x = -34; if (u.x < -34) u.x = 34; m.position.set(u.x, u.y + Math.sin(t * 0.3 + u.ph) * 0.3, u.z); m.material.opacity = 0.12 + 0.07 * Math.sin(t * 0.25 + u.ph); });
+    beams.forEach((b) => { const u = b.userData; b.rotation.set(Math.sin(t * u.sp + u.ph) * 0.5 - 0.15, 0, Math.sin(t * u.sp * 0.7 + u.ph * 2) * 0.55); b.material.opacity = 0.08 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.8 + u.ph)); });
+    keyL.color.setHSL(0.74 + 0.06 * Math.sin(t * 0.17), 0.9, 0.62); rimL.color.setHSL(0.58 + 0.05 * Math.sin(t * 0.21 + 1), 0.95, 0.6);
+    // ruckelt es, wird die Auflösung des Hintergrunds gesenkt (er ist ohnehin weich)
+    if (dt > 0.024) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 0.5); }
+    if (slow > 1.2 && dprCap > 0.75) { dprCap = Math.max(0.75, dprCap - 0.25); slow = 0; }
     // Lichter
     const p = orbs.geometry.attributes.position.array;
     orbData.forEach((d, i) => { d.a += d.sp * dt; p[i * 3] = Math.cos(d.a) * d.r; p[i * 3 + 1] = d.y + Math.sin(t * 0.6 + d.bob) * 0.35; p[i * 3 + 2] = d.z + Math.sin(d.a) * d.r * 0.5; });
@@ -165,5 +195,7 @@
     return true;
   }
   function fly(instant) { flyT = instant ? 99 : 0; }
+  // Eintauchen beim Spielstart: Kamera schießt nach vorn in die Lichter
+  function dive() { diveT = 0; }
   function pause(p) { paused = !!p; }
 })();
