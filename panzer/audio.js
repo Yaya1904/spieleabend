@@ -177,6 +177,13 @@ window.TankAudio = (() => {
     nav() { tone(1320, 0.05, { vol: 0.05, type: 'sine' }); tone(2640, 0.03, { vol: 0.02, type: 'sine' }); },
     select() { tone(880, 0.12, { vol: 0.08, type: 'sine' }); tone(1320, 0.18, { vol: 0.06, type: 'sine', at: 0.05 }); },
     back() { tone(660, 0.1, { to: 440, vol: 0.06, type: 'sine' }); },
+    enter() {
+      // tiefes, basslastiges „Eintauchen“ beim Spielstart (eigener Klang)
+      tone(72, 2.8, { to: 27, vol: 0.55, attack: 0.015 }); tone(48, 3.4, { to: 24, vol: 0.45, attack: 0.03 });
+      tone(36.7, 3.8, { vol: 0.3, attack: 0.4, at: 0.1 });
+      noise(2.6, { filter: 'lowpass', freq: 320, to: 45, q: 2.5, vol: 0.22, attack: 0.02 });
+      noise(1.6, { filter: 'bandpass', freq: 2400, to: 300, q: 0.9, vol: 0.05, attack: 0.25 });
+    },
     boot() {
       // eigenes Start-Klangbild: tiefer Puls, aufsteigender Flächenklang, glitzernder Akkord
       noise(3.2, { filter: 'bandpass', freq: 120, to: 2400, q: 1.2, vol: 0.12, attack: 2.4 });
@@ -623,8 +630,13 @@ window.TankAudio = (() => {
       H('bd_3', 0.24, 0.55); H('crash_2', 0.24, 0.5); H('sn_4', 0.24, 0.5);
     },
     start() {
-      H('roll_1', 0, 0.05, { to: 0.85, len: 2.34 });
-      H('bd_3', 2.36, 0.6); H('sn_4', 2.36, 0.6); H('crash_2', 2.36, 0.55);
+      // eigener Trommel-Auftakt: dreimal „Dra-ta-tat“ mit Pause, dann Tusch
+      [0, 0.78, 1.56].forEach((b, k) => {
+        H('sn_1', b, 0.22, { pan: -0.15 }); H('sn_2', b + 0.05, 0.28, { pan: 0.15 }); H('sn_3', b + 0.12, 0.42); H('sn_4', b + 0.24, 0.62 + k * 0.06);
+        H('bd_1', b + 0.24, 0.32 + k * 0.08);
+      });
+      H('roll_1', 1.86, 0.05, { to: 0.5, len: 0.48 });
+      H('bd_3', 2.36, 0.6); H('sn_4', 2.36, 0.6); H('crash_2', 2.36, 0.55); H('timp_2', 2.36, 0.45);
       [60, 64, 67, 72].forEach((m) => J('tpt', m, 2.36, 0.55, 0.38)); J('tuba', 36, 2.36, 0.6, 0.7);
     },
     won() {
@@ -651,6 +663,7 @@ window.TankAudio = (() => {
     extra() { [76, 79, 84, 88, 91].forEach((m, i) => J('xylo', m + 12, i * 0.07, 0.3, 0.5)); },
     solved() { [72, 76, 79, 84, 88].forEach((m, i) => { J('glock', m + 12, i * 0.08, 0.8, 0.45); J('harp', m, i * 0.08, 0.8, 0.5); }); H('crash_1', 0.4, 0.2); },
     door() { fx.door(); [60, 67, 72].forEach((m, i) => J('horn', m, 0.2 + i * 0.12, 0.6, 0.35)); },
+    enter() { fx.enter(); H('timp_2', 0, 0.7); H('bd_1', 0, 0.75); J('tuba', 31, 0.02, 2.6, 0.55); J('tuba', 24, 0.02, 3.2, 0.5); J('horn', 43, 0.12, 2.4, 0.22); J('horn', 50, 0.2, 2.2, 0.14); },
     boot() { fx.boot(); [76, 79, 83, 86, 88, 91].forEach((m, i) => { J('glock', m + 12, 2.6 + i * 0.09, 2.2, 0.32); J('harp', m - 12, 2.6 + i * 0.09, 2.2, 0.4); }); },
     select() { fx.select(); J('glock', 96, 0, 0.4, 0.15); },
     upgrade() { [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { J('harp', m, i * 0.06, 0.9, 0.5); J('glock', m + 24, i * 0.06, 0.9, 0.2); }); [60, 64, 67].forEach((m) => J('horn', m, 0.45, 1.2, 0.35)); H('crash_2', 0.45, 0.35); },
@@ -667,6 +680,7 @@ window.TankAudio = (() => {
     frostig: { f: 280, sp: 0.18, type: 'triangle', vol: 0.13, glide: 0.86, len: 0.09 },
     eule: { f: 330, sp: 0.12, type: 'sine', vol: 0.2, glide: 0.78, len: 0.13 },
     jaeger: { f: 150, sp: 0.35, type: 'sawtooth', vol: 0.075, glide: 0.95, len: 0.1 },
+    erzaehler: { f: 300, sp: 0.16, type: 'triangle', vol: 0.12, glide: 0.97, len: 0.085 },
     minister: { f: 160, sp: 0.18, type: 'square', vol: 0.055, glide: 0.9, len: 0.1 },
   };
   const FORMANT = { a: [800, 1200], e: [500, 1900], i: [320, 2400], o: [500, 900], u: [350, 800], 'ä': [650, 1700], 'ö': [450, 1500], 'ü': [320, 1800], y: [320, 2000] };

@@ -78,16 +78,11 @@
     setTimeout(() => el.classList.add('out'), ms);
     setTimeout(() => el.remove(), ms + 600);
   }
-  // Erzählerstimme für die Zwischensequenzen (Sprachausgabe des Geräts)
+  // Erzähler und Rufe: nur Brabbel-Stimme (keine Sprachausgabe), der Text steht im Bild
   function say(text, who) {
-    if (!S.voice || !window.speechSynthesis || !text) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text.replace(/[„“]/g, ''));
-      u.lang = 'de-DE';
-      const v = speechSynthesis.getVoices().find((x) => /^de/i.test(x.lang)); if (v) u.voice = v;
-      u.pitch = who === 'baron' ? 0.4 : who === 'mama' ? 1.4 : 1; u.rate = who === 'baron' ? 0.9 : 1.0; u.volume = 1;
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch (e) {}
+    if (!S.voice || !text) return;
+    const txt = text.replace(/[„“]/g, ''), voice = who || 'erzaehler'; let k = 0;
+    const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöüß]/i.test(ch) && k % 2 === 0) A.blip(voice, ch, k); }, 34);
   }
 
   // ---------- Darstellung ----------
@@ -191,18 +186,18 @@
     return { title: '', items: () => [
       { icon: '📖', label: 'Story', sub: 'Die Jagd auf Baron Krawall', info: storyInfo, act: () => menu.open(storyPage(), true) },
       { icon: '🕹️', label: 'Arcade', sub: `${LEVELS.length} Missionen`, info: arcadeInfo, act: () => menu.open(arcadePage(), true) },
-      { icon: '⚙️', label: 'Optionen', sub: 'Schwierigkeit, Ton, Farben', info: () => `<h2>Optionen</h2><p>Schwierigkeit, Eigenbeschuss, Musik, Effekte, Erzählerstimme und Panzerfarben.</p><p class="muted">Mit ◀ ▶ ändern.</p>`, act: () => menu.open(optionsPage(), true) },
+      { icon: '⚙️', label: 'Optionen', sub: 'Schwierigkeit, Ton, Farben', info: () => `<h2>Optionen</h2><p>Schwierigkeit, Eigenbeschuss, Musik, Effekte, Brabbel-Stimmen und Panzerfarben.</p><p class="muted">Mit ◀ ▶ ändern.</p>`, act: () => menu.open(optionsPage(), true) },
       { icon: '📘', label: 'Handbuch', sub: 'Steuerung, Gegner, Extras', info: () => `<h2>Handbuch</h2><p>Alles über Steuerung, Extras, Gegner und geheime Abzeichen.</p>`, act: () => menu.open(manualPage(), true) },
       { icon: '🎵', label: 'Soundtrack', sub: 'Musik & Geräusche anhören', info: () => '<h2>Soundtrack</h2><p>Alle Marschlieder und Geräusche zum Anhören.</p>', act: () => { location.href = 'musik.html'; } },
-      { icon: '←', label: 'Zur Spieleauswahl', info: () => '<h2>Spieleabend</h2><p>Zurück zur Auswahl aller Spiele.</p>', act: () => { location.href = '../'; } },
+      { icon: '←', label: 'Zur Spieleauswahl', info: () => '<h2>Spieleabend</h2><p>Zurück zur Auswahl aller Spiele.</p>', act: () => toHub() },
     ] };
   }
   function storyPage() {
     return { title: 'Story', items: () => {
       const sv = loadStory();
       return [
-        { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => startStory(sv.room, sv) },
-        { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => startStory(0, null) },
+        { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => launch(() => startStory(sv.room, sv)) },
+        { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => launch(() => startStory(0, null)) },
         { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: storyInfo },
         { icon: '←', label: 'Zurück', act: () => menu.back() },
       ];
@@ -212,8 +207,8 @@
     return { title: 'Arcade', items: () => {
       const sv = loadArcade();
       return [
-        { icon: '▶', label: 'Weiterspielen', sub: sv && sv.level > 0 ? `ab Mission ${sv.level + 1}` : '', hide: () => !(sv && sv.level > 0), off: needPlayers, info: arcadeInfo, act: () => continueArcade() },
-        { icon: '✨', label: 'Neues Spiel', sub: 'ab Mission 1', off: needPlayers, info: arcadeInfo, act: () => startCampaign(0) },
+        { icon: '▶', label: 'Weiterspielen', sub: sv && sv.level > 0 ? `ab Mission ${sv.level + 1}` : '', hide: () => !(sv && sv.level > 0), off: needPlayers, info: arcadeInfo, act: () => launch(() => continueArcade()) },
+        { icon: '✨', label: 'Neues Spiel', sub: 'ab Mission 1', off: needPlayers, info: arcadeInfo, act: () => launch(() => startCampaign(0)) },
         { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: arcadeInfo },
         { icon: '←', label: 'Zurück', act: () => menu.back() },
       ];
@@ -227,7 +222,7 @@
       { icon: '🎯', label: 'Eigenbeschuss', hide: () => inGame, val: () => onOff(S.ff), change: () => { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }, info: () => '<h2>Eigenbeschuss</h2><p>Wenn an, können eigene Abpraller und der Partner euch treffen.</p>' },
       { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
       { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
-      { icon: '🗣️', label: 'Erzählerstimme', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Erzählerstimme</h2><p>Liest in den Zwischensequenzen die Texte vor (Sprachausgabe des iPads).</p>' },
+      { icon: '🗣️', label: 'Brabbel-Stimmen', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Brabbel-Stimmen</h2><p>Figuren und Erzähler brabbeln in ihrer eigenen Fantasiesprache, der Text steht dazu im Bild.</p>' },
       { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
       { icon: '🎨', label: 'Farbe Spieler 2', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(1)}"></i>${esc(colorName(pc(1)))}`, change: (d) => cycleColor(1, d) },
       { icon: '🎮', label: 'Controller neu zuordnen', hide: () => inGame, info: () => '<h2>Controller neu zuordnen</h2><p>Alle Spieler verlassen die Runde. Danach drückt jeder wieder ✕.</p>', act: () => { S.players = []; online.clear(); A.play('back'); menu.render(false); } },
@@ -278,10 +273,24 @@
       box.appendChild(d);
     });
   }
+  // Weiche Übergänge: kurz schwarz abblenden, umschalten, wieder aufblenden (versteckt das Umbauen der Szene)
+  let launching = false;
+  function fade(on, ms) { const f = $('fade'); f.style.transitionDuration = (ms || 500) + 'ms'; f.classList.toggle('on', !!on); }
+  function launch(fn) {
+    if (launching) return; launching = true;
+    A.play('enter'); fade(true, 650);
+    setTimeout(() => { try { fn(); } finally { launching = false; requestAnimationFrame(() => requestAnimationFrame(() => fade(false, 900))); } }, 700);
+  }
+  function toHub() {
+    if (launching) return; launching = true;
+    A.play('back'); A.ambient(false); fade(true, 600);
+    try { sessionStorage.setItem('sa_jump', String(Date.now())); } catch (e) {}
+    setTimeout(() => { location.href = '../'; }, 650);
+  }
   function toMenu() {
     S.paused = false; game = null; S.phase = 'none'; pauseMenu.stack = [];
     $('overlay').innerHTML = ''; $('overlay').classList.add('hidden'); $('cut').classList.add('hidden');
-    try { speechSynthesis.cancel(); } catch (e) {}
+    
     A.stopMusic(); A.engine(0, 0); A.missile(0, 0); A.ambient(true);
     showScreen('menu'); menu.open(mainPage());
   }
@@ -340,7 +349,7 @@
     S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = localStorage.getItem('bp_autogo') === '1';
     A.music(null); A.stopMusic(); A.play('start');
     const id = S.levelId = (S.levelId || 0) + 1;
-    setTimeout(() => { if (S.levelId === id && S.phase === 'intro') A.music(song); }, 1700);
+    setTimeout(() => { if (S.levelId === id && S.phase === 'intro') A.music(song); }, 2900);
     if (L.cameo) setTimeout(() => { if (S.levelId === id) say('Hahaha!', 'baron'); }, 900);
     renderAll();
   }
@@ -368,8 +377,9 @@
     if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
     S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
     S.storyT = sv ? sv.t || 0 : 0; S.room = room; S.ult = sv ? sv.ult || 0 : 0;
-    A.ambient(false); showScreen('game');
-    if (room === 0 && !sv) playCut('intro'); else startRoom(room);
+    const intro = room === 0 && !sv;
+    if (!intro) A.ambient(false); showScreen('game');
+    if (intro) playCut('intro'); else startRoom(room);
   }
   function startRoom(r) {
     S.mode = 'story'; S.room = r;
@@ -396,11 +406,11 @@
     S.phase = 'cut'; S.cutWhich = which; S.cutVar = v; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
     S.cut3d = !!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')));
     $(S.cut3d ? 'cut3d' : 'cut').classList.remove('hidden'); $('cutCap').classList.remove('hidden'); $('cutCap').innerHTML = '';
-    A.stopMusic(); A.ambient(true);
+    A.ambient(true); // läuft aus dem Menü einfach weiter
     renderAll();
   }
   function endCut() {
-    ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); try { speechSynthesis.cancel(); } catch (e) {}
+    ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
     A.ambient(false);
     if (S.cutWhich === 'intro') startRoom(0);
     else if (S.cutWhich === 'cliff') openShop();
@@ -412,7 +422,7 @@
     const k = list.findIndex((b) => b === ST.beatAt(list, S.cutT));
     if (k !== S.cutBeat) {
       S.cutBeat = k; const b = list[k];
-      if (b.cap && b.cap !== 'ENDE') { if (b.say) S.bab = { text: b.cap.replace(/[„“]/g, ''), voice: b.say, n: 0, t: 0 }; else say(b.cap); }
+      if (b.cap && b.cap !== 'ENDE' && S.voice) S.bab = { text: b.cap.replace(/[„“]/g, ''), voice: b.say || 'erzaehler', n: 0, t: 0 };
       if (S.cut3d) $('cutCap').innerHTML = b.cap === 'ENDE' ? '<div class="cc-end">Ende</div>' : b.cap ? `<div class="cc-tx ${b.say === 'baron' ? 'baron' : ''}">${esc(b.cap)}</div>` : '';
     }
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
@@ -540,7 +550,7 @@
     T.t += dt;
     const want = Math.min(text.length, Math.floor(Math.max(0, T.t) * 34));
     let changed = false;
-    while (T.n < want) { const ch = text[T.n++]; changed = true; if (/[a-zäöüß]/i.test(ch) && T.n % 2 === 0) A.blip(WHO[who].voice, ch, T.n); }
+    while (T.n < want) { const ch = text[T.n++]; changed = true; if (S.voice && /[a-zäöüß]/i.test(ch) && T.n % 2 === 0) A.blip(WHO[who].voice, ch, T.n); }
     if (changed) renderTalk(false);
   }
   function talkNext() {
@@ -1134,13 +1144,14 @@
       const pr = gp.buttons.map((b) => !!(b && (b.pressed || b.value > 0.5)));
       st.prev = pr;
       const btn = (b) => !!pr[b], down = (b) => pr[b] && !old[b];
+      if (S.bootT !== undefined && A.state !== 'running' && pr.some((x, k) => x && !old[k])) A.init(); // weckt den Ton (z. B. nach dem Sprung aus der Spieleauswahl)
       const pid = padPid(gp.index); let i = pIdx(pid);
       if (i >= 0) { if (!online.has(pid)) { online.set(pid, { seen: Date.now() }); if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = ''; renderAll(); } online.get(pid).seen = Date.now(); }
       if (S.screen === 'splash') { if (down(0) || down(9)) enter(); continue; }
       if (S.screen === 'menu') {
         if (i < 0) { if (down(0)) padJoin(gp.index); else if (S.players.length) continue; else { navInput(st, gp, now, menu); } continue; }
         navInput(st, gp, now, menu);
-        if (down(0)) menu.ok(); else if (down(1)) menu.back();
+        if (down(0)) menu.ok(); else if (down(1) && !menu.back()) { const pg = menu.page(), last = pg ? menu.items().length - 1 : -1; if (pg && pg.i === last) toHub(); else if (pg) { pg.i = last; A.play('nav'); menu.render(false); } }
         continue;
       }
       // im Spiel
@@ -1221,11 +1232,11 @@
   }
 
   // ---------- Start ----------
-  function enter() {
+  function enter(quick) {
     if (S.bootT !== undefined) return;
     A.init(); BP.keepAwake();
-    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
-    try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}
+    if (quick === true) { S.bootT = 3.2; document.body.classList.add('booting'); if (window.Bg3D && Bg3D.ok) Bg3D.fly(true); return; }
+        try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => {})).call(de); } catch (e) {}
     S.bootT = 0; document.body.classList.add('booting'); A.play('boot'); if (window.Bg3D && Bg3D.ok) Bg3D.fly(localStorage.getItem('bp_fastboot') === '1');
     if (localStorage.getItem('bp_fastboot') === '1') S.bootT = 3.2;
   }
@@ -1233,8 +1244,12 @@
     document.body.classList.remove('booting');
     showScreen('menu'); menu.open(mainPage());
     setTimeout(() => A.ambient(true), 600);
+    // 3D-Szene im Leerlauf vorbereiten (sonst stockt der Start der Story)
+    setTimeout(() => { if (S.screen === 'menu' && window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) try { Cut3D.warm([pc(0), pc(1)]); } catch (e) {} }, 2500);
   }
-  $('btnEnter').onclick = enter;
+  $('btnEnter').onclick = () => enter();
+  // Aus der Spieleauswahl gekommen: kein zweiter Startbildschirm, direkt (aus Schwarz) ins Menü
+  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on'); enter(true); setTimeout(() => fade(false, 1100), 250); } }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
   window.__bp = { S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();

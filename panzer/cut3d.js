@@ -4,7 +4,7 @@
 // API: Cut3D.ok · Cut3D.init(canvas) · Cut3D.render('intro'|'outro', t, colors) · Cut3D.still(which, t, w, h, colors) -> Canvas
 (() => {
   const T = window.THREE;
-  const api = { ok: false, init, render, still };
+  const api = { ok: false, init, render, still, warm };
   window.Cut3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -207,7 +207,7 @@
     if (R && cvs === canvas) return true;
     cvs = canvas;
     try {
-      R = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      R = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
       R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace;
       build();
     } catch (e) { console.warn('3D-Szene nicht verfügbar', e); api.ok = false; return false; }
@@ -650,11 +650,17 @@
   function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
   function render(which, t, colors, v) {
     if (!R) return;
-    const w = cvs.clientWidth || 1280, h = cvs.clientHeight || 720;
+    const w = cvs.clientWidth || innerWidth || 1280, h = cvs.clientHeight || innerHeight || 720;
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(w, h);
     tint(colors);
     if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
     R.render(scene, cam);
+  }
+  // Vorwärmen im Menü: Shader übersetzen und einmal in voller Größe zeichnen, damit der Start der Szene nicht hängt
+  function warm(colors) {
+    if (!R) return;
+    R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors);
+    resetBaron(); intro(0.5); try { R.compile(scene, cam); } catch (e) {} R.render(scene, cam);
   }
   function still(which, t, w, h, colors, v) {
     if (!R) return null;

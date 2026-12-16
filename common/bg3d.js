@@ -3,13 +3,13 @@
 // Nutzung: Bg3D.start(canvas, { hue }) · Bg3D.fly() startet den Anflug · Bg3D.pause(true/false) · Bg3D.ok
 (() => {
   const T = window.THREE;
-  const api = { ok: false, start, fly, pause, snapshot: null };
+  const api = { ok: false, start, fly, dive, pause, snapshot: null };
   window.Bg3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
   api.ok = true;
 
-  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false;
+  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false, diveT = -1;
   let towers, edges, glowTops, orbs, orbData, streaks, nebula = [];
   const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
@@ -131,9 +131,10 @@
     let fk = 0;
     if (flyT >= 0) { flyT += dt; fk = ease(flyT / 4.2); }
     const drift = Math.sin(t * 0.13) * 1.6, sway = Math.sin(t * 0.09) * 0.25;
-    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7, 13 + (1 - fk) * 26);
+    let dz = 0; if (diveT >= 0) { diveT += dt; dz = Math.pow(Math.min(1, diveT / 1.1), 2.2) * 22; }
+    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7 - dz * 0.06, 13 + (1 - fk) * 26 - dz);
     cam.lookAt(drift * 0.4 + sway, 1.4 - (1 - fk) * 2, -14);
-    bloom.strength = 0.6 + (1 - fk) * 1.5;
+    bloom.strength = 0.6 + (1 - fk) * 1.5 + (diveT >= 0 ? Math.min(1.6, diveT * 1.6) : 0);
     R.toneMappingExposure = flyT < 0 ? 0.5 : 0.5 + 0.45 * Math.min(1, flyT / 1.6) - 0.15 * fk;
     // Lichter
     const p = orbs.geometry.attributes.position.array;
@@ -165,5 +166,7 @@
     return true;
   }
   function fly(instant) { flyT = instant ? 99 : 0; }
+  // Eintauchen beim Spielstart: Kamera schießt nach vorn in die Lichter
+  function dive() { diveT = 0; }
   function pause(p) { paused = !!p; }
 })();
