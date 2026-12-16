@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0b0820">
+<meta name="theme-color" content="#04030c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Spieleabend">
@@ -12,64 +12,109 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Spieleabend</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  body { min-height: 100vh; padding: calc(24px + env(safe-area-inset-top)) 20px 30px; }
-  .wrap { max-width: 1100px; margin: 0 auto; }
-  h1 { font-size: clamp(2.4em, 6vw, 4em); margin: .2em 0 0; }
-  .sub { color: var(--muted); margin: .3em 0 2em; font-size: 1.1em; }
-  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
-  .game { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-  .art { height: 170px; display: flex; align-items: center; justify-content: center; font-size: 4.5em; position: relative; overflow: hidden; }
-  .art.music { background: radial-gradient(circle at 30% 30%, #ff3d8b, transparent 60%), radial-gradient(circle at 80% 70%, #22d3ee, transparent 55%), #2a1160; }
-  .art.quiz { background: radial-gradient(circle at 70% 30%, #ff2d55, transparent 55%), radial-gradient(circle at 20% 80%, #f59e0b, transparent 60%), #2a0d1a; }
-  .art.tank { background: radial-gradient(circle at 50% 40%, #f2c14e, transparent 60%), radial-gradient(circle at 80% 80%, #d9622b, transparent 55%), #2b1d10; }
-  .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-  .body h2 { margin: 0; font-size: 1.5em; }
-  .body p { margin: 0 0 6px; color: var(--muted); line-height: 1.4; }
-  .actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
-  .actions a { text-decoration: none; text-align: center; }
-  .soon { opacity: .55; }
-  .tag { position: absolute; top: 12px; right: 12px; font-size: 13px; }
-</style>
+<link rel="stylesheet" href="common/menu.css?v=20261216a">
 </head>
-<body>
-<div class="wrap">
-  <h1 class="logo">Spieleabend</h1>
-  <p class="sub">Spiele für den Fernseher – das iPad zeigt das Spielfeld, die Handys sind die Controller.</p>
-  <div class="games">
-    <div class="glass game">
-      <div class="art music">🎶</div>
-      <div class="body">
-        <h2>Ohrwurm</h2>
-        <p>Das Musik-Duell: Song erkennen, buzzern, Kategorie meistern und den Song richtig auf deinem Zeitstrahl einordnen.</p>
-        <div class="actions">
-          <a class="btn" href="ohrwurm/host.html">📺 Am Fernseher starten (iPad)</a>
-          <a class="btn secondary" href="ohrwurm/play.html">📱 Mit dem Handy mitspielen</a>
-        </div>
-      </div>
-    </div>
-    <div class="glass game">
-      <div class="art quiz">▶️</div>
-      <div class="body">
-        <h2>Klickbait</h2>
-        <p>Das YouTube-Deutschland-Quiz: Thumbnails erraten, mehr Klicks?, echt oder fake, Dramen, Gedankenlesen – 16 Rundenarten, bis zu 2 Stunden.</p>
-        <div class="actions">
-          <a class="btn" href="klickbait/host.html">📺 Am Fernseher starten (iPad)</a>
-          <a class="btn secondary" href="klickbait/play.html">📱 Mit dem Handy mitspielen</a>
-        </div>
-      </div>
-    </div>
-    <div class="glass game">
-      <div class="art tank">🛡️</div>
-      <div class="body">
-        <h2>Blechpanzer</h2>
-        <p>Koop zu zweit mit zwei Controllern: Story-Modus „Die Jagd auf Baron Krawall“ und 40 Arcade-Missionen.</p>
-        <div class="actions">
-          <a class="btn" href="panzer/host.html">📺 Am Fernseher starten (iPad)</a>
-        </div>
-      </div>
-    </div>
+<body class="hub">
+<canvas id="bg" class="bgcv"></canvas>
+
+<section id="splash" class="hub-splash">
+  <div class="hs-inner">
+    <div class="sp-kicker">Spiele für den Fernseher</div>
+    <h1 class="hub-logo">Spieleabend</h1>
+    <button id="btnEnter" class="enter"><span class="glyph gx">✕</span> Tippen oder drücken</button>
   </div>
-</div>
+</section>
+
+<section id="hub" class="hub-menu hidden">
+  <header class="m-top"><div class="m-logo">Spieleabend</div><div class="hub-hint">Das iPad zeigt das Spielfeld auf dem Fernseher.</div></header>
+  <div class="m-body">
+    <nav id="list" class="m-list"></nav>
+    <aside id="info" class="m-info"></aside>
+  </div>
+  <footer class="m-help"><span class="glyph gdp">▲▼</span> Auswählen <span class="sep"></span><span class="glyph gx">✕</span> Starten <span class="sep"></span>oder einfach antippen</footer>
+</section>
+
+<script src="vendor/three.min.js?v=r187"></script>
+<script src="common/bg3d.js?v=20261216a"></script>
+<script>
+(() => {
+  const GAMES = [
+    { id: 'panzer', name: 'Blechpanzer', sub: 'Koop mit zwei Controllern', icon: '🐭', art: 'tank',
+      text: 'Zwei mutige Mäuse in ihren Blechpanzern jagen den fiesen Baron Krawall. Story-Modus mit Zwischensequenzen und Rätseln, dazu 40 Arcade-Missionen.',
+      tags: ['2 Spieler', 'PS5- oder Xbox-Controller', 'Story + Arcade'], tv: 'panzer/host.html' },
+    { id: 'ohrwurm', name: 'Ohrwurm', sub: 'Das Musik-Duell', icon: '🎶', art: 'music',
+      text: 'Song erkennen, buzzern, Kategorie meistern und den Song richtig auf deinem Zeitstrahl einordnen.',
+      tags: ['2 Spieler', 'Handys als Buzzer', 'Spotify'], tv: 'ohrwurm/host.html', phone: 'ohrwurm/play.html' },
+    { id: 'klickbait', name: 'Klickbait', sub: 'Das YouTube-Quiz', icon: '▶️', art: 'quiz',
+      text: 'Thumbnails erraten, mehr Klicks?, echt oder fake, Dramen, Gedankenlesen – 16 Rundenarten, bis zu 2 Stunden.',
+      tags: ['2 Spieler', 'Handys als Controller', 'bis zu 2 Stunden'], tv: 'klickbait/host.html', phone: 'klickbait/play.html' },
+  ];
+  const $ = (id) => document.getElementById(id);
+  let sel = +(sessionStorage.getItem('sa_sel') || 0) % GAMES.length;
+
+  // ---------- Klang (eigener Synth: Anflug, Navigation, Auswahl) ----------
+  let ac = null;
+  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
+  function tone(f, t0, dur, type, vol, dest) { const a = ac, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.6, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g).connect(dest || a.destination); o.start(t0); o.stop(t0 + dur + 0.05); return o; }
+  function verb() { const a = ac, len = a.sampleRate * 2.5, b = a.createBuffer(2, len, a.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } const v = a.createConvolver(); v.buffer = b; v.connect(a.destination); return v; }
+  function bootSound() {
+    const a = audio(); if (!a) return; const t = a.currentTime + 0.05, rv = verb();
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(200, t); lp.frequency.exponentialRampToValueAtTime(3200, t + 3.2); lp.Q.value = 2; lp.connect(rv); lp.connect(a.destination);
+    [55, 82.4, 110, 164.8, 220.5].forEach((f, i) => { tone(f, t, 5.5, 'sawtooth', 0.035, lp); tone(f * 1.006, t, 5.5, 'sawtooth', 0.03, lp); });
+    [880, 1318.5, 1760, 2637].forEach((f, i) => tone(f, t + 2.6 + i * 0.18, 2.6, 'sine', 0.05, rv));
+    tone(41.2, t + 2.5, 3, 'sine', 0.25);
+  }
+  const nav = () => { const a = audio(); if (a) { const t = a.currentTime; tone(1320, t, 0.09, 'sine', 0.06); tone(1980, t + 0.01, 0.07, 'sine', 0.025); } };
+  const pick = () => { const a = audio(); if (a) { const t = a.currentTime, rv = verb(); [660, 990, 1320].forEach((f, i) => tone(f, t + i * 0.06, 0.6, 'sine', 0.07, rv)); } };
+
+  // ---------- Darstellung ----------
+  function render(fresh) {
+    $('list').innerHTML = GAMES.map((g, i) => `<div class="ml-it ${i === sel ? 'on' : ''} ${fresh ? 'in' : ''}" data-i="${i}" style="--d:${i * 70}ms"><span class="ml-lbl"><span class="ml-ic">${g.icon}</span>${g.name}<small>${g.sub}</small></span></div>`).join('');
+    const g = GAMES[sel];
+    const h = `<div class="hub-art ${g.art}"><span>${g.icon}</span></div><h2>${g.name}</h2><p>${g.text}</p><div class="hub-tags">${g.tags.map((t) => `<span>${t}</span>`).join('')}</div>
+      <div class="hub-actions"><a class="hub-btn main" href="${g.tv}"><span class="glyph gx">✕</span> Am Fernseher starten (iPad)</a>${g.phone ? `<a class="hub-btn" href="${g.phone}">📱 Mit dem Handy mitspielen</a>` : ''}</div>`;
+    const info = $('info'); if (info.dataset.k !== g.id) { info.dataset.k = g.id; info.innerHTML = h; info.classList.remove('fade'); void info.offsetWidth; info.classList.add('fade'); }
+    sessionStorage.setItem('sa_sel', sel);
+  }
+  function move(d) { sel = (sel + d + GAMES.length) % GAMES.length; nav(); render(false); }
+  function go() { pick(); const url = GAMES[sel].tv; setTimeout(() => { location.href = url; }, 250); }
+  $('list').addEventListener('click', (e) => { const it = e.target.closest('.ml-it'); if (!it) return; const i = +it.dataset.i; if (i === sel && matchMedia('(min-width: 800px)').matches) go(); else { sel = i; nav(); render(false); } });
+
+  // ---------- Start ----------
+  const has3d = window.Bg3D && Bg3D.ok && Bg3D.start($('bg'), {});
+  if (!has3d) document.body.classList.add('no3d');
+  let entered = false;
+  function enter(instant) {
+    if (entered) return; entered = true;
+    if (!instant) bootSound();
+    if (has3d) Bg3D.fly(instant);
+    document.body.classList.add('booting');
+    setTimeout(() => { $('splash').classList.add('hidden'); $('hub').classList.remove('hidden'); render(true); document.body.classList.remove('booting'); }, instant ? 0 : 2600);
+    sessionStorage.setItem('sa_booted', '1');
+  }
+  if (sessionStorage.getItem('sa_booted') === '1') enter(true);
+  $('splash').addEventListener('click', () => enter(false));
+  addEventListener('keydown', (e) => {
+    if (!entered) { if (e.key === 'Enter' || e.key === ' ') enter(false); return; }
+    if (e.key === 'ArrowDown') move(1); else if (e.key === 'ArrowUp') move(-1); else if (e.key === 'Enter') go();
+  });
+  // Controller (PS5/Xbox)
+  const prev = {}; let rep = 0, held = 0;
+  function poll(now) {
+    requestAnimationFrame(poll);
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p) continue; const o = prev[p.index] || [], b = p.buttons.map((x) => x.pressed), dn = (i) => b[i] && !o[i]; prev[p.index] = b;
+      if (!entered) { if (dn(0) || dn(9)) enter(false); continue; }
+      const ay = p.axes[1] || 0, up = b[12] || ay < -0.6, down = b[13] || ay > 0.6;
+      const dir = down ? 1 : up ? -1 : 0;
+      if (dir && dir !== held) { move(dir); rep = now + 380; } else if (dir && now > rep) { move(dir); rep = now + 140; }
+      held = dir;
+      if (dn(0)) go();
+    }
+  }
+  requestAnimationFrame(poll);
+})();
+</script>
 </body>
 </html>

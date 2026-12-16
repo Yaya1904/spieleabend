@@ -1,0 +1,169 @@
+// Spieleabend – mystischer 3D-Hintergrund für die Menüs (eigenes Design, Three.js)
+// Glas-Türme aus Würfeln, schwebende Lichter und Lichtschweife in Lila/Blau, Flug in die Welt beim Start.
+// Nutzung: Bg3D.start(canvas, { hue }) · Bg3D.fly() startet den Anflug · Bg3D.pause(true/false) · Bg3D.ok
+(() => {
+  const T = window.THREE;
+  const api = { ok: false, start, fly, pause, snapshot: null };
+  window.Bg3D = api;
+  if (!T) return;
+  try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
+  api.ok = true;
+
+  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false;
+  let towers, edges, glowTops, orbs, orbData, streaks, nebula = [];
+  const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+  // weiches Leuchtpunkt-Bild für Lichter
+  function dotTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function streakTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 16;
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.85, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 16);
+    const v = g.createLinearGradient(0, 0, 0, 16); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 256, 16);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+
+  function build(opts) {
+    scene = new T.Scene();
+    scene.background = new T.Color(0x04030c);
+    scene.fog = new T.FogExp2(0x070418, 0.05);
+    cam = new T.PerspectiveCamera(52, 16 / 9, 0.1, 200);
+    scene.add(new T.HemisphereLight(0x8a7dff, 0x05030a, 0.5));
+    const key = new T.PointLight(0xb47bff, 60, 40, 1.6); key.position.set(0, 8, -6); scene.add(key);
+    const rim = new T.PointLight(0x3fb4ff, 40, 40, 1.6); rim.position.set(-10, 3, 6); scene.add(rim);
+
+    // Glas-Türme aus gestapelten Würfeln (Instanzen)
+    let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const cells = [];
+    for (let x = -11; x <= 11; x++) for (let z = -16; z <= 8; z++) {
+      if (Math.abs(x) < 2.5) continue; // freier Flugkorridor in der Mitte
+      if (rnd() < 0.32) continue;
+      const h = 1 + Math.floor(rnd() * rnd() * 7 * (Math.abs(x) > 5 ? 1.3 : 0.8));
+      for (let k = 0; k < h; k++) cells.push([x, k, z, k === h - 1 && rnd() < 0.22]);
+    }
+    const box = new T.BoxGeometry(0.9, 0.9, 0.9);
+    const glass = new T.MeshStandardMaterial({ color: 0x2a3a8a, emissive: 0x0b1240, roughness: 0.25, metalness: 0.4, transparent: true, opacity: 0.32, depthWrite: false });
+    towers = new T.InstancedMesh(box, glass, cells.length);
+    const eg = new T.EdgesGeometry(box);
+    const lineMat = new T.LineBasicMaterial({ color: 0x8fc6ff, transparent: true, opacity: 0.22, fog: true });
+    edges = new T.Group();
+    const m = new T.Matrix4(), tops = [];
+    cells.forEach((c, i) => {
+      m.makeTranslation(c[0], c[1] * 0.95 - 1.6, c[2]); towers.setMatrixAt(i, m);
+      const l = new T.LineSegments(eg, lineMat); l.position.set(c[0], c[1] * 0.95 - 1.6, c[2]); edges.add(l);
+      if (c[3]) tops.push(c);
+    });
+    scene.add(towers); scene.add(edges);
+    // leuchtende Würfel auf manchen Türmen (pulsieren)
+    glowTops = tops.map((c, i) => {
+      const hue = [0.76, 0.62, 0.84, 0.55][i % 4];
+      const mat = new T.MeshBasicMaterial({ color: new T.Color().setHSL(hue, 0.9, 0.62), transparent: true, opacity: 0.85 });
+      const g = new T.Mesh(new T.BoxGeometry(0.62, 0.62, 0.62), mat); g.position.set(c[0], c[1] * 0.95 - 1.6, c[2]);
+      g.userData = { ph: i * 1.7, base: g.position.y }; scene.add(g); return g;
+    });
+    // Spiegelnder Boden mit Gitter
+    const floor = new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshStandardMaterial({ color: 0x07061a, roughness: 0.35, metalness: 0.7 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -2.06; scene.add(floor);
+    const grid = new T.GridHelper(80, 80, 0x3b2a8a, 0x1b1550); grid.position.y = -2.05; grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+
+    // Nebel-Wolken weit hinten
+    const dt = dotTex();
+    [[0x6a2cff, -6, 5, -34, 40], [0x1f6bff, 10, 2, -30, 30], [0xc13cff, -14, 8, -26, 26], [0x2a1aff, 4, 12, -40, 50]].forEach(([col, x, y, z, s]) => {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: dt, color: col, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+      sp.position.set(x, y, z); sp.scale.set(s, s * 0.7, 1); scene.add(sp); nebula.push(sp);
+    });
+
+    // schwebende Lichter (lila, violett, blau, etwas Türkis)
+    const N = 340, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    orbData = [];
+    const pal = [[0.72, 0.4, 1], [0.95, 0.45, 1], [0.45, 0.55, 1], [0.4, 0.95, 1], [1, 0.6, 0.95]];
+    for (let i = 0; i < N; i++) {
+      const d = { r: 2 + rnd() * 14, a: rnd() * 6.283, y: -1.5 + rnd() * 9, z: -24 + rnd() * 32, sp: (0.04 + rnd() * 0.14) * (rnd() < 0.5 ? -1 : 1), bob: rnd() * 6.283 };
+      orbData.push(d);
+      const p = pal[i % pal.length]; col.set(p, i * 3);
+    }
+    const og = new T.BufferGeometry(); og.setAttribute('position', new T.BufferAttribute(pos, 3)); og.setAttribute('color', new T.BufferAttribute(col, 3));
+    orbs = new T.Points(og, new T.PointsMaterial({ size: 0.22, map: dt, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true }));
+    scene.add(orbs);
+
+    // Lichtschweife, die in Bögen durch die Welt ziehen
+    const st = streakTex();
+    streaks = [];
+    for (let i = 0; i < 26; i++) {
+      const c = new T.Color().setHSL([0.76, 0.82, 0.68, 0.58][i % 4], 1, 0.66);
+      const mat = new T.MeshBasicMaterial({ map: st, color: c, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+      const s = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+      s.userData = { t: rnd() * 10, dur: 5 + rnd() * 6, y0: -1 + rnd() * 7, z: -20 + rnd() * 24, dir: rnd() < 0.5 ? 1 : -1, amp: 1 + rnd() * 3, len: 1.5 + rnd() * 3 };
+      scene.add(s); streaks.push(s);
+    }
+
+    comp = new T.EffectComposer(R);
+    comp.addPass(new T.RenderPass(scene, cam));
+    bloom = new T.UnrealBloomPass(new T.Vector2(512, 512), 0.8, 0.7, 0.2);
+    comp.addPass(bloom);
+    comp.addPass(new T.OutputPass());
+  }
+
+  function resize() {
+    const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    if (R.getPixelRatio() !== dpr) R.setPixelRatio(dpr);
+    const sz = R.getSize(new T.Vector2());
+    if (sz.x !== w || sz.y !== h) { R.setSize(w, h, false); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  }
+
+  let t = 0;
+  function frame() {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    if (paused || document.hidden) { lastNow = performance.now(); return; }
+    const now = performance.now(), dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now; t += dt;
+    resize();
+    // Kamera: Anflug aus der Dunkelheit, danach sanftes Schweben
+    let fk = 0;
+    if (flyT >= 0) { flyT += dt; fk = ease(flyT / 4.2); }
+    const drift = Math.sin(t * 0.13) * 1.6, sway = Math.sin(t * 0.09) * 0.25;
+    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7, 13 + (1 - fk) * 26);
+    cam.lookAt(drift * 0.4 + sway, 1.4 - (1 - fk) * 2, -14);
+    bloom.strength = 0.6 + (1 - fk) * 1.5;
+    R.toneMappingExposure = flyT < 0 ? 0.5 : 0.5 + 0.45 * Math.min(1, flyT / 1.6) - 0.15 * fk;
+    // Lichter
+    const p = orbs.geometry.attributes.position.array;
+    orbData.forEach((d, i) => { d.a += d.sp * dt; p[i * 3] = Math.cos(d.a) * d.r; p[i * 3 + 1] = d.y + Math.sin(t * 0.6 + d.bob) * 0.35; p[i * 3 + 2] = d.z + Math.sin(d.a) * d.r * 0.5; });
+    orbs.geometry.attributes.position.needsUpdate = true;
+    glowTops.forEach((g) => { const k = 0.5 + 0.5 * Math.sin(t * 0.9 + g.userData.ph); g.material.opacity = 0.2 + 0.5 * k; g.position.y = g.userData.base + Math.sin(t * 0.7 + g.userData.ph) * 0.06; g.rotation.y = t * 0.3 + g.userData.ph; });
+    // Lichtschweife fliegen in Bögen quer durchs Bild
+    streaks.forEach((s) => {
+      const u = s.userData; u.t += dt; const k = (u.t % u.dur) / u.dur;
+      const x = (k * 2 - 1) * 16 * u.dir, y = u.y0 + Math.sin(k * Math.PI) * u.amp;
+      const dx = 32 * u.dir / u.dur, dy = Math.cos(k * Math.PI) * Math.PI * u.amp / u.dur;
+      s.position.set(x, y, u.z); s.rotation.set(0, 0, Math.atan2(dy, dx));
+      s.scale.set(u.len, 0.07, 1);
+      s.material.opacity = Math.sin(k * Math.PI) * 0.9;
+    });
+    nebula.forEach((n, i) => { n.material.opacity = 0.26 + 0.1 * Math.sin(t * 0.2 + i); });
+    comp.render();
+  }
+
+  function start(canvas, opts = {}) {
+    if (running && cv === canvas) return true;
+    cv = canvas;
+    try {
+      R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+      build(opts);
+    } catch (e) { console.warn('3D-Hintergrund nicht verfügbar', e); api.ok = false; return false; }
+    lastNow = performance.now(); running = true; if (opts.fly) fly(); resize(); frame();
+    return true;
+  }
+  function fly(instant) { flyT = instant ? 99 : 0; }
+  function pause(p) { paused = !!p; }
+})();
