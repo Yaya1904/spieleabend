@@ -1,7 +1,7 @@
 // TV-Ansicht (läuft auf dem iPad, per AirPlay auf den Fernseher gespiegelt).
 // Bedient wird alles über die Handys – am iPad muss nur einmal „Los geht's“ getippt werden.
 (() => {
-  const { CATS, COLORS, Sfx, esc } = MQ;
+  const { CATS, COLORS, MAX_PLAYERS, Sfx, esc } = MQ;
   const $ = (id) => document.getElementById(id);
   const SAVE_KEY = 'mq_game';
   const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
@@ -72,22 +72,33 @@
     if (ch) refresh(false);
   }, 3000);
 
-  function playerIdx(pid) { return G.players.findIndex((p) => p.pid === pid); }
+  // Ein Spieler kann ein Team mit mehreren Handys sein (gleicher Name = gleiches Team)
+  const members = (p) => (p.members && p.members.length ? p.members : [p.pid]);
+  const isOn = (p) => members(p).some((x) => online.has(x));
+  function playerIdx(pid) { return G.players.findIndex((p) => members(p).includes(pid)); }
+  function addMember(p, pid) { p.members = members(p).filter((x) => x !== pid); p.members.push(pid); p.pid = p.members[0]; }
 
   function handle(conn, m) {
     if (m.t === 'join') {
+      const nm = String(m.name || '').trim().slice(0, 16), byName = G.players.findIndex((p) => p.name.toLowerCase() === nm.toLowerCase());
       let i = playerIdx(m.pid);
-      if (i < 0 && G.phase !== 'lobby') {
-        i = G.players.findIndex((p) => p.name.toLowerCase() === String(m.name || '').trim().toLowerCase());
-        if (i >= 0) G.players[i].pid = m.pid;
+      if (G.phase === 'lobby' && i >= 0 && nm && byName !== i) {
+        // In der Lobby umbenannt: aus dem alten Team austreten
+        const old = G.players[i]; old.members = members(old).filter((x) => x !== m.pid);
+        if (!old.members.length) G.players.splice(i, 1); else old.pid = old.members[0];
+        i = -1;
+      }
+      if (i < 0) {
+        i = G.players.findIndex((p) => p.name.toLowerCase() === nm.toLowerCase());
+        if (i >= 0) { addMember(G.players[i], m.pid); Sfx.play('join'); }
       }
       if (i < 0) {
         if (G.phase !== 'lobby') return send(conn, { t: 'reject', msg: 'Das Spiel läuft schon. Tritt mit demselben Namen bei, um weiterzuspielen.' });
-        if (G.players.length >= 4) return send(conn, { t: 'reject', msg: 'Es sind schon 4 Spieler da.' });
+        if (G.players.length >= MAX_PLAYERS) return send(conn, { t: 'reject', msg: `Es sind schon ${MAX_PLAYERS} Spieler/Teams da. Tipp: Mit gleichem Namen wie ein Team trittst du diesem Team bei.` });
         const used = G.players.map((p) => p.color);
-        G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').slice(0, 16), color: COLORS.find((c) => !used.includes(c)) || COLORS[0], cards: [], joker: true, stats: freshStats() });
+        G.players.push({ pid: m.pid, members: [m.pid], name: nm || 'Spieler', color: COLORS.find((c) => !used.includes(c)) || COLORS[0], cards: [], joker: true, stats: freshStats() });
         Sfx.play('join');
-      } else if (m.name && G.phase === 'lobby') G.players[i].name = String(m.name).slice(0, 16);
+      }
       online.set(m.pid, { conn, seen: Date.now() });
       return refresh();
     }
@@ -102,14 +113,14 @@
       case 'ping': return;
       case 'start': if (G.phase === 'lobby') startGame(); return;
       case 'set': if (G.phase === 'lobby') setSetting(m.key, m.val); return;
-      case 'leave': if (G.phase === 'lobby') { G.players.splice(me, 1); online.delete(pid); refresh(); } return;
+      case 'leave': if (G.phase === 'lobby') { const p = G.players[me]; p.members = members(p).filter((x) => x !== pid); if (!p.members.length) G.players.splice(me, 1); else p.pid = p.members[0]; online.delete(pid); refresh(); } return;
       case 'buzz': return buzz(me);
       case 'peek': if (canJudge()) { if (!c.peeked.includes(me)) c.peeked.push(me); refresh(); } return;
       case 'orig': if (canJudge()) toggleOriginal(me); return;
       case 'judge': if (canJudge()) judge(!!m.ok, me); return;
-      case 'steal': if (G.phase === 'stealOffer' && c.offer === me) steal(me); return;
-      case 'nosteal': if (G.phase === 'stealOffer' && c.offer === me) reveal(); return;
-      case 'undo': if (G.phase === 'stealOffer' && c.offer === me) undoWrong(); return;
+      case 'steal': if (G.phase === 'stealOffer' && canStealNow(me)) steal(me); return;
+      case 'nosteal': if (G.phase === 'stealOffer' && canStealNow(me)) { c.declined.push(me); if (!c.offerTo.some(canStealNow)) reveal(); else refresh(); } return;
+      case 'undo': if (G.phase === 'stealOffer' && c.judgedBy === me) undoWrong(); return;
       case 'sel': if (G.phase === 'place' && me === c.answerer) { c.sel = m.g | 0; refresh(); } return;
       case 'place': if (G.phase === 'place' && me === c.answerer) place(m.g | 0); return;
       case 'giveup': if (G.phase === 'listen') { c.giveup = true; reveal(); } return;
@@ -135,10 +146,13 @@
     const c = G.cur, s = c && song(c.sid);
     const v = {
       t: 'state', me: i, phase: G.phase, target: G.settings.target,
-      players: G.players.map((p, k) => ({ name: p.name, color: p.color, count: p.cards.length, joker: p.joker, online: online.has(p.pid) || k === i })),
+      players: G.players.map((p, k) => ({ name: p.name, color: p.color, count: p.cards.length, joker: p.joker, online: isOn(p) || k === i, team: members(p).length })),
       buzzer: c ? c.buzzer : null, answerer: c ? c.answerer : null, cat: c ? c.cat : null, winner: G.winner, demo: isDemo(),
-      stolen: c ? c.stealers.length > 0 : false, offer: c ? c.offer : null,
+      stolen: c ? c.stealers.length > 0 : false,
     };
+    if (G.phase === 'stealOffer') {
+      v.offer = { to: c.offerTo, open: c.offerTo.filter(canStealNow), mine: canStealNow(i), undo: c.judgedBy === i, until: c.offerUntil || 0, now: Date.now() };
+    }
     if (G.phase === 'lobby') {
       const pl = pool(); v.settings = G.settings; v.pool = pl.length; v.fresh = pl.filter((x) => !played.has(x.id)).length;
     }
@@ -153,7 +167,10 @@
     return v;
   }
   function broadcast() {
-    G.players.forEach((p, i) => { const o = online.get(p.pid); if (o) send(o.conn, viewFor(i)); });
+    G.players.forEach((p, i) => {
+      let v = null;
+      members(p).forEach((x) => { const o = online.get(x); if (o) send(o.conn, v || (v = viewFor(i))); });
+    });
   }
   function refresh(doSave = true) { if (doSave) save(); render(); broadcast(); }
 
@@ -214,7 +231,7 @@
     if (!sid) { banner('Keine Songs mehr übrig.'); return; }
     G.round++;
     G.cur = { sid, uri: '', img: '', status: 'loading', err: '', pos0: 0, t0: Date.now(), posAtBuzz: null,
-      buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null, orig: false,
+      buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0, orig: false,
       answerOk: null, sel: null, placeOk: null, giveup: false, lost: null };
     G.phase = 'listen';
     Sfx.stopBg();
@@ -287,10 +304,24 @@
     }
     c.answerOk = false;
     Sfx.play('bad');
-    // Darf der Bewerter klauen? (Joker vorhanden, in dieser Runde noch nicht geklaut, Lösung nicht angesehen)
-    const canSteal = !solo() && judgeIdx !== a && G.players[judgeIdx].joker && !c.stealers.includes(judgeIdx) && !c.peeked.includes(judgeIdx);
-    if (canSteal) { c.offer = judgeIdx; G.phase = 'stealOffer'; refresh(); }
-    else reveal();
+    // Wer darf klauen? Alle anderen mit Joker, die in dieser Runde noch nicht geklaut
+    // und die Lösung nicht angesehen haben. Wer zuerst „Klauen“ drückt, ist dran.
+    c.judgedBy = judgeIdx; c.declined = [];
+    // Ab 3 Spielern darf, wer „Falsch“ gedrückt hat, nicht selbst klauen (sonst lohnt sich unfaires Bewerten).
+    const many = G.players.length > 2;
+    c.offerTo = solo() ? [] : G.players.map((p, j) => j).filter((j) => j !== a && !(many && j === judgeIdx) && G.players[j].joker && !c.stealers.includes(j) && !c.peeked.includes(j));
+    if (c.offerTo.length) {
+      G.phase = 'stealOffer';
+      // Bei mehreren Klau-Kandidaten läuft eine Uhr, damit niemand den Abend aufhält
+      c.offerUntil = c.offerTo.length > 1 ? Date.now() + STEAL_MS : 0;
+      if (c.offerUntil) { const tok = c.t0 + ':' + c.stealers.length; setTimeout(() => { if (G.phase === 'stealOffer' && G.cur.t0 + ':' + G.cur.stealers.length === tok) reveal(); }, STEAL_MS + 300); }
+      refresh();
+    } else reveal();
+  }
+  const STEAL_MS = 15000;
+  function canStealNow(j) {
+    const c = G.cur;
+    return !!c && c.offerTo.includes(j) && !c.declined.includes(j) && G.players[j].joker && !c.stealers.includes(j) && !c.peeked.includes(j);
   }
   // Versehentlich „Falsch“ gedrückt: im Klau-Angebot zurück zu „doch richtig“
   function undoWrong() {
@@ -298,12 +329,12 @@
     st.wrong--; st.right++;
     if (c.stealers.includes(a)) { p.joker = true; st.stealOk++; }
     if (c.lost && c.lost.p === a) { p.cards.push(c.lost.sid); st.lost--; c.lost = null; }
-    c.offer = null; c.answerOk = true; c.sel = null;
+    c.offerTo = []; c.judgedBy = null; c.offerUntil = 0; c.answerOk = true; c.sel = null;
     Sfx.play('good'); G.phase = 'place'; Sfx.startBg(); refresh();
   }
   function steal(i) {
     const c = G.cur;
-    c.stealers.push(i); c.answerer = i; c.offer = null; c.answerOk = null;
+    c.stealers.push(i); c.answerer = i; c.offerTo = []; c.judgedBy = null; c.offerUntil = 0; c.answerOk = null;
     G.players[i].stats.steals++;
     G.phase = 'answer';
     Sfx.play('land');
@@ -390,15 +421,19 @@
     if (!entered) return;
     if (G.phase === 'lobby') { show('lobby'); renderLobby(); return; }
     show('game');
+    // Ab 4 Spielern/Teams kompakte Ansicht, damit alles auf den Fernseher passt
+    $('game').classList.toggle('many', G.players.length > 3);
     renderScores(); renderStage(); renderTimelines();
   }
   function renderLobby() {
     const ps = G.players;
+    $('lobbyPlayers').classList.toggle('many', ps.length > 4);
     $('lobbyPlayers').innerHTML = ps.length ? ps.map((p, i) => `
       <div class="lp pop" style="--c:${p.color}">
-        <span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span><b>${esc(p.name)}</b>
+        <span class="dot ${isOn(p) ? 'on' : 'off'}"></span><b>${esc(p.name)}</b>${members(p).length > 1 ? `<span class="muted team-n">${members(p).length} 📱</span>` : ''}
         <button class="btn small secondary" data-kick="${i}">✕</button>
       </div>`).join('') : '<p class="muted">Noch niemand da – scannt den Code mit euren Handys.</p>';
+    $('playerCount').textContent = ps.length ? `(${ps.length}/${MAX_PLAYERS})` : '';
     $('lobbyPlayers').querySelectorAll('[data-kick]').forEach((b) => b.onclick = () => { G.players.splice(+b.dataset.kick, 1); refresh(); });
     const st = G.settings;
     seg('segTarget', String(st.target)); seg('segStart', st.start); seg('segLang', st.lang);
@@ -435,7 +470,7 @@
   function renderScores() {
     $('scores').innerHTML = G.players.map((p, i) => `
       <div class="score ${G.cur && G.cur.answerer === i ? 'active' : ''}" style="--c:${p.color}">
-        <span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span>
+        <span class="dot ${isOn(p) ? 'on' : 'off'}"></span>
         <b>${esc(p.name)} <span class="joker ${p.joker ? '' : 'gone'}" title="Klau-Joker">🃏</span></b><span class="cnt">${p.cards.length}<small>/${G.settings.target}</small></span>
         <div class="bar"><i style="width:${Math.min(100, (p.cards.length / G.settings.target) * 100)}%"></i></div>
       </div>`).join('');
@@ -443,12 +478,12 @@
   let stageKey = '';
   function renderStage() {
     const c = G.cur, s = c && song(c.sid), st = $('stage');
-    const key = JSON.stringify([G.phase, c && [c.sid, c.status, c.sel, c.orig, c.answerer, c.offer, c.stealers.length, c.img]]);
+    const key = JSON.stringify([G.phase, c && [c.sid, c.status, c.sel, c.orig, c.answerer, c.offerTo, c.declined, c.stealers.length, c.img]]);
     if (key === stageKey) return;
     stageKey = key;
     const tiles = (lit) => `<div class="cats">${CATS.map((k) => `<div class="cat-tile ${lit === k.id ? 'lit chosen' : ''}"><div class="ic">${k.icon}</div><div>${k.name}</div></div>`).join('')}</div>`;
     const name = (i) => `<b style="color:${G.players[i].color}">${esc(G.players[i].name)}</b>`;
-    const others = (i) => G.players.length === 1 ? 'Bewerte dich selbst auf dem Handy.' : (G.players.length === 2 ? name(1 - i) + ' bewertet auf dem Handy.' : 'Die anderen bewerten auf dem Handy.');
+    const others = (i) => G.players.length === 1 ? 'Bewerte dich selbst auf dem Handy.' : (G.players.length === 2 ? name(1 - i) + ' bewertet auf dem Handy.' : 'Die anderen bewerten auf dem Handy. Wer die Lösung nicht ansieht, darf bei „Falsch“ klauen.');
     let h = '';
     switch (G.phase) {
       case 'listen': {
@@ -479,11 +514,15 @@
           <p class="muted">${others(c.answerer)}</p></div>`;
         break;
       }
-      case 'stealOffer':
+      case 'stealOffer': {
+        const open = c.offerTo.filter(canStealNow), list = open.map(name).join(', ');
         h = `<div class="center-col"><div class="trophy">🃏</div><h1 class="headline">Klauen?</h1>
-          <p class="hint">${name(c.offer)} kann mit dem Klau-Joker selbst antworten.</p>
-          <p class="muted">Klappt es, darf ${name(c.offer)} den Song einordnen. Geht es schief, ist der Joker für dieses Spiel weg.</p></div>`;
+          ${open.length === 1 ? `<p class="hint">${list} kann mit dem Klau-Joker selbst antworten.</p>`
+            : `<p class="hint">Wer zuerst „Klauen“ drückt, darf antworten:<br>${list}</p>`}
+          <p class="muted">Klappt es, wird der Song bei dir eingeordnet. Geht es schief, ist dein Joker für dieses Spiel weg.</p>
+          ${c.offerUntil ? `<div class="steal-clock" style="--ms:${Math.max(0, c.offerUntil - Date.now())}ms"><i></i></div>` : ''}</div>`;
         break;
+      }
       case 'place':
         h = `<div class="center-col"><h1 class="headline">${name(c.answerer)} ordnet den Song ein</h1>
           <p class="muted">Wo gehört der Song auf den Zeitstrahl? Gewählt wird auf dem Handy.</p>
@@ -521,7 +560,7 @@
   }
   function confetti() {
     let h = '<div class="confetti">';
-    for (let i = 0; i < 70; i++) h += `<i style="left:${Math.random() * 100}%;background:${COLORS[i % 4]};animation-delay:${Math.random() * 3}s;animation-duration:${3 + Math.random() * 3}s"></i>`;
+    for (let i = 0; i < 70; i++) h += `<i style="left:${Math.random() * 100}%;background:${COLORS[i % COLORS.length]};animation-delay:${Math.random() * 3}s;animation-duration:${3 + Math.random() * 3}s"></i>`;
     return h + '</div>';
   }
   function renderTimelines() {
@@ -537,7 +576,8 @@
         cards += `<div class="tcard ${isNew && s.id === c.sid ? 'new pop' : ''}" style="--c:${p.color}"><div class="yr">${s.y}</div><div class="ti">${esc(s.t)}</div><div class="ar">${esc(s.a)}</div></div>`;
       });
       if (placing) cards += gap(list.length, c.sel);
-      return `<div class="tl ${placing ? 'placing' : ''}" style="--c:${p.color}"><div class="tl-name"><b>${esc(p.name)}</b></div><div class="tl-cards">${cards}</div></div>`;
+      const focus = c && c.answerer === i && ['answer', 'place', 'reveal'].includes(G.phase);
+      return `<div class="tl ${placing ? 'placing' : ''} ${focus ? 'focus' : ''}" style="--c:${p.color}"><div class="tl-name"><b>${esc(p.name)}</b></div><div class="tl-cards">${cards}</div></div>`;
     }).join('');
     const sel = $('timelines').querySelector('.gap.sel'); if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
@@ -582,6 +622,8 @@
     if (saved && saved.v === 2) G = saved;
     else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
     G.settings = fixSettings(G.settings);
+    G.players.forEach((p) => { p.members = members(p); });
+    if (G.cur) Object.assign(G.cur, { offerTo: G.cur.offerTo || (G.cur.offer != null ? [G.cur.offer] : []), declined: G.cur.declined || [], judgedBy: G.cur.judgedBy ?? G.cur.offer ?? null, offerUntil: 0 });
     if (G.cur && G.cur.cat === 'kind') G.cur.cat = 'both'; // alte Kategorie aus gespeicherten Spielen
     if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';
     $('btnEnter').onclick = enter;
@@ -598,7 +640,7 @@
       }
     } catch (e) {}
     if (G.phase === 'listen' || G.phase === 'spin') {
-      G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offer: null });
+      G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0 });
       refresh(); startMusic();
     } else if (G.phase === 'lobby') { refresh(); Sfx.startBg(); }
     else refresh();

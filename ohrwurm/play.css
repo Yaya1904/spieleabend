@@ -78,3 +78,14 @@ h2 { margin: .2em 0; }
 .sc-grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: .88em; color: var(--muted); }
 .sc-grid b { color: var(--text); text-align: right; }
 @media (display-mode: standalone) { body.phone { padding-top: 0; } }
+
+.steal-clock { width: min(80vw, 320px); height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 6px auto; }
+.steal-clock i { display: block; height: 100%; background: var(--me, #ff3d8b); transform-origin: left; animation: stealclock var(--ms) linear forwards; }
+@keyframes stealclock { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Viele Spieler/Teams */
+.mini-scores.many { gap: 5px; }
+.mini-scores.many span { font-size: .74em; padding: 3px 8px; gap: 4px; }
+.list.many { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.list.many .lp { padding: 7px 10px; font-size: .9em; }
+.steal-clock { margin-top: 10px; }

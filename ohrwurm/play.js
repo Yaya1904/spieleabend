@@ -92,14 +92,16 @@
     const nm = (i) => `<b style="color:${P(i).color}">${esc(P(i).name)}</b>`;
     const isMe = s.answerer === s.me;
     const cat = CATS.find((c) => c.id === s.cat);
-    const scores = `<div class="mini-scores">${s.players.map((p) => `<span style="--c:${p.color}"><i class="dot ${p.online ? 'on' : 'off'}"></i>${esc(p.name)} <b>${p.count}</b>/${s.target}<em class="jk ${p.joker ? '' : 'gone'}">🃏</em></span>`).join('')}
+    const many = s.players.length > 4;
+    const scores = `<div class="mini-scores ${many ? 'many' : ''}">${s.players.map((p) => `<span style="--c:${p.color}"><i class="dot ${p.online ? 'on' : 'off'}"></i>${esc(p.name)} <b>${p.count}</b>${many ? '' : '/' + s.target}<em class="jk ${p.joker ? '' : 'gone'}">🃏</em></span>`).join('')}
       ${s.phase !== 'lobby' ? '<button class="menu-btn" data-a="menu">☰</button>' : ''}</div>`;
     let h = '';
     switch (s.phase) {
       case 'lobby': {
         const st = s.settings;
         h = `<div class="center"><h2>Hi ${nm(s.me)}!</h2>
-          <div class="list">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}</div>`).join('')}</div>
+          ${me.team > 1 ? `<p class="muted small">Ihr seid ein Team mit ${me.team} Handys – jedes Handy kann buzzern.</p>` : ''}
+          <div class="list ${s.players.length > 4 ? 'many' : ''}">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}${p.team > 1 ? ` <small class="muted">${p.team} 📱</small>` : ''}</div>`).join('')}</div>
           <div class="glass settings">
             <div class="set-row"><span>Karten zum Sieg</span>${segRow('target', st.target, [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']])}</div>
             <div class="set-row"><span>Song startet</span>${segRow('start', st.start, [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']])}</div>
@@ -132,7 +134,7 @@
         if (isMe && !s.judge) {
           h = `${scores}<div class="center grow">${thief ? '<div class="steal-badge">🃏 Du klaust!</div>' : ''}<div class="cat-big pop">${cat.icon}<div>${cat.name}</div></div>
             <p class="hint">${cat.id === 'sing' ? 'Sing den Song weiter!' : esc(cat.hint) + ' – sag es laut!'}</p>
-            <p class="muted">${s.players.length === 2 ? nm(1 - s.me) + ' bewertet deine Antwort.' : 'Die anderen bewerten deine Antwort.'}</p>
+            <p class="muted">${s.players.length === 2 ? nm(s.me === 0 ? 1 : 0) + ' bewertet deine Antwort.' : 'Die anderen bewerten deine Antwort.'}</p>
             ${!thief && me.count > 1 ? '<p class="muted small">⚠️ Falsch = deine neueste Karte ist weg</p>' : ''}</div>`;
         } else {
           const j = s.judge;
@@ -145,22 +147,32 @@
             ${cat.id === 'sing' ? `<button class="btn secondary" data-a="orig">${j.orig ? '⏸ Original stoppen' : '▶ Original zum Vergleich'}${j.peeked || !j.canSteal ? '' : ' <small>(dann kein Klauen)</small>'}</button>` : ''}
             <p>${isMe ? 'Lagst du richtig?' : 'Hat ' + nm(s.answerer) + ' das richtig gemacht?'}</p>
             <div class="judge"><button class="btn bad" data-a="no">✗ Falsch</button><button class="btn good" data-a="ok">✓ Richtig</button></div>
-            ${j.canSteal && !j.peeked ? '<p class="muted small">Tipp: Bei „Falsch“ darfst du danach mit deinem 🃏 klauen.</p>' : ''}</div>`;
+            ${j.canSteal && !j.peeked ? (s.players.length > 2
+              ? '<p class="muted small">Tipp: Lass jemand anderen bewerten – wer die Lösung nicht sieht und nicht bewertet, darf bei „Falsch“ mit 🃏 klauen.</p>'
+              : '<p class="muted small">Tipp: Bei „Falsch“ darfst du danach mit deinem 🃏 klauen.</p>') : ''}</div>`;
         }
         break;
       }
-      case 'stealOffer':
-        if (s.offer === s.me) {
+      case 'stealOffer': {
+        const o = s.offer || { open: [], to: [] };
+        const left = o.until ? Math.max(0, o.until - o.now) : 0;
+        const clock = left ? `<div class="steal-clock" style="--ms:${left}ms"><i></i></div>` : '';
+        const undo = o.undo ? '<button class="btn small secondary" data-a="undo">↩ Vertippt – war doch richtig</button>' : '';
+        if (o.mine) {
           h = `${scores}<div class="center grow"><div class="trophy">🃏</div><h2>Klauen?</h2>
             <p>Du darfst selbst antworten: <b>${cat.icon} ${cat.name}</b>.</p>
+            ${o.open.length > 1 ? '<p class="hint">Schnell sein: Wer zuerst drückt, ist dran!</p>' : ''}
             <p class="muted small">Richtig → du ordnest den Song bei dir ein und behältst den Joker.<br>Falsch → dein Klau-Joker ist für dieses Spiel weg.</p>
             <button class="btn wide" data-a="steal">🃏 Ja, ich klaue!</button>
-            <button class="btn secondary wide" data-a="nosteal">Nein, auflösen</button>
-            <button class="btn small secondary" data-a="undo">↩ Vertippt – war doch richtig</button></div>`;
+            <button class="btn secondary wide" data-a="nosteal">${o.open.length > 1 ? 'Nein, ich passe' : 'Nein, auflösen'}</button>
+            ${clock}${undo}</div>`;
         } else {
-          h = `${scores}<div class="center grow"><h2>${nm(s.offer)} überlegt zu klauen …</h2><div class="spinner"></div></div>`;
+          const who = o.open.map(nm).join(', ');
+          h = `${scores}<div class="center grow"><h2>${o.open.length === 1 ? who + ' überlegt zu klauen …' : 'Wer klaut? ' + who}</h2>
+            <div class="spinner"></div>${clock}${undo}</div>`;
         }
         break;
+      }
       case 'place':
         if (isMe) {
           const tl = s.timeline; let rows = '';

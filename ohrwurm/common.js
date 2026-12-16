@@ -7,7 +7,9 @@ window.MQ = (() => {
     { id: 'both', name: 'Titel + Interpret', icon: '🎯', hint: 'Nenne Titel UND Interpret' },
     { id: 'sing', name: 'Weitersingen', icon: '🎙️', hint: 'Sing den Song weiter!' },
   ];
-  const COLORS = ['#ff3d8b', '#22d3ee', '#fbbf24', '#a3e635'];
+  // 8 gut unterscheidbare Spieler-/Teamfarben
+  const COLORS = ['#ff3d8b', '#22d3ee', '#fbbf24', '#a3e635', '#a78bfa', '#fb923c', '#60a5fa', '#e5e7eb'];
+  const MAX_PLAYERS = 8;
 
   const songs = (window.SONGS || []).map(([t, a, y, k, lang]) => ({
     id: (t + '|' + a).toLowerCase(), t, a, y, k, de: lang === 'de',
@@ -148,5 +150,5 @@ window.MQ = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { peerOpts, PREFIX, CATS, COLORS, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
+  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
 })();
