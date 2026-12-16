@@ -206,25 +206,42 @@
   ];
   ROOMS.forEach((r) => { if (!r.boss) r.mode = 'exit'; });
   ROOMS[6].mode = 'goal';
-  // Ausrüstung nach Raum i (ab Raum i+1): klein anfangen, immer stärker werden
-  const UPGRADES = [
-    { after: 0, icon: '🔫', name: 'Zweites Magazin', desc: 'Ihr könnt jetzt 2 Schüsse gleichzeitig abfeuern.', lo: { maxB: 2 } },
-    { after: 1, icon: '⚡', name: 'EMP-Granate & Bohrer', desc: 'Spieler 1: △ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. Spieler 2: △ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', abil: true },
-    { after: 2, icon: '💣', name: 'Minenleger', desc: 'L2 legt eine Mine (2 gleichzeitig).', lo: { mines: 2 } },
-    { after: 3, icon: '🛡️', name: 'Drittes Magazin + Abwehrschild', desc: '3 Schüsse gleichzeitig. □ = Abwehrschild (1 pro Raum): 4 s unverwundbar, Schüsse prallen zurück.', lo: { maxB: 3, guards: 1 } },
-    { after: 4, icon: '🚀', name: 'Rakete', desc: 'L1 2 Sekunden halten: fliegt durch Wände, riesige Explosion. 1 pro Raum.', lo: { missiles: 1 } },
-    { after: 5, icon: '🎾', name: 'Gummigeschosse', desc: 'Eure Schüsse prallen jetzt 2× ab.', lo: { bounces: 2 } },
-    { after: 6, icon: '🔱', name: 'Doppelrohr', desc: 'Jeder Schuss kommt doppelt – 4 Schüsse gleichzeitig.', lo: { twin: true, maxB: 4 } },
-    { after: 7, icon: '🎯', name: 'Zielsuchkopf', desc: 'Raketen lenken selbst zum nächsten Gegner. 2 Raketen pro Raum.', lo: { homing: true, missiles: 2 } },
-    { after: 8, icon: '💨', name: 'Turbomotor', desc: '20 % schneller und 2 Abwehrschilde pro Raum.', lo: { speed: 1.2, guards: 2 } },
-    { after: 9, icon: '🎆', name: 'Splitterraketen', desc: 'Raketen zerplatzen in sechs Nachexplosionen.', lo: { cluster: true } },
-    { after: 10, icon: '🏰', name: 'Großer Panzer', desc: 'Euer Panzer ist größer, hält 2 Treffer aus und feuert 6 Schüsse gleichzeitig.', lo: { big: true, maxB: 6 } },
+  // ---------- Die zwei Mäuse ----------
+  const MICE = [
+    { name: 'Krümel', fur: '#cfc7cc', trait: 'Tüftlerin – baut alles aus Kronkorken und Draht', ability: 'EMP-Granate' },
+    { name: 'Flocke', fur: '#dcb48e', trait: 'Draufgänger – erst fahren, dann denken', ability: 'Bohrer' },
   ];
-  function loadoutFor(room) {
+  // Geschenke unterwegs (gratis, für beide)
+  const UPGRADES = [
+    { after: 1, icon: '⚡', name: 'EMP-Granate & Bohrer', desc: 'Krümel: △ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. Flocke: △ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', abil: true },
+  ];
+  // ---------- Käse-Werkstatt: jeder Spieler kauft dauerhaft für seinen eigenen Panzer ----------
+  // lv = gekaufte Stufe (0 = nichts). Kosten je Stufe in Käse.
+  const SHOP = [
+    { id: 'mag', icon: '🔫', name: 'Magazin', cost: [8, 16, 26, 40], lv: ['2 Schüsse gleichzeitig', '3 Schüsse gleichzeitig', '4 Schüsse gleichzeitig', '5 Schüsse gleichzeitig'], fx: (lo, n) => { lo.maxB = 1 + n; } },
+    { id: 'speed', icon: '⚙️', name: 'Motor', cost: [10, 20, 32], lv: ['8 % schneller', '16 % schneller', '24 % schneller'], fx: (lo, n) => { lo.speed = 1 + 0.08 * n; } },
+    { id: 'bounce', icon: '🎾', name: 'Gummigeschosse', cost: [14, 32], lv: ['Schüsse prallen 2× ab', 'Schüsse prallen 3× ab'], fx: (lo, n) => { lo.bounces = 1 + n; } },
+    { id: 'mines', icon: '💣', name: 'Minenleger', cost: [8, 16], lv: ['L2 legt Minen (2 gleichzeitig)', '3 Minen gleichzeitig'], fx: (lo, n) => { lo.mines = n + 1; } },
+    { id: 'guard', icon: '🛡️', name: 'Abwehrschild', cost: [14, 30], lv: ['□: 4 s unverwundbar, Schüsse prallen zurück (1 pro Raum)', '2 Abwehrschilde pro Raum'], fx: (lo, n) => { lo.guards = n; } },
+    { id: 'missile', icon: '🚀', name: 'Raketen', cost: [18, 34, 55], lv: ['L1 2 s halten: fliegt durch Wände (1 pro Raum)', '2 Raketen pro Raum', '3 Raketen pro Raum'], fx: (lo, n) => { lo.missiles = n; } },
+    { id: 'homing', icon: '🎯', name: 'Zielsuchkopf', cost: [40], need: ['missile', 1], lv: ['Raketen lenken selbst zum nächsten Gegner'], fx: (lo) => { lo.homing = true; } },
+    { id: 'cluster', icon: '🎆', name: 'Splitterraketen', cost: [50], need: ['missile', 1], lv: ['Raketen zerplatzen in sechs Nachexplosionen'], fx: (lo) => { lo.cluster = true; } },
+    { id: 'twin', icon: '🔱', name: 'Doppelrohr', cost: [45], need: ['mag', 2], lv: ['Jeder Schuss kommt doppelt'], fx: (lo) => { lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } },
+    { id: 'spec', icon: '✨', name: 'Spezialfähigkeit', cost: [24, 45], needAbil: true, lv: ['EMP: größer, schneller bereit · Bohrer: schneller', 'Maximale Stufe'], fx: (lo, n) => { lo.spec = n; } },
+    { id: 'hull', icon: '🔧', name: 'Panzer-Ausbau', cost: [22, 55, 110], lv: ['Panzerplatten: jeder Raum beginnt mit Schutzhülle', 'Großer Panzer: hält 2 Treffer aus', 'KAMPFROBOTER: Beine, zwei Kanonen-Arme, 3 Treffer'], fx: (lo, n) => { if (n >= 1) lo.armor = true; if (n >= 2) lo.big = true; if (n >= 3) { lo.robo = true; lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } } },
+  ];
+  const HULL_NAMES = ['Blechpanzer', 'Gepanzerter Blechpanzer', 'Großer Panzer', 'Kampfroboter'];
+  const shopOk = (it, levels, room) => !(it.need && (levels[it.need[0]] || 0) < it.need[1]) && !(it.needAbil && room < 2);
+  function loadoutFor(room, levels) {
     const lo = { maxB: 1, bounces: 1, mines: 0, guards: 0, missiles: 0, speed: 1 }; let abil = false;
+    levels = levels || {};
+    for (const it of SHOP) { const n = Math.min(levels[it.id] || 0, it.cost.length); if (n) it.fx(lo, n); }
     for (const u of UPGRADES) if (u.after < room) { Object.assign(lo, u.lo || {}); if (u.abil) abil = true; }
+    lo.maxB = Math.min(lo.maxB, 7);
     return { lo, abil };
   }
+  // Käse-Belohnungen
+  const CHEESE = { room: 10, boss: 30 };
   const CHECKPOINTS = [0, 4, 8, 12];
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
@@ -410,5 +427,5 @@
     }
     const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { ROOMS, UPGRADES, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
 })();

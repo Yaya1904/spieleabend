@@ -29,7 +29,7 @@
   // Spielstände
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
-  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats) })); }
+  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}) })); }
   const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
@@ -162,8 +162,8 @@
   const menu = new Menu($('mList'), $('mInfo'), () => renderChips());
   function storyInfo() {
     const sv = loadStory();
-    const st = sv ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Raum ${sv.room + 1} / ${ST.ROOMS.length}</b> · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}</div><div class="sc-r">${hearts(sv.lives, storyLives())} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div><div class="sc-r muted">Spielzeit ${fmtTime(sv.t)} · gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.room / ST.ROOMS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand – startet ein neues Abenteuer!</div>';
-    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Zwei mutige Mäuse springen in ihre Blechpanzer und jagen ihn durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln, neuen Gegnern und immer besserer Ausrüstung.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
+    const st = sv ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Raum ${sv.room + 1} / ${ST.ROOMS.length}</b> · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}</div><div class="sc-r">${hearts(sv.lives, storyLives())} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div>${sv.wallet ? `<div class="sc-r">${sv.wallet.map((w, i) => `🧀 <b>${w}</b> ${esc((ST.MICE[i] || {}).name || '')}`).join(' · ')}</div>` : ''}<div class="sc-r muted">Spielzeit ${fmtTime(sv.t)} · gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.room / ST.ROOMS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand – startet ein neues Abenteuer!</div>';
+    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Zwei mutige Mäuse springen in ihre Blechpanzer und jagen ihn durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln und neuen Gegnern.</p><p>Krümel und Flocke sammeln unterwegs Käse und bauen damit in der <b>Käse-Werkstatt</b> ihre Panzer aus – vom kleinen Blechpanzer bis zum Kampfroboter.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
   }
   function arcadeInfo() {
     const sv = loadArcade();
@@ -288,8 +288,12 @@
 
   // ---------- Spielablauf: Arcade ----------
   function playerOpts(lo, abil) {
-    return S.players.map((p, i) => ({ name: p.name, stats: p.stats, perks: S.mode === 'story' ? [] : p.perks, color: pc(i), missiles: S.mode === 'story' ? (lo.missiles || 0) : p.missiles || 0, guards: S.mode === 'story' ? (lo.guards || 0) : p.guards || 0,
-      abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] }));
+    const story = S.mode === 'story';
+    return S.players.map((p, i) => {
+      const plo = story ? ST.loadoutFor(S.room, p.shop).lo : null;
+      return { name: p.name, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0,
+        abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] };
+    });
   }
   function startCampaign(from, keepStats, lives) {
     if (!S.players.length) return;
@@ -310,7 +314,7 @@
   }
   function beginLevel(L, theme, stage, lo, abil, song) {
     S.paused = false;
-    game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, players: playerOpts(lo || {}, abil) });
+    game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', players: playerOpts(lo || {}, abil) });
     game.load(L);
     layout();
     renderer.setGame(game, theme);
@@ -339,7 +343,10 @@
   function startStory(room, sv) {
     if (!S.players.length) return;
     S.mode = 'story';
-    S.players.forEach((p, i) => { p.stats = sv && sv.stats && sv.stats[i] ? Object.assign(newStats(), sv.stats[i]) : newStats(); });
+    S.players.forEach((p, i) => {
+      p.stats = sv && sv.stats && sv.stats[i] ? Object.assign(newStats(), sv.stats[i]) : newStats();
+      p.wallet = sv && sv.wallet ? sv.wallet[i] || 0 : 0; p.shop = sv && sv.shop && sv.shop[i] ? sv.shop[i] : {};
+    });
     if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
     S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
     S.storyT = sv ? sv.t || 0 : 0; S.room = room;
@@ -407,6 +414,73 @@
     A.play('nav');
     setTimeout(() => { shot.remove(); cv.style.transition = ''; cv.style.transform = ''; S.sliding = false; renderAll(); }, 1200);
   }
+  // ---------- Käse-Werkstatt (nach jedem Raum): jeder Spieler kauft mit seinem Controller ----------
+  function shopRows(i) {
+    const p = S.players[i], lv = p.shop || (p.shop = {});
+    return ST.SHOP.filter((it) => ST.shopOk(it, lv, S.room + 1)).map((it) => {
+      const n = lv[it.id] || 0, max = it.cost.length, cost = n < max ? it.cost[n] : null;
+      return { it, n, max, cost, can: cost !== null && (p.wallet || 0) >= cost };
+    });
+  }
+  function openShop() {
+    S.phase = 'shop'; S.phaseT = 0;
+    S.shop = S.players.map((p, i) => ({ i: 0, done: false, flash: 0, rows: shopRows(i).length }));
+    // erste Auswahl: etwas Bezahlbares
+    S.shop.forEach((sh, i) => { const r = shopRows(i), k = r.findIndex((x) => x.can); sh.i = k >= 0 ? k : r.length; });
+    A.play('upgrade'); renderAll();
+  }
+  const shopCtl = (i) => ({
+    // zweispaltige Liste: ▲▼ springt um eine Zeile, ◀▶ wechselt die Spalte
+    move: (d) => { const sh = S.shop[i]; if (!sh || sh.done) return; const n = shopRows(i).length;
+      if (sh.i >= n) sh.i = d < 0 ? (n % 2 ? n - 1 : n - 2) : 0; else { sh.i += 2 * d; if (sh.i >= n || sh.i < 0) sh.i = n; }
+      A.play('nav'); renderAll(); },
+    change: (d) => { const sh = S.shop[i]; if (!sh || sh.done) return; const n = shopRows(i).length; if (sh.i >= n) return; const j = sh.i + d; if (j >= 0 && j < n && Math.floor(j / 2) === Math.floor(sh.i / 2)) { sh.i = j; A.play('nav'); renderAll(); } },
+  });
+  function shopOk(i) {
+    const sh = S.shop[i]; if (!sh) return;
+    if (sh.done) { sh.done = false; A.play('nav'); renderAll(); return; }
+    const rows = shopRows(i);
+    if (sh.i >= rows.length) { sh.done = true; A.play('select'); shopCheck(); renderAll(); return; }
+    const r = rows[sh.i], p = S.players[i];
+    if (!r.can) { A.play('nope'); sh.flash = Date.now(); renderAll(); return; }
+    p.wallet -= r.cost; p.shop[r.it.id] = r.n + 1; sh.bought = r.it.id; sh.boughtAt = Date.now();
+    A.play('buy'); rumble(i, 0.3, 0.6, 140);
+    if (r.it.id === 'hull' && r.n + 1 === 3) toast(`🤖 <b style="color:${pc(i)}">${esc(p.name)}</b> fährt jetzt einen <b>Kampfroboter</b>!`, 'perk');
+    S.room++; saveStory(); S.room--;
+    renderAll();
+  }
+  function shopCheck() {
+    if (!S.shop || !S.shop.every((sh, i) => sh.done || !online.has(S.players[i].pid) && i > 0)) return;
+    S.shop = null; S.phase = 'none';
+    const up = ST.UPGRADES.find((u) => u.after === S.room);
+    S.pendingUp = up || null;
+    slideTo(() => startRoom(S.room + 1));
+    if (up) setTimeout(() => A.play('upgrade'), 1300);
+  }
+  function shopHtml() {
+    const cols = S.players.map((p, i) => {
+      const sh = S.shop[i], rows = shopRows(i), lv = p.shop || {}, M = ST.MICE[i] || ST.MICE[0];
+      const hull = ST.HULL_NAMES[lv.hull || 0];
+      const list = rows.map((r, k) => {
+        const pips = Array.from({ length: r.max }, (_, q) => `<i class="${q < r.n ? 'on' : ''}"></i>`).join('');
+        const price = r.cost === null ? '<span class="sh-max">MAX</span>' : `<span class="sh-cost ${r.can ? '' : 'no'}">🧀 ${r.cost}</span>`;
+        return `<div class="sh-it ${k === sh.i && !sh.done ? 'on' : ''} ${r.cost === null ? 'full' : ''} ${sh.bought === r.it.id && Date.now() - sh.boughtAt < 500 ? 'got' : ''}"><span class="sh-ic">${r.it.icon}</span><span class="sh-nm">${esc(r.it.name)}<span class="sh-pips">${pips}</span></span>${price}</div>`;
+      }).join('') + `<div class="sh-it done ${sh.i >= rows.length || sh.done ? 'on' : ''}"><span class="sh-ic">✔</span><span class="sh-nm">${sh.done ? 'Bereit!' : 'Fertig'}</span></div>`;
+      const cur = rows[sh.i];
+      const desc = sh.done ? `Warte auf ${S.players.length > 1 ? 'die andere Maus' : '…'} · ${gk('x')} zurück in die Werkstatt` : cur ? `<b>${esc(cur.it.name)}${cur.max > 1 ? ' · Stufe ' + Math.min(cur.n + 1, cur.max) : ''}:</b> ${esc(cur.it.lv[Math.min(cur.n, cur.max - 1)])}${cur.cost !== null && !cur.can ? ` <span class="sh-need">– noch ${cur.cost - (p.wallet || 0)} 🧀</span>` : ''}` : 'Weiter zum nächsten Raum';
+      const g = S.gain && S.gain[i] ? S.gain[i] : [0, 0];
+      return `<div class="sh-col ${sh.done ? 'ready' : ''}" style="--pc:${pc(i)}">
+        <div class="sh-head"><span class="sh-face">${mouseFace(i, 64)}</span><div><b class="sh-name">${esc(M.name)}</b><small>${esc(p.name)} · ${esc(hull)}</small></div><span class="sh-wallet"><span class="cheese-ic">🧀</span>${p.wallet || 0}</span></div>
+        <div class="sh-gain">+${g[0]} gesammelt · +${g[1]} Raum-Bonus</div>
+        <div class="sh-list">${list}</div><div class="sh-desc ${sh.flash && Date.now() - sh.flash < 400 ? 'shake' : ''}">${desc}</div></div>`;
+    }).join('');
+    return `<div class="card-ov shop"><div class="world">Raum ${S.room + 1} geschafft · nächster: ${esc((ST.ROOMS[S.room + 1] || {}).name || '')}</div><h1>🧀 Käse-Werkstatt</h1><div class="sh-cols n${S.players.length}">${cols}</div><div class="pm-help">${gk('ud')} ◀ ▶ Auswählen ${gk('x')} Kaufen · auf <b>Fertig</b> ${gk('x')} wenn ihr bereit seid</div></div>`;
+  }
+  // Kleines Mausgesicht (SVG, in Spielerfarbe)
+  function mouseFace(i, sz) {
+    const M = ST.MICE[i] || ST.MICE[0], f = M.fur, sc = pc(i);
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="14" cy="18" r="12" fill="${f}"/><circle cx="14" cy="18" r="7.5" fill="#f4a9b8"/><circle cx="50" cy="18" r="12" fill="${f}"/><circle cx="50" cy="18" r="7.5" fill="#f4a9b8"/><ellipse cx="32" cy="37" rx="20" ry="18" fill="${f}"/><ellipse cx="25" cy="34" rx="4" ry="5" fill="#1d1620"/><ellipse cx="39" cy="34" rx="4" ry="5" fill="#1d1620"/><circle cx="26.3" cy="32.2" r="1.6" fill="#fff"/><circle cx="40.3" cy="32.2" r="1.6" fill="#fff"/><ellipse cx="32" cy="42" rx="3" ry="2.2" fill="#e56f8d"/><circle cx="20" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><circle cx="44" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><path d="M29 45.5q3 2.5 6 0" stroke="#5a3a40" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 52q18 10 36 0l-2 6q-16 7-32 0z" fill="${sc}"/></svg>`;
+  }
   const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
   function phaseTick(dt) {
     if (S.paused) return;
@@ -426,10 +500,7 @@
       if (S.phaseT > (S.mode === 'story' ? 2.4 : 3.6)) {
         if (S.mode === 'story') {
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
-          const up = ST.UPGRADES.find((u) => u.after === S.room);
-          S.pendingUp = up || null;
-          slideTo(() => startRoom(S.room + 1));
-          if (up) setTimeout(() => A.play('upgrade'), 1300);
+          openShop();
         } else if (S.level + 1 >= LEVELS.length) victory();
         else slideTo(() => startLevel(S.level + 1));
       }
@@ -457,6 +528,9 @@
     S.phase = 'clear'; S.phaseT = 0;
     if (S.mode === 'story') {
       S.extra = false;
+      // Käse gutschreiben: Eingesammeltes + Raum-Bonus (wer ausgeschieden ist, bekommt trotzdem den Bonus)
+      const bonus = ST.ROOMS[S.room].boss ? ST.CHEESE.boss : ST.CHEESE.room;
+      S.gain = S.players.map((p, i) => { const g = ((game && game.players[i] && game.players[i].cheese) || 0); p.wallet = (p.wallet || 0) + g + bonus; if (game && game.players[i]) game.players[i].cheese = 0; return [g, bonus]; });
       if (!ST.ROOMS[S.room].boss) { S.room++; saveStory(); S.room--; }
     } else {
       S.extra = (S.level + 1) % 5 === 0 && S.level + 1 < LEVELS.length;
@@ -549,7 +623,7 @@
       const abil = ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk('tr')}🔩</span>` : '';
       el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
         ${tankIcon(pc(i), null, 44)}
-        <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span><span class="pkills">${p.stats.kills} ✕</span></div>
+        <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span>${story ? `<span class="pcheese">🧀 ${(p.wallet || 0) + (ps ? ps.cheese || 0 : 0)}</span>` : ''}<span class="pkills">${p.stats.kills} ✕</span></div>
         <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
         <div class="pperks">${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
       </div>`;
@@ -597,6 +671,8 @@
       const other = S.ok ? `<p class="muted">+${S.ok} durch Fässer, Feuer oder eigene Querschläger der Gegner</p>` : '';
       const nextW = S.extra ? WORLDS[worldOf(S.level + 1)] : null;
       h = `<div class="card-ov clear"><h1>${story ? (L.boss ? 'Baron Krawall ist besiegt!' : 'Raum geschafft!') : 'Mission geschafft!'}</h1><div class="resrow">${rows}</div>${other}${S.extra ? `<div class="extra">♥ +1 Extra-Leben!</div><p>Nächste Welt: <b>${esc(nextW.name)}</b></p>` : ''}${story && !L.boss ? '<p class="muted">💾 Gespeichert</p>' : ''}</div>`;
+    } else if (S.phase === 'shop' && S.shop) {
+      h = shopHtml();
     } else if (S.phase === 'upgrade' && S.upgrade) {
       const u = S.upgrade;
       h = `<div class="card-ov upgrade"><div class="world">Neue Ausrüstung</div><div class="up-ic">${u.icon}</div><h1>${esc(u.name)}</h1><p class="up-d">${esc(u.desc)}</p><div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
@@ -751,6 +827,7 @@
         case 'mine': A.play('mine'); hudDirty = true; break;
         case 'armed': A.play('armed'); break;
         case 'crate': A.play('crate'); break;
+        case 'cheese': { const now = performance.now(); if (ev.big) A.play('cheesebig'); else if (now - (S.lastCheeseSnd || 0) > 55) { S.lastCheeseSnd = now; A.play('cheese'); } hudDirty = true; break; }
         case 'empty': A.play('empty'); break;
         case 'respawn': A.play('respawn'); hudDirty = true; break;
         case 'drop': A.play('drop'); break;
@@ -880,6 +957,7 @@
       if (i < 0) { if (down(0) && S.players.some((p) => !online.has(p.pid))) padJoin(gp.index); continue; }
       const ph = S.phase;
       if (ph === 'cut' || ph === 'upgrade') { if (down(0) || down(9)) goReady(); continue; }
+      if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
       if (S.paused) {
