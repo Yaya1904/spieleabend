@@ -46,6 +46,36 @@ window.MQ = (() => {
     return '';
   }
 
+  // ---------- Spielmodi und Einstellungen (gemeinsam für TV und Handy) ----------
+  const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
+  const MODES = [
+    { id: 'classic', icon: '🎯', name: 'Klassisch', desc: 'Buzzern, Kategorie per Licht, Song auf den eigenen Zeitstrahl. Mit Klau- und Mitsing-Joker.' },
+    { id: 'party', icon: '🎉', name: 'Party', desc: 'Alle tippen gleichzeitig das Jahr. Wer am nächsten liegt, bekommt die Karte. Ideal für große Runden.' },
+    { id: 'duel', icon: '⚔️', name: 'Team-Duell', desc: 'Zwei Teams, ein Zeitstrahl pro Team. Jedes Handy kann für sein Team buzzern.' },
+  ];
+  function settingRows(st) {
+    const rows = [
+      { key: 'target', label: 'Karten zum Sieg', opts: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']], on: [String(st.target)] },
+      { key: 'start', label: 'Song startet', opts: [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']], on: [st.start] },
+      { key: 'lang', label: 'Songs', opts: [['all', 'alle'], ['de', 'deutsch'], ['int', 'international']], on: [st.lang] },
+      { key: 'decade', label: 'Jahrzehnte', multi: true, opts: DECADES.map((d) => [String(d), String(d).slice(2) + 'er']), on: (st.decades || []).map(String) },
+    ];
+    if (st.mode === 'party') rows.push({ key: 'partyTime', label: 'Zeit zum Tippen', opts: [['20', '20 s'], ['30', '30 s'], ['45', '45 s']], on: [String(st.partyTime)] });
+    else {
+      rows.push({ key: 'cat', label: 'Kategorien', multi: true, opts: CATS.map((c) => [c.id, c.icon + ' ' + c.name]), on: st.cats || [] });
+      rows.push({ key: 'steal', label: '🃏 Klau-Joker', opts: [['on', 'an'], ['off', 'aus']], on: [st.steal ? 'on' : 'off'] });
+      rows.push({ key: 'sing', label: '🎤 Mitsing-Joker', opts: [['on', 'an'], ['off', 'aus']], on: [st.sing ? 'on' : 'off'] });
+    }
+    return rows;
+  }
+  function settingsHtml(st) {
+    return settingRows(st).map((r) => `<div class="set-row k-${r.key} ${r.multi ? 'col' : ''}"><span>${esc(r.label)}</span>
+      <div class="${r.multi ? 'chips' : 'seg'}">${r.opts.map(([v, l]) => `<button class="${r.multi ? 'chip ' : ''}${r.on.includes(v) ? 'on' : ''}" data-set="${r.key}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('');
+  }
+  function modesHtml(cur) {
+    return MODES.map((m) => `<button class="mode-card ${cur === m.id ? 'on' : ''}" data-set="mode" data-v="${m.id}"><div class="m-ic">${m.icon}</div><div class="m-name">${m.name}</div><div class="m-desc">${m.desc}</div></button>`).join('');
+  }
+
   // Bildschirm wach halten (iOS 16.4+)
   let wakeLock = null;
   async function keepAwake() {
@@ -150,5 +180,5 @@ window.MQ = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
+  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, DECADES, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
 })();

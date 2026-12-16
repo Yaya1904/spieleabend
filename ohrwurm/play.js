@@ -6,6 +6,7 @@
   localStorage.setItem('mq_pid', pid);
   let code = (new URLSearchParams(location.search).get('r') || localStorage.getItem('mq_code') || '').toUpperCase();
   let name = localStorage.getItem('mq_name') || '';
+  let guessY = null, guessRound = -1;
   let peer = null, conn = null, S = null, wantConn = false, retryT = null, menuOpen = false, confirmEnd = false;
 
   $('inpCode').value = code; $('inpName').value = name;
@@ -77,15 +78,17 @@
 
   // ---------- Darstellung ----------
   let lastKey = '';
-  const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
-  function segRow(key, val, opts) {
-    return `<div class="seg">${opts.map(([v, l]) => `<button class="${String(val) === v ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  }
   function render() {
     if (!S) return;
     const s = S, me = s.players[s.me], el = $('main');
     document.body.style.setProperty('--me', me.color);
-    const key = JSON.stringify([s, menuOpen, confirmEnd]);
+    // Beim Jahr-Tippen nicht neu zeichnen, nur weil andere getippt haben (sonst springt der Regler)
+    const ks = { ...s };
+    if (s.guess) ks.guess = { ...s.guess, now: 0, done: s.guess.mine == null ? [] : s.guess.done };
+    if (s.offer) ks.offer = { ...s.offer, now: 0 };
+    const key = JSON.stringify([ks, menuOpen, confirmEnd]);
+    const cnt = $('main').querySelector('.gcount');
+    if (cnt && s.guess) cnt.textContent = `${s.guess.done.length}/${s.players.length} haben getippt`;
     if (key === lastKey) return;
     lastKey = key;
     const P = (i) => s.players[i];
@@ -93,23 +96,57 @@
     const isMe = s.answerer === s.me;
     const cat = CATS.find((c) => c.id === s.cat);
     const many = s.players.length > 4;
-    const scores = `<div class="mini-scores ${many ? 'many' : ''}">${s.players.map((p) => `<span style="--c:${p.color}"><i class="dot ${p.online ? 'on' : 'off'}"></i>${esc(p.name)} <b>${p.count}</b>${many ? '' : '/' + s.target}<em class="jk ${p.joker ? '' : 'gone'}">🃏</em></span>`).join('')}
+    const scores = `<div class="mini-scores ${many ? 'many' : ''}">${s.players.map((p) => `<span style="--c:${p.color}"><i class="dot ${p.online ? 'on' : 'off'}"></i>${esc(p.name)} <b>${p.count}</b>${many ? '' : '/' + s.target}${s.settings.steal && s.mode !== 'party' ? `<em class="jk ${p.joker ? '' : 'gone'}">🃏</em>` : ''}${s.settings.sing && s.mode !== 'party' ? `<em class="jk ${p.sj ? '' : 'gone'}">🎤</em>` : ''}</span>`).join('')}
       ${s.phase !== 'lobby' ? '<button class="menu-btn" data-a="menu">☰</button>' : ''}</div>`;
     let h = '';
     switch (s.phase) {
       case 'lobby': {
-        const st = s.settings;
-        h = `<div class="center"><h2>Hi ${nm(s.me)}!</h2>
-          ${me.team > 1 ? `<p class="muted small">Ihr seid ein Team mit ${me.team} Handys – jedes Handy kann buzzern.</p>` : ''}
-          <div class="list ${s.players.length > 4 ? 'many' : ''}">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}${p.team > 1 ? ` <small class="muted">${p.team} 📱</small>` : ''}</div>`).join('')}</div>
-          <div class="glass settings">
-            <div class="set-row"><span>Karten zum Sieg</span>${segRow('target', st.target, [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']])}</div>
-            <div class="set-row"><span>Song startet</span>${segRow('start', st.start, [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']])}</div>
-            <div class="set-row"><span>Songs</span>${segRow('lang', st.lang, [['all', 'alle'], ['de', 'deutsch'], ['int', 'internat.']])}</div>
-            <div class="set-row col"><span>Jahrzehnte</span><div class="chips">${DECADES.map((d) => `<button class="chip ${st.decades.includes(d) ? 'on' : ''}" data-set="decade" data-v="${d}">${String(d).slice(2)}er</button>`).join('')}</div></div>
+        const st = s.settings, duel = s.mode === 'duel';
+        const teamBox = duel ? `<div class="glass my-team" style="--c:${me.color}"><div>Du spielst für <b style="color:${me.color}">${esc(me.name)}</b></div>
+            <button class="btn small secondary" data-a="team">⇄ Team wechseln</button></div>
+          <div class="teams">${s.players.map((p) => `<div class="team-box" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.who.map((w) => `<span>${esc(w)}</span>`).join('') || '<span class="muted">noch leer</span>'}</div>`).join('')}</div>`
+          : `${me.team > 1 ? `<p class="muted small">Ihr seid ein Team mit ${me.team} Handys – jedes Handy kann buzzern.</p>` : ''}
+          <div class="list ${s.players.length > 4 ? 'many' : ''}">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}${p.team > 1 ? ` <small class="muted">${p.team} 📱</small>` : ''}</div>`).join('')}</div>`;
+        const ready = duel ? s.players.length === 2 && s.players.every((p) => p.team > 0) : s.players.length > 0;
+        h = `<div class="center lobby-ph"><h2>Hi ${duel ? esc(name) : nm(s.me)}!</h2>
+          <div class="sec-title">Spielmodus</div>
+          <div class="modes-ph">${MQ.modesHtml(s.mode)}</div>
+          ${teamBox}
+          <div class="sec-title">Einstellungen</div>
+          <div class="glass settings">${MQ.settingsHtml(st)}
             <div class="muted small">${s.pool} Songs${s.fresh != null ? ' (' + s.fresh + ' noch nicht gehört)' : ''} · ${s.demo ? 'ohne Musik (Spotify am iPad nicht verbunden)' : 'Musik über Spotify'}</div>
           </div>
-          <button class="btn wide" data-a="start">Spiel starten</button></div>`;
+          <div class="sticky-pad"></div>
+          <button class="btn wide sticky" data-a="start" ${ready ? '' : 'disabled'}>${ready ? 'Spiel starten' : 'Beide Teams brauchen ein Handy'}</button></div>`;
+        break;
+      }
+      case 'guess': {
+        const g = s.guess || {};
+        const ready = s.status === 'playing' || s.status === 'demo';
+        if (s.status === 'error') {
+          h = `${scores}<div class="center grow"><div class="err-box glass"><b>Musik hakt</b><p>${esc(s.err)}</p></div>
+            <button class="btn wide" data-a="retry">Nochmal versuchen</button>
+            <button class="btn secondary wide" data-a="skip">Anderen Song nehmen</button></div>`;
+          break;
+        }
+        const left = g.until ? Math.max(0, g.until - g.now) : 0;
+        const clock = left ? `<div class="steal-clock" style="--ms:${left}ms"><i></i></div>` : '';
+        const done = (g.done || []).length;
+        if (g.mine != null) {
+          h = `${scores}<div class="center grow"><div class="cat-big pop">🗓️<div>${g.mine}</div></div>
+            <h2>Tipp abgegeben ✓</h2><p class="muted">${done}/${s.players.length} haben getippt – gleich wird aufgelöst.</p>${clock}</div>`;
+          break;
+        }
+        if (guessY === null || guessRound !== s.round) { guessY = 2005; guessRound = s.round; }
+        h = `${scores}<div class="center grow guess">
+          <p class="muted">${ready ? 'Aus welchem Jahr ist der Song?' : 'Song lädt …'}</p>
+          <div class="year-big" id="yearBig">${guessY}</div>
+          <div class="year-row"><button class="btn secondary yr-btn" data-y="-1">−</button>
+            <input type="range" id="yearRange" min="${g.min}" max="${g.max}" value="${guessY}">
+            <button class="btn secondary yr-btn" data-y="1">＋</button></div>
+          <div class="chips decs">${MQ.DECADES.map((d) => `<button class="chip" data-dec="${d}">${String(d).slice(2)}er</button>`).join('')}</div>
+          <button class="btn wide" data-a="guess" ${ready ? '' : 'disabled'}>Tipp abgeben</button>
+          ${clock}<p class="muted small gcount">${done}/${s.players.length} haben getippt</p></div>`;
         break;
       }
       case 'listen':
@@ -126,7 +163,7 @@
         }
         break;
       case 'spin':
-        h = `${scores}<div class="center grow"><h2>${s.buzzer === s.me ? 'Du warst am schnellsten!' : nm(s.buzzer) + ' hat gebuzzert!'}</h2>
+        h = `${scores}<div class="center grow"><h2>${s.buzzer === s.me ? (s.buzzName ? esc(s.buzzName) + ' war für euch am schnellsten!' : 'Du warst am schnellsten!') : (s.buzzName ? esc(s.buzzName) + ' (' + nm(s.buzzer) + ')' : nm(s.buzzer)) + ' hat gebuzzert!'}</h2>
           <div class="spinner"></div><p class="muted">Schau auf den Fernseher – das Licht entscheidet die Kategorie …</p></div>`;
         break;
       case 'answer': {
@@ -135,6 +172,8 @@
           h = `${scores}<div class="center grow">${thief ? '<div class="steal-badge">🃏 Du klaust!</div>' : ''}<div class="cat-big pop">${cat.icon}<div>${cat.name}</div></div>
             <p class="hint">${cat.id === 'sing' ? 'Sing den Song weiter!' : esc(cat.hint) + ' – sag es laut!'}</p>
             <p class="muted">${s.players.length === 2 ? nm(s.me === 0 ? 1 : 0) + ' bewertet deine Antwort.' : 'Die anderen bewerten deine Antwort.'}</p>
+            ${s.sing && s.sing.on ? '<div class="sing-badge pop">🎤 Der Song läuft – sing mit!</div>' : ''}
+            ${s.sing && s.sing.can ? '<button class="btn wide sing-btn" data-a="singjoker">🎤 Mitsing-Joker einsetzen<small>Der Song läuft beim Singen mit · 1× pro Spiel</small></button>' : ''}
             ${!thief && me.count > 1 ? '<p class="muted small">⚠️ Falsch = deine neueste Karte ist weg</p>' : ''}</div>`;
         } else {
           const j = s.judge;
@@ -144,7 +183,8 @@
           h = `${scores}<div class="center grow"><p class="muted">${isMe ? 'Bewerte dich selbst:' : nm(s.answerer) + (thief ? ' klaut und muss:' : ' muss:')}</p>
             <div class="cat-big pop">${cat.icon}<div>${cat.name}</div></div>
             ${sol}
-            ${cat.id === 'sing' ? `<button class="btn secondary" data-a="orig">${j.orig ? '⏸ Original stoppen' : '▶ Original zum Vergleich'}${j.peeked || !j.canSteal ? '' : ' <small>(dann kein Klauen)</small>'}</button>` : ''}
+            ${j.singAlong ? '<p class="hint">🎤 Mitsing-Joker: Der Song läuft mit</p>' : ''}
+            ${cat.id === 'sing' && !j.singAlong ? `<button class="btn secondary" data-a="orig">${j.orig ? '⏸ Original stoppen' : '▶ Original zum Vergleich'}${j.peeked || !j.canSteal ? '' : ' <small>(dann kein Klauen)</small>'}</button>` : ''}
             <p>${isMe ? 'Lagst du richtig?' : 'Hat ' + nm(s.answerer) + ' das richtig gemacht?'}</p>
             <div class="judge"><button class="btn bad" data-a="no">✗ Falsch</button><button class="btn good" data-a="ok">✓ Richtig</button></div>
             ${j.canSteal && !j.peeked ? (s.players.length > 2
@@ -191,19 +231,19 @@
         h = `${scores}<div class="center grow">
           <div class="rcard pop">${r.img ? `<img src="${esc(r.img)}" alt="">` : ''}<div><div class="yr">${r.y}</div><b>${esc(r.t)}</b><div class="muted">${esc(r.a)}</div></div></div>
           <p class="hint">${esc(r.text)}</p>
+          ${s.party ? `<div class="party-list">${s.party.map((x) => `<div class="${x.win ? 'win' : ''}" style="--c:${P(x.i).color}"><b>${esc(P(x.i).name)}</b><span>${x.y}</span><em>${x.d === 0 ? '🎯 exakt' : '±' + x.d}</em></div>`).join('')}</div>` : ''}
           <button class="btn wide" data-a="next">Nächster Song ▶</button></div>`;
         break;
       }
       case 'won': {
-        const fmt = (ms) => ms === null ? '–' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
         const rows = [...s.stats].sort((a, b) => b.cards - a.cards);
-        h = `<div class="center grow"><div class="trophy">🏆</div><h2>${s.winner === s.me ? 'Du hast gewonnen!' : nm(s.winner) + ' hat gewonnen!'}</h2>
+        h = `<div class="center grow"><div class="trophy">🏆</div><h2>${s.winner === s.me ? (s.mode === 'duel' ? 'Euer Team hat gewonnen!' : 'Du hast gewonnen!') : nm(s.winner) + ' hat gewonnen!'}</h2>
+          ${(s.awards || []).length ? `<div class="awards-ph">${s.awards.map((a) => `<div class="glass" style="--c:${a.color}"><span>${a.ic}</span><div><small class="muted">${esc(a.t)}</small><b style="color:${a.color}">${esc(a.name)}</b></div></div>`).join('')}</div>` : ''}
           <div class="stat-cards">${rows.map((r) => `<div class="glass stat-card" style="--c:${r.color}"><div class="sc-head"><b style="color:${r.color}">${esc(r.name)}</b><span class="big">${r.cards} 🎵</span></div>
-            <div class="sc-grid"><span>Gebuzzert</span><b>${r.buzz}</b><span>Antworten richtig</span><b>${r.right}/${r.right + r.wrong}</b>
-            <span>Einordnen richtig</span><b>${r.placeOk}/${r.placeOk + r.placeBad}</b><span>Geklaut</span><b>${r.stealOk}/${r.steals}</b>
-            <span>Karten abgegeben</span><b>${r.lost || 0}</b><span>Schnellster Buzz</span><b>${fmt(r.fastest)}</b></div></div>`).join('')}</div>
+            ${r.who ? `<div class="muted small">${esc(r.who)}</div>` : ''}
+            <div class="sc-grid">${r.cells.map((c) => `<span>${esc(c[0])}</span><b>${esc(c[1])}</b>`).join('')}</div></div>`).join('')}</div>
           <button class="btn wide" data-a="again">Nochmal spielen</button>
-          <button class="btn secondary wide" data-a="end">Zurück zur Lobby</button></div>`;
+          <button class="btn secondary wide" data-a="end">Zurück zum Menü</button></div>`;
         break;
       }
     }
@@ -219,6 +259,13 @@
     el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => act(b.dataset.a));
     el.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => send({ t: 'set', key: b.dataset.set, val: b.dataset.v }));
     el.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => { S.sel = +b.dataset.g; send({ t: 'sel', g: S.sel }); lastKey = ''; render(); });
+    const rng = el.querySelector('#yearRange');
+    const setY = (y) => { guessY = Math.max(+rng.min, Math.min(+rng.max, y)); rng.value = guessY; el.querySelector('#yearBig').textContent = guessY; };
+    if (rng) {
+      rng.oninput = () => setY(+rng.value);
+      el.querySelectorAll('[data-y]').forEach((b) => b.onclick = () => setY(guessY + +b.dataset.y));
+      el.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => setY(+b.dataset.dec + 5));
+    }
     const sel = el.querySelector('.gap.sel'); if (sel && s.phase === 'place') sel.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   function act(a) {
@@ -229,6 +276,7 @@
       case 'ok': send({ t: 'judge', ok: true }); break;
       case 'no': send({ t: 'judge', ok: false }); break;
       case 'place': if (S.sel !== null && S.sel !== undefined) send({ t: 'place', g: S.sel }); break;
+      case 'guess': send({ t: 'guess', y: guessY }); break;
       case 'skip': case 'end': menuOpen = false; confirmEnd = false; send({ t: a }); break;
       default: send({ t: a });
     }
