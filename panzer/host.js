@@ -27,6 +27,22 @@
   }
   const newStats = () => E.newStats();
   // Spielstände
+  // Sammelsachen (bleiben über alle Spielstände erhalten): gefundene Dinge + was jede Maus trägt
+  const COL = (() => { try { const c = JSON.parse(localStorage.getItem('bp_collect') || '{}'); return { found: c.found || [], equip: c.equip || [{}, {}] }; } catch (e) { return { found: [], equip: [{}, {}] }; } })();
+  const saveCol = () => { try { localStorage.setItem('bp_collect', JSON.stringify(COL)); } catch (e) {} };
+  const colItem = (id) => ST.COLLECT.find((c) => c.id === id);
+  function cycleLook(i, kind) {
+    const opts = [null, ...ST.COLLECT.filter((c) => c.kind === kind && COL.found.includes(c.id)).map((c) => c.id)];
+    if (opts.length < 2) { A.play('nope'); return; }
+    const eq = COL.equip[i] || (COL.equip[i] = {}), k = opts.indexOf(eq[kind] || null);
+    eq[kind] = opts[(k + 1) % opts.length]; saveCol(); A.play('select'); renderAll();
+  }
+  function lookHtml(i) {
+    const eq = COL.equip[i] || {}, nm = (id, none) => id ? `${colItem(id).icon} ${esc(colItem(id).name)}` : none;
+    const hats = ST.COLLECT.filter((c) => c.kind === 'hat' && COL.found.includes(c.id)).length, paints = ST.COLLECT.filter((c) => c.kind === 'paint' && COL.found.includes(c.id)).length;
+    if (!hats && !paints) return '';
+    return `<div class="sh-look">${hats ? `<span>${gk('tr')} Mütze: <b>${nm(eq.hat, 'keine')}</b></span>` : ''}${paints ? `<span>${gk('sq')} Lack: <b>${nm(eq.paint, 'normal')}</b></span>` : ''}</div>`;
+  }
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
   function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0 })); }
@@ -228,6 +244,7 @@
       { icon: '💡', label: 'Tipps', info: () => `<h2>Tipps</h2><div class="ctl-list">${TIPS.map(([i, t], k) => `<div class="ctl" style="--d:${k * 60}ms"><span class="tipi">${i}</span><div><small>${t}</small></div></div>`).join('')}</div>` },
       { icon: '🎁', label: 'Extras', info: () => `<h2>Extras</h2><div class="items" id="itemList"></div>` },
       { icon: '🪖', label: 'Gegner', info: () => `<h2>Gegner</h2><div class="roster">${TYPE_ORDER.filter((t) => !E.TYPES[t].boss && t !== 'mini').map((t, k) => `<div class="rfoe" style="--d:${k * 30}ms">${foeIcon(t, 34)}<div><b>${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div></div>`).join('')}</div>` },
+      { icon: '🎁', label: 'Sammelalbum', sub: `${COL.found.length} von ${ST.COLLECT.length} gefunden`, info: () => `<h2>Sammelalbum</h2><p class="muted">In 15 Story-Räumen liegt ein Geschenk versteckt – meist in der hintersten Ecke. Mützen und Lacke tragt ihr ab der Käse-Werkstatt (△ / □).</p><div class="album">${ST.COLLECT.map((c, k) => COL.found.includes(c.id) ? `<div class="al on" style="--d:${k * 40}ms"><span>${c.icon}</span><div><b>${esc(c.name)}</b>${c.text ? `<small>${esc(c.text)}</small>` : `<small>${c.kind === 'hat' ? 'Mütze' : 'Lackierung'}</small>`}</div></div>` : `<div class="al" style="--d:${k * 40}ms"><span>❔</span><div><b>???</b><small>Versteckt in Raum ${c.room + 1}: ${esc(ST.ROOMS[c.room].name)}</small></div></div>`).join('')}</div>` },
       { icon: '🏅', label: 'Geheime Abzeichen', sub: 'nur Arcade', info: () => `<h2>Geheime Abzeichen</h2><div class="perks">${Object.entries(E.PERKS).map(([k, P]) => got.has(k) ? `<div class="pk on"><span>${P.icon}</span><div><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></div></div>` : `<div class="pk"><span>🔒</span><div><b>???</b><small>${esc(P.hint)}</small></div></div>`).join('')}</div>` },
       { icon: '←', label: 'Zurück', act: () => menu.back() },
     ] };
@@ -291,7 +308,8 @@
     const story = S.mode === 'story';
     return S.players.map((p, i) => {
       const plo = story ? ST.loadoutFor(S.room, p.shop).lo : null;
-      return { name: p.name, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0,
+      const eq = COL.equip[i] || {};
+      return { name: p.name, hat: eq.hat || null, paint: eq.paint || null, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0,
         abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] };
     });
   }
@@ -355,7 +373,7 @@
   }
   function startRoom(r) {
     S.mode = 'story'; S.room = r;
-    const R = ST.ROOMS[r], { lo, abil } = ST.loadoutFor(r);
+    const R0 = ST.ROOMS[r], R = R0.secret && COL.found.includes(R0.secret) ? Object.assign({}, R0, { secret: null }) : R0, { lo, abil } = ST.loadoutFor(r);
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug');
     saveStory();
     S.talked = S.talked || {};
@@ -491,7 +509,7 @@
       const g = S.gain && S.gain[i] ? S.gain[i] : [0, 0];
       return `<div class="sh-col ${sh.done ? 'ready' : ''}" style="--pc:${pc(i)}">
         <div class="sh-head"><span class="sh-face">${mouseFace(i, 64)}</span><div><b class="sh-name">${esc(M.name)}</b><small>${esc(p.name)} · ${esc(hull)}</small></div><span class="sh-wallet"><span class="cheese-ic">🧀</span>${p.wallet || 0}</span></div>
-        <div class="sh-gain">+${g[0]} gesammelt · +${g[1]} Raum-Bonus</div>
+        <div class="sh-gain">+${g[0]} gesammelt · +${g[1]} Raum-Bonus</div>${lookHtml(i)}
         <div class="sh-list">${list}</div><div class="sh-desc ${sh.flash && Date.now() - sh.flash < 400 ? 'shake' : ''}">${desc}</div></div>`;
     }).join('');
     return `<div class="card-ov shop"><div class="world">Raum ${S.room + 1} geschafft · nächster: ${esc((ST.ROOMS[S.room + 1] || {}).name || '')}</div><h1>🧀 Käse-Werkstatt</h1><div class="sh-cols n${S.players.length}">${cols}</div><div class="pm-help">${gk('ud')} ◀ ▶ Auswählen ${gk('x')} Kaufen · auf <b>Fertig</b> ${gk('x')} wenn ihr bereit seid</div></div>`;
@@ -505,6 +523,7 @@
     h: { name: () => 'Minister Hochnase', voice: 'minister', face: (z) => hochnaseFace(z), col: () => '#3b6fd1', dark: true },
     r: { name: () => 'Graf Rotpelz', voice: 'fuchs', face: (z) => foxFace(z), col: () => '#d9642a', dark: true },
     b: { name: () => 'Baron Krawall', voice: 'baron', face: (z) => baronFace(z), col: () => '#d8452f', dark: true },
+    n: { name: () => 'Tagebuch des Barons', voice: 'baron', face: (z) => baronFace(z), col: () => '#c9a868', dark: true },
     j: { name: () => 'Jäger Grimm', voice: 'jaeger', face: (z) => jaegerFace(z), col: () => '#7a9a4a', dark: true },
     m: { name: () => 'Mama Reh', voice: 'mama', face: (z) => deerFace(z, false), col: () => '#c8874a' },
     p: { name: () => 'Pünktchen', voice: 'kitz', face: (z) => deerFace(z, true), col: () => '#e9a36a' },
@@ -599,7 +618,8 @@
           if (ST.ROOMS[S.room].boss) { playCut('outro'); return; }
           const tk = ST.TALK[ST.ROOMS[S.room].name], r = S.room;
           S.talked = S.talked || {};
-          const after = () => { const cl = ST.ROOMS[r].cliff; if (cl && !S.talked[r + 'x']) { S.talked[r + 'x'] = 1; playCut('cliff', cl); } else openShop(); };
+          const after0 = () => { const cl = ST.ROOMS[r].cliff; if (cl && !S.talked[r + 'x']) { S.talked[r + 'x'] = 1; playCut('cliff', cl); } else openShop(); };
+          const after = () => { const sn = (S.snips || []).splice(0); if (sn.length) { S.phase = 'talkend'; talk(sn.map((id) => ['n', colItem(id).text]), () => { if (S.room === r) after0(); }); } else after0(); };
           if (tk && tk.end && !S.talked[r + 'e']) { S.talked[r + 'e'] = 1; S.phase = 'talkend'; talk(tk.end, () => { if (S.room === r) after(); }); }
           else after();
         } else if (S.level + 1 >= LEVELS.length) victory();
@@ -1035,6 +1055,15 @@
           break;
         }
         case 'buffend': hudDirty = true; break;
+        case 'secret': {
+          const it = colItem(ev.id); if (!it) break;
+          if (!COL.found.includes(it.id)) { COL.found.push(it.id); saveCol(); }
+          A.play('cheesebig'); A.play('perk'); S.players.forEach((p, k) => rumble(k, 0.4, 0.6, 250));
+          const how = it.kind === 'hat' ? 'In der Käse-Werkstatt mit △ aufsetzen.' : it.kind === 'paint' ? 'In der Käse-Werkstatt mit □ auftragen.' : 'Wird nach dem Raum vorgelesen.';
+          toast(`🎁 <b>Gefunden: ${it.icon} ${esc(it.name)}!</b> ${how} <span class="muted">(${COL.found.length}/${ST.COLLECT.length})</span>`, 'perk');
+          if (it.kind === 'snip') (S.snips = S.snips || []).push(it.id);
+          break;
+        }
         case 'pickup': {
           const P = E.PICKUPS[ev.kind], p = S.players[ev.p];
           if (ev.kind !== 'life') A.play('pickup');
@@ -1119,7 +1148,7 @@
       const ph = S.phase;
       if (ph === 'cut' || ph === 'upgrade') { if (down(0) || down(9)) goReady(); continue; }
       if (S.talk && !S.paused) { if (down(0) || down(7) || down(5)) talkNext(); continue; }
-      if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
+      if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(3)) cycleLook(i, 'hat'); else if (down(2)) cycleLook(i, 'paint'); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
       if (S.paused) {

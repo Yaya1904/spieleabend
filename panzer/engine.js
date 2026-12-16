@@ -134,7 +134,7 @@
       this.events = [];
       this.nid = 1;
       this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
-        name: p.name, idx: i, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), guards: Math.max(0, Math.min(GUARD_MAX, p.guards | 0)), charging: false, charge: 0,
+        name: p.name, idx: i, hat: p.hat || null, paint: p.paint || null, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), guards: Math.max(0, Math.min(GUARD_MAX, p.guards | 0)), charging: false, charge: 0,
         input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
         stats: fillStats(p.stats), mods: modsFor(p.perks, p.loadout || this.opts.loadout), lo: p.loadout || this.opts.loadout || null, buffs: {}, down: null, reviveP: 0, abilities: p.abilities || [], empCd: 0, drill: false, cheese: 0, spec: (p.loadout && p.loadout.spec) || 0,
       }));
@@ -197,6 +197,7 @@
         t.shield = !!p.mods.shieldStart && !this.mice;
       });
       this.enemyCount = this.tanks.filter((t) => t.team === 'e').length;
+      this.secret = level.secret ? this.placeSecret(level.secret) : null;
       // Extras in zufälligen Kartons verstecken
       const crates = [];
       this.grid.forEach((c, i) => { if (c === 'b') crates.push(i); });
@@ -251,7 +252,7 @@
     spawnPlayer(i, pos) {
       const p = this.players[i], s = pos || this.spawns[i];
       const t = this.makeTank('p', s.x, s.y, p.color);
-      t.pIdx = i; this.ownerP.set(t.id, i);
+      t.pIdx = i; this.ownerP.set(t.id, i); t.hat = p.hat; t.paint = p.paint;
       p.tank = t; this.applyMods(p);
       if (this.mice) { t.mouse = true; t.r = 0.2; t.speed = 3.3; t.maxB = 0; t.mineMax = 0; }
       else if (p.mods.robo) { t.r = 0.46; t.hp = t.maxHp = 3; t.robo = true; }
@@ -803,6 +804,7 @@
       this.updateCheese(dt);
       if (this.buoys.length) this.updateBuoys(dt);
       if (this.deer) this.updateDeer(dt);
+      if (this.secret) this.updateSecret(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
@@ -1188,6 +1190,26 @@
       }
     }
     // Treibminen: treiben mit der Strömung; Berührung oder ein Schuss lässt sie hochgehen
+    // Sammelsache: auf das freie Feld legen, das vom Start am weitesten weg (und nicht direkt an der Tür) liegt
+    placeSecret(id) {
+      const s0 = this.spawns[0], start = Math.floor(s0.y) * W + Math.floor(s0.x), dist = new Map([[start, 0]]), q = [start];
+      const pass = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (!this.solidT(x, y) || (this.raft && this.cell(x, y) === '~'));
+      while (q.length) { const i = q.shift(), x = i % W, y = (i / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * W + nx; if (!dist.has(j) && pass(nx, ny)) { dist.set(j, dist.get(i) + 1); q.push(j); } } }
+      let best = null, bs = -1;
+      for (const [i, d] of dist) {
+        const x = i % W, y = (i / W) | 0;
+        if (this.cell(x, y) !== '.' || this.goal.has(i) || this.plates.includes(i)) continue;
+        const nearDoor = this.doors.some((di) => Math.abs(di % W - x) + Math.abs(((di / W) | 0) - y) < 3);
+        const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => this.solidT(x + dx, y + dy)).length; // Ecken bevorzugen
+        const sc = d + walls * 2 - (nearDoor ? 12 : 0) - (this.tanks.some((t) => t.team === 'e' && Math.hypot(t.x - x - 0.5, t.y - y - 0.5) < 1.2) ? 6 : 0);
+        if (sc > bs) { bs = sc; best = { id, x: x + 0.5, y: y + 0.5, t: 0 }; }
+      }
+      return best;
+    }
+    updateSecret(dt) {
+      const k = this.secret; k.t += dt;
+      for (const p of this.players) { const t = p.tank; if (t && t.alive && Math.hypot(t.x - k.x, t.y - k.y) < 0.6) { this.events.push({ e: 'secret', id: k.id, p: p.idx, x: k.x, y: k.y }); this.secret = null; return; } }
+    }
     // Jäger Grimm: wirft Netze nach Mama Reh, solange sie frei herumsteht
     aiHunter(t, dt) {
       const d = this.deer, ai = t.ai; if (!d) return;

@@ -584,6 +584,25 @@
     { t: 22, d: 7, cap: 'Und dann feiert der ganze Wald – das große Tanzfest!' },
     { t: 29, d: 5.5, cap: 'ENDE' },
   ];
+  // Sammelsachen: in jedem dieser Räume liegt ein Geschenk versteckt (meist in der hintersten Ecke)
+  const COLLECT = [
+    { id: 'zipfel', kind: 'hat', icon: '🧶', name: 'Zipfelmütze', room: 1 },
+    { id: 'snip1', kind: 'snip', icon: '📜', name: 'Tagebuch, Seite 1', room: 2, text: 'Liebes Tagebuch, heute habe ich mir einen neuen Panzer gekauft. Er ist lila. Lila ist die Farbe der Sieger.' },
+    { id: 'streifen', kind: 'paint', icon: '🏁', name: 'Rennstreifen', room: 3 },
+    { id: 'blumen', kind: 'hat', icon: '🌼', name: 'Blumenkranz', room: 5 },
+    { id: 'punkte', kind: 'paint', icon: '🔴', name: 'Tupfen-Lack', room: 6 },
+    { id: 'snip2', kind: 'snip', icon: '📜', name: 'Tagebuch, Seite 2', room: 9, text: 'Liebes Tagebuch, zwei Mäuse verfolgen mich. MÄUSE! Ich habe mich unter der Bettdecke versteckt. Nur ganz kurz.' },
+    { id: 'muetze', kind: 'hat', icon: '🧢', name: 'Pudelmütze', room: 12 },
+    { id: 'tarn', kind: 'paint', icon: '🌿', name: 'Tarnmuster', room: 13 },
+    { id: 'snip3', kind: 'snip', icon: '📜', name: 'Tagebuch, Seite 3', room: 16, text: 'Liebes Tagebuch, der Minister will den Sumpf zubetonieren. Er sagt, Kröten seien „nicht mehr zeitgemäß“. Ich mag ihn.' },
+    { id: 'pirat', kind: 'hat', icon: '🏴‍☠️', name: 'Piratenhut', room: 17 },
+    { id: 'flammen', kind: 'paint', icon: '🔥', name: 'Flammen-Lack', room: 20 },
+    { id: 'snip4', kind: 'snip', icon: '📜', name: 'Tagebuch, Seite 4', room: 21, text: 'Liebes Tagebuch, ich habe Angst im Dunkeln. Das darf aber niemand wissen. Auch nicht der Uhu.' },
+    { id: 'krone', kind: 'hat', icon: '👑', name: 'Krönchen', room: 24 },
+    { id: 'snip5', kind: 'snip', icon: '📜', name: 'Tagebuch, Seite 5', room: 25, text: 'Liebes Tagebuch, vielleicht war das mit dem Reh keine gute Idee. Mama sagt, man schießt nicht auf Tiere. Mama hat immer recht.' },
+    { id: 'gold', kind: 'paint', icon: '✨', name: 'Goldlack', room: 29 },
+  ];
+  COLLECT.forEach((c) => { ROOMS[c.room].secret = c.id; });
   // Cliffhanger am Kapitelende: der Baron flieht weiter, und man sieht, was als Nächstes wartet
   const CLIFF = {
     berg: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Hahaha! Über den Bergpass kriegt ihr mich nie!“' }, { t: 6.2, d: 4, cap: 'Hoch oben in den Bergen grollt schon der Schnee …' }],
@@ -793,5 +812,5 @@
     if (t > 3.6 && t < 6.2) bubble(c, bx, gy - s * 1.9, 'Hahaha!', W);
     const b = beatAt(CLIFF[v], t); caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

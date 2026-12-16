@@ -906,6 +906,10 @@
             this.burst(ev.x, ev.y, 20, { colors: ['#ffd6ea', '#fff6c8', '#c9f0ff', '#ffffff'], speed: 3, life: 0.9, size: 0.1 });
             this.parts.push({ x: ev.x, y: ev.y - 0.3, vx: 0, vy: -0.7, life: 1.1, t: 0, size: 0.38, kind: 'text', txt: 'puff!', color: '#ffd6ea', drag: 0.5, grow: 0 });
             break;
+          case 'secret':
+            this.burst(ev.x, ev.y, 30, { colors: ['#c77dff', '#ffd34d', '#fff6c8', '#ff8fb5'], speed: 3.6, life: 1, size: 0.09 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.7, t: 0, size: 2.2, kind: 'ring', color: '#ffd34d', drag: 0, grow: 0 });
+            break;
           case 'netted':
             this.burst(ev.x, ev.y, 14, { colors: ['#c9a868', '#8a6a3a', '#ffffff'], speed: 2.4, life: 0.6, size: 0.07 });
             this.parts.push({ x: ev.x, y: ev.y - 0.6, vx: 0, vy: -0.6, life: 1.2, t: 0, size: 0.34, kind: 'text', txt: 'Hilfe!', color: '#ffe0a8', drag: 0.5, grow: 0 });
@@ -1074,6 +1078,7 @@
         c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.5, ts * 0.005);
         for (const w of [-0.3, 0.3]) { c.beginPath(); c.moveTo(ts * 0.075, k * ts * 0.012); c.lineTo(ts * 0.12, k * ts * (0.04 + w * 0.04)); c.stroke(); }
       }
+      if (t.hat) this.drawHat(c, t.hat, ts, tm);
       if (t.noDome) { c.restore(); return; }
       // Glaskuppel über der Maus: leicht getönt, Spiegelung oben links, Metallring
       const R = ts * 0.118;
@@ -1085,6 +1090,26 @@
       c.rotate(-t.ta); // Lichtreflex bleibt immer oben links
       c.fillStyle = 'rgba(255,255,255,.62)'; c.beginPath(); c.ellipse(-R * 0.42, -R * 0.45, R * 0.34, R * 0.13, -0.75, 0, TAU); c.fill();
       c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(R * 0.45, R * 0.42, R * 0.07, 0, TAU); c.fill();
+      c.restore();
+    }
+    // Lackierungen für Spielerpanzer (auf die Wanne, innerhalb ihrer Form)
+    drawPaint(c, paint, L, Wd, ts, clip) {
+      c.save(); clip(); c.clip();
+      if (paint === 'gold') { const g = c.createLinearGradient(-L * 0.5, -Wd * 0.4, L * 0.5, Wd * 0.4); g.addColorStop(0, '#fff2b0'); g.addColorStop(0.35, '#f2c14e'); g.addColorStop(0.65, '#b8862a'); g.addColorStop(1, '#ffe38a'); c.globalAlpha = 0.55; c.fillStyle = g; c.fillRect(-L, -Wd, L * 2, Wd * 2); c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = ts * 0.03; c.beginPath(); c.moveTo(-L * 0.3, -Wd * 0.4); c.lineTo(L * 0.1, Wd * 0.4); c.stroke(); }
+      if (paint === 'streifen') { c.fillStyle = 'rgba(255,255,255,.85)'; for (const k of [-1, 1]) c.fillRect(-L, k * Wd * 0.1 - Wd * 0.05, L * 2, Wd * 0.1); }
+      if (paint === 'punkte') { c.fillStyle = 'rgba(255,255,255,.92)'; for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) { c.beginPath(); c.arc(i * L * 0.16 + (j % 2 ? L * 0.08 : 0), j * Wd * 0.26, ts * 0.055, 0, TAU); c.fill(); } }
+      if (paint === 'tarn') { const cs = ['rgba(52,78,40,.92)', 'rgba(120,100,60,.9)', 'rgba(30,40,24,.9)']; for (let i = 0; i < 9; i++) { c.fillStyle = cs[i % 3]; c.beginPath(); c.ellipse(-L * 0.4 + (i * 0.37 % 1) * L * 0.8, -Wd * 0.3 + (i * 0.61 % 1) * Wd * 0.6, ts * 0.12, ts * 0.07, i, 0, TAU); c.fill(); } }
+      if (paint === 'flammen') { for (const k of [-1, 1]) { c.fillStyle = 'rgba(255,120,30,.9)'; c.beginPath(); c.moveTo(-L * 0.46, k * Wd * 0.36); for (let i = 0; i <= 6; i++) c.lineTo(-L * 0.46 + i * L * 0.12, k * Wd * (0.36 - (i % 2 ? 0.14 : 0.36) * (1 - i / 7))); c.lineTo(L * 0.3, k * Wd * 0.36); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,220,80,.9)'; c.beginPath(); c.moveTo(-L * 0.46, k * Wd * 0.36); for (let i = 0; i <= 5; i++) c.lineTo(-L * 0.46 + i * L * 0.1, k * Wd * (0.36 - (i % 2 ? 0.07 : 0.22) * (1 - i / 6))); c.lineTo(L * 0.1, k * Wd * 0.36); c.closePath(); c.fill(); } }
+      c.restore();
+    }
+    // Mützen für die Mäuse (Draufsicht, Maus schaut nach +x)
+    drawHat(c, hat, ts, tm) {
+      const u = ts * 0.06; c.save(); c.translate(-u * 0.1, 0);
+      if (hat === 'zipfel') { c.fillStyle = '#e5484d'; c.beginPath(); c.moveTo(u * 0.55, -u * 0.75); c.quadraticCurveTo(-u * 1.6, -u * 0.2 + Math.sin(tm * 3) * u * 0.2, -u * 2.0, u * 0.2); c.quadraticCurveTo(-u * 1.2, u * 0.5, u * 0.55, u * 0.75); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.fillRect(u * 0.35, -u * 0.8, u * 0.32, u * 1.6); c.beginPath(); c.arc(-u * 2.0, u * 0.2, u * 0.32, 0, TAU); c.fill(); }
+      if (hat === 'muetze') { c.fillStyle = '#3b82f6'; c.beginPath(); c.arc(-u * 0.1, 0, u * 0.82, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = u * 0.18; c.beginPath(); c.arc(-u * 0.1, 0, u * 0.55, 0, TAU); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-u * 0.1, 0, u * 0.32, 0, TAU); c.fill(); }
+      if (hat === 'krone') { c.fillStyle = '#f2c14e'; c.strokeStyle = '#8a6a1c'; c.lineWidth = u * 0.1; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * TAU / 10, r = i % 2 ? u * 0.5 : u * 0.85; c.lineTo(-u * 0.1 + Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#e5484d'; c.beginPath(); c.arc(-u * 0.1, 0, u * 0.22, 0, TAU); c.fill(); }
+      if (hat === 'pirat') { c.fillStyle = '#1d1a22'; c.beginPath(); c.ellipse(-u * 0.1, 0, u * 0.75, u * 1.15, 0, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-u * 0.05, 0, u * 0.25, 0, TAU); c.fill(); c.fillStyle = '#1d1a22'; c.fillRect(-u * 0.12, -u * 0.12, u * 0.08, u * 0.08); c.fillRect(-u * 0.12, u * 0.04, u * 0.08, u * 0.08); c.strokeStyle = '#f2c14e'; c.lineWidth = u * 0.1; c.beginPath(); c.ellipse(-u * 0.1, 0, u * 0.75, u * 1.15, 0, 0, TAU); c.stroke(); }
+      if (hat === 'blumen') { const cols = ['#ff8fb5', '#ffd34d', '#ffffff', '#b38cff']; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; c.fillStyle = cols[i % 4]; c.beginPath(); c.arc(-u * 0.15 + Math.cos(a) * u * 0.78, Math.sin(a) * u * 0.78, u * 0.24, 0, TAU); c.fill(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(-u * 0.15 + Math.cos(a) * u * 0.78, Math.sin(a) * u * 0.78, u * 0.08, 0, TAU); c.fill(); } }
       c.restore();
     }
     // Käse: kleine Stücke aus Gegnern/Kisten und versteckte Käselaibe
@@ -1312,6 +1337,23 @@
         if (Math.random() < 0.3) this.parts.push({ x: x - 0.3, y, vx: -0.5, vy: -0.6, life: 0.6, t: 0, size: 0.06, color: ['#ff9ac2', '#ffd34d', '#9fe8ff'][i % 3], drag: 0.5, grow: 0, kind: 'dot' });
       }
       c.restore();
+    }
+    // Sammelsache: kleines Geschenk mit Schleife, schwebt, glitzert (auch im Dunkeln sichtbar)
+    drawSecret(c, k) {
+      const ts = this.ts, tm = this.time || 0, x = k.x * ts, y = (k.y + Math.sin(tm * 2.4) * 0.06) * ts, R = ts * 0.24;
+      c.save();
+      const gl = c.createRadialGradient(x, y, 0, x, y, ts * 0.75); gl.addColorStop(0, 'rgba(255,230,140,.55)'); gl.addColorStop(1, 'rgba(255,230,140,0)');
+      c.fillStyle = gl; c.beginPath(); c.arc(x, y, ts * 0.75, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(k.x * ts, k.y * ts + R * 1.1, R * 0.9, R * 0.3, 0, 0, TAU); c.fill();
+      c.translate(x, y); c.rotate(Math.sin(tm * 1.7) * 0.12);
+      const g = c.createLinearGradient(0, -R, 0, R); g.addColorStop(0, '#c77dff'); g.addColorStop(1, '#7b3fc4');
+      c.fillStyle = g; c.fillRect(-R, -R * 0.75, R * 2, R * 1.75); c.fillStyle = '#d89cff'; c.fillRect(-R * 1.1, -R * 0.95, R * 2.2, R * 0.4); // Deckel
+      c.fillStyle = '#ffd34d'; c.fillRect(-R * 0.16, -R * 0.95, R * 0.32, R * 1.95); c.fillRect(-R, -R * 0.18, R * 2, R * 0.3); // Band
+      for (const kk of [-1, 1]) { c.beginPath(); c.ellipse(kk * R * 0.35, -R * 1.08, R * 0.34, R * 0.2, kk * 0.5, 0, TAU); c.fill(); } // Schleife
+      c.strokeStyle = 'rgba(60,20,90,.7)'; c.lineWidth = Math.max(1, ts * 0.02); c.strokeRect(-R, -R * 0.75, R * 2, R * 1.75);
+      c.restore();
+      for (let i = 0; i < 4; i++) { const a = tm * 1.4 + i * TAU / 4, r = ts * (0.42 + 0.06 * Math.sin(tm * 3 + i)), sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r * 0.7, sz = ts * 0.06 * (0.6 + 0.4 * Math.sin(tm * 6 + i * 2));
+        c.fillStyle = '#fff6c8'; c.beginPath(); c.moveTo(sx, sy - sz); c.lineTo(sx + sz * 0.3, sy - sz * 0.3); c.lineTo(sx + sz, sy); c.lineTo(sx + sz * 0.3, sy + sz * 0.3); c.lineTo(sx, sy + sz); c.lineTo(sx - sz * 0.3, sy + sz * 0.3); c.lineTo(sx - sz, sy); c.lineTo(sx - sz * 0.3, sy - sz * 0.3); c.closePath(); c.fill(); }
     }
     // Mama Reh von oben: brauner Körper, heller Bauch, Kopf mit großen Ohren; im Netz zappelt sie, beim Rammen staubt es
     drawDeer(c, d, dt) {
@@ -1627,12 +1669,13 @@
       }
       }
       // Wanne
-      const col = t.color;
+      const col = t.paint === 'gold' ? '#d9a93a' : t.color;
       const g = c.createLinearGradient(0, -Wd * 0.4, 0, Wd * 0.4);
       g.addColorStop(0, shade(col, 0.28)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.25));
       c.fillStyle = g;
       rrect(c, -L * 0.46, -Wd * 0.36, L * 0.92, Wd * 0.72, ts * 0.1); c.fill();
-      c.strokeStyle = shade(col, -0.45); c.lineWidth = Math.max(1, ts * 0.03); c.stroke();
+      if (t.paint) this.drawPaint(c, t.paint, L, Wd, ts, () => rrect(c, -L * 0.46, -Wd * 0.36, L * 0.92, Wd * 0.72, ts * 0.1));
+      c.strokeStyle = shade(col, -0.45); c.lineWidth = Math.max(1, ts * 0.03); rrect(c, -L * 0.46, -Wd * 0.36, L * 0.92, Wd * 0.72, ts * 0.1); c.stroke();
       // Glanzkante + Lüftungsgitter hinten
       c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(1, ts * 0.02);
       c.beginPath(); c.moveTo(-L * 0.38, -Wd * 0.31); c.lineTo(L * 0.38, -Wd * 0.31); c.stroke();
@@ -1679,7 +1722,8 @@
       const g2 = c.createRadialGradient(-ts * 0.05, -ts * 0.06, ts * 0.02, 0, 0, ts * 0.24);
       g2.addColorStop(0, shade(col, 0.4)); g2.addColorStop(1, shade(col, -0.15));
       c.fillStyle = g2; c.beginPath(); c.arc(0, 0, ts * 0.22, 0, TAU); c.fill();
-      c.strokeStyle = shade(col, -0.45); c.lineWidth = Math.max(1, ts * 0.025); c.stroke();
+      if (t.paint) this.drawPaint(c, t.paint, ts * 0.5, ts * 0.5, ts, () => { c.beginPath(); c.arc(0, 0, ts * 0.22, 0, TAU); });
+      c.strokeStyle = shade(col, -0.45); c.lineWidth = Math.max(1, ts * 0.025); c.beginPath(); c.arc(0, 0, ts * 0.22, 0, TAU); c.stroke();
       c.fillStyle = shade(col, -0.25); c.beginPath(); c.arc(-ts * 0.05, 0, ts * 0.08, 0, TAU); c.fill();
       c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-ts * 0.07, -ts * 0.1, ts * 0.08, ts * 0.04, -0.5, 0, TAU); c.fill();
       if (t.T && t.T.accent) { c.fillStyle = t.T.accent; c.beginPath(); c.arc(-ts * 0.05, 0, ts * 0.045, 0, TAU); c.fill(); }
@@ -2145,6 +2189,7 @@
       this.drawAmbient(c);
       this.drawWeather(c, dt);
       if (th.dark) this.drawDark(c, dt);
+      if (G.secret) this.drawSecret(c, G.secret);
       if (this.ultT !== undefined && this.ultT < 2.8) this.drawMiceWave(c, G, dt);
       // Licht: warmer Schein oben links, dunklere Ecken
       if (!this.light || this.light.width !== Math.round(W * ts) || this.light.height !== Math.round(H * ts)) {
