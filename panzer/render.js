@@ -901,6 +901,26 @@
           case 'shadegrab':
             this.burst(ev.x, ev.y, 16, { colors: ['#2b2142', '#9a6cff', '#f4eaff'], speed: 3, life: 0.6, size: 0.08 });
             break;
+          case 'ultimate': this.ultT = 0; this.flash = 0.5; break;
+          case 'poof':
+            this.burst(ev.x, ev.y, 20, { colors: ['#ffd6ea', '#fff6c8', '#c9f0ff', '#ffffff'], speed: 3, life: 0.9, size: 0.1 });
+            this.parts.push({ x: ev.x, y: ev.y - 0.3, vx: 0, vy: -0.7, life: 1.1, t: 0, size: 0.38, kind: 'text', txt: 'puff!', color: '#ffd6ea', drag: 0.5, grow: 0 });
+            break;
+          case 'netted':
+            this.burst(ev.x, ev.y, 14, { colors: ['#c9a868', '#8a6a3a', '#ffffff'], speed: 2.4, life: 0.6, size: 0.07 });
+            this.parts.push({ x: ev.x, y: ev.y - 0.6, vx: 0, vy: -0.6, life: 1.2, t: 0, size: 0.34, kind: 'text', txt: 'Hilfe!', color: '#ffe0a8', drag: 0.5, grow: 0 });
+            break;
+          case 'nethit': this.burst(ev.x, ev.y, 8, { colors: ['#c9a868', '#6a4a2a'], speed: 2.2, life: 0.45, size: 0.06 }); break;
+          case 'netfree':
+            this.burst(ev.x, ev.y, 22, { colors: ['#c9a868', '#ffe9a8', '#ffffff'], speed: 3.4, life: 0.8, size: 0.08 });
+            this.parts.push({ x: ev.x, y: ev.y - 0.6, vx: 0, vy: -0.6, life: 1.2, t: 0, size: 0.34, kind: 'text', txt: 'Danke!', color: '#bff5c8', drag: 0.5, grow: 0 });
+            break;
+          case 'deerram':
+            this.burst(ev.x, ev.y, 28, { colors: ['#c58a52', '#ffd34d', '#ffffff'], speed: 4.2, life: 0.8, size: 0.1 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.6, t: 0, size: 2, kind: 'ring', color: '#ffd34d', drag: 0, grow: 0 });
+            this.parts.push({ x: ev.x, y: ev.y - 0.9, vx: 0, vy: -0.5, life: 1.2, t: 0, size: 0.42, kind: 'text', txt: 'RUMMS!', color: '#ffd34d', drag: 0.5, grow: 0 });
+            this.shake = Math.max(this.shake, 0.6);
+            break;
           case 'buoydrop':
             this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.5, t: 0, size: 0.7, kind: 'ring', color: 'rgba(220,245,255,.8)', drag: 0, grow: 0 });
             break;
@@ -1104,6 +1124,20 @@
         else { c.fillStyle = '#1d1620'; for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * R * 0.26, -R * 0.1, R * 0.1, R * 0.06, k * 0.4, 0, TAU); c.fill(); } c.strokeStyle = '#7a3a18'; c.lineWidth = R * 0.07; for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * R * 0.12, -R * 0.26); c.lineTo(k * R * 0.42, -R * 0.2); c.stroke(); } }
         c.restore();
       }
+      if (t.T.pilot === 'jaeger') { // erfundener Jäger: grüner Hut mit Feder, buschiger Schnurrbart, rote Knollennase
+        c.save(); c.rotate(t.ta - Math.PI / 2 + Math.PI);
+        c.fillStyle = '#4a5a32'; c.beginPath(); c.ellipse(0, R * 0.8, R * 0.82, R * 0.3, 0, Math.PI, TAU); c.fill(); // Lodenjacke
+        c.fillStyle = '#f0c3a0'; c.beginPath(); c.ellipse(0, R * 0.02, R * 0.42, R * 0.46, 0, 0, TAU); c.fill();
+        c.fillStyle = '#3e5a2c'; c.beginPath(); c.ellipse(0, -R * 0.3, R * 0.62, R * 0.2, 0, 0, TAU); c.fill(); // Hutkrempe
+        c.fillStyle = '#56723a'; c.beginPath(); c.ellipse(0, -R * 0.42, R * 0.36, R * 0.2, 0, 0, TAU); c.fill(); // Hut
+        c.fillStyle = '#7a3a2a'; c.fillRect(-R * 0.36, -R * 0.38, R * 0.72, R * 0.06);
+        c.strokeStyle = '#e8e0c8'; c.lineWidth = R * 0.07; c.beginPath(); c.moveTo(R * 0.28, -R * 0.42); c.quadraticCurveTo(R * 0.6, -R * 0.75, R * 0.5, -R * 1.0); c.stroke(); // Feder
+        if (open) { c.strokeStyle = '#1d1620'; c.lineWidth = R * 0.05; for (const k of [-1, 1]) { c.beginPath(); c.arc(k * R * 0.16, -R * 0.04, R * 0.07, tm * 8, tm * 8 + 5); c.stroke(); } }
+        else { c.fillStyle = '#1d1620'; for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * R * 0.16, -R * 0.04, R * 0.055, R * 0.04, 0, 0, TAU); c.fill(); } c.strokeStyle = '#5a3a24'; c.lineWidth = R * 0.07; for (const k of [-1, 1]) { c.beginPath(); c.moveTo(k * R * 0.05, -R * 0.14); c.lineTo(k * R * 0.28, -R * 0.1); c.stroke(); } }
+        c.fillStyle = '#d9776a'; c.beginPath(); c.arc(0, R * 0.1, R * 0.1, 0, TAU); c.fill(); // Knollennase
+        c.fillStyle = '#6a4a30'; for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * R * 0.16, R * 0.24, R * 0.18, R * 0.08, k * -0.35, 0, TAU); c.fill(); } // buschiger Schnurrbart
+        c.restore();
+      }
       if (t.T.pilot === 'frostig') { // erfundene Kapitänin: blonde, streng zurückgekämmte Haare mit Knoten, schmales Gesicht, dunkler Blazer
         c.save(); c.rotate(t.ta - Math.PI / 2 + Math.PI);
         c.fillStyle = '#26324f'; c.beginPath(); c.ellipse(0, R * 0.8, R * 0.8, R * 0.3, 0, Math.PI, TAU); c.fill();
@@ -1265,6 +1299,63 @@
       for (const k of [-1, 1]) { c.fillStyle = '#5f8f3a'; c.beginPath(); c.arc(R * 0.6, k * R * 0.36, R * 0.22, 0, TAU); c.fill(); c.fillStyle = '#ffe680'; c.beginPath(); c.arc(R * 0.66, k * R * 0.36, R * 0.15, 0, TAU); c.fill(); c.fillStyle = '#1d1620'; c.fillRect(R * 0.6, k * R * 0.36 - R * 0.03, R * 0.14, R * 0.06); }
       c.restore();
       if (t.stunT > 0) { c.save(); c.translate(x, y - R * 0.6); for (let k = 0; k < 3; k++) { const a = tm * 4 + k * TAU / 3; c.fillStyle = k === 1 ? '#9fe8ff' : '#fff27a'; star(c, Math.cos(a) * R, Math.sin(a) * R * 0.4 - R * 0.5, ts * 0.09, ts * 0.04); } c.restore(); }
+    }
+    // Mausfreunde-Welle: viele kleine Mäuse flitzen quer übers Feld, Konfetti und Herzchen
+    drawMiceWave(c, G, dt) {
+      this.ultT += dt; const ts = this.ts, k = this.ultT / 2.8, cols = ['#cfc7cc', '#dcb48e', '#b9a89a', '#f2e6da', '#a8a2a8', '#e0c3a0'];
+      c.save();
+      c.globalAlpha = Math.min(1, (1 - k) * 4) * 0.25; c.fillStyle = '#ffd6ea'; c.fillRect(0, 0, G.W * ts, G.H * ts); c.globalAlpha = 1;
+      for (let i = 0; i < 26; i++) {
+        const row = (i * 0.53) % 1, y = 0.8 + row * (G.H - 1.6), delay = ((i * 0.37) % 1) * 0.6, x = -1.5 + (this.ultT - delay) * (G.W + 3) / 1.9;
+        if (x < -1.5 || x > G.W + 1.5) continue;
+        this.drawMouseBody(c, { x, y: y + Math.sin(this.ultT * 14 + i) * 0.05, a: 0, color: cols[i % cols.length], pIdx: i % 2, moving: 3, odo: this.ultT * 6 + i, big: 1.05, fur: cols[i % cols.length] }, 1, Math.abs(Math.sin(this.ultT * 12 + i)) * 0.15);
+        if (Math.random() < 0.3) this.parts.push({ x: x - 0.3, y, vx: -0.5, vy: -0.6, life: 0.6, t: 0, size: 0.06, color: ['#ff9ac2', '#ffd34d', '#9fe8ff'][i % 3], drag: 0.5, grow: 0, kind: 'dot' });
+      }
+      c.restore();
+    }
+    // Mama Reh von oben: brauner Körper, heller Bauch, Kopf mit großen Ohren; im Netz zappelt sie, beim Rammen staubt es
+    drawDeer(c, d, dt) {
+      const ts = this.ts, tm = this.time || 0, run = d.st === 'charge' || d.st === 'back', netd = d.st === 'net', happy = d.st === 'happy';
+      const hop = happy ? Math.abs(Math.sin(tm * 6)) * 0.25 : 0, wig = netd ? Math.sin(tm * 22) * 0.06 : 0;
+      if (run && Math.random() < 0.6) this.parts.push({ x: d.x - Math.cos(d.a) * 0.5, y: d.y - Math.sin(d.a) * 0.5, vx: -Math.cos(d.a) * 0.6, vy: -Math.sin(d.a) * 0.6, life: 0.6, t: 0, size: 0.09, color: 'rgba(190,160,120,.7)', drag: 1, grow: 0.3, kind: 'dot' });
+      // Seitenansicht (wie ein Aufsteller), schaut in Laufrichtung – so erkennt man sie sofort als Reh
+      const dir = Math.cos(d.a) < 0 ? -1 : 1, S = ts * 1.25, leg = run ? Math.sin(tm * 26) : Math.sin(tm * 2) * 0.05;
+      c.save(); c.translate(d.x * ts, d.y * ts);
+      c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, S * 0.3, S * 0.42, S * 0.1, 0, 0, TAU); c.fill();
+      c.translate(0, -hop * ts); c.rotate(wig); c.scale(dir, 1);
+      const legs = [[0.22, 1], [0.13, -1], [-0.2, -1], [-0.28, 1]];
+      for (const [lx, ph] of legs) { // dünne Beine mit dunklen Hufen
+        const sw = leg * ph * 0.12, x0 = S * lx, y0 = S * 0.02, x1 = S * (lx + sw), y1 = S * 0.3;
+        c.strokeStyle = ph > 0 ? '#9a6236' : '#84522c'; c.lineWidth = S * 0.055; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        c.fillStyle = '#2a1a14'; c.beginPath(); c.ellipse(x1, y1, S * 0.03, S * 0.02, 0, 0, TAU); c.fill();
+      }
+      c.fillStyle = '#b77a46'; c.beginPath(); c.ellipse(0, -S * 0.05, S * 0.34, S * 0.15, 0, 0, TAU); c.fill(); // Rumpf
+      c.fillStyle = '#ecd3b2'; c.beginPath(); c.ellipse(0, S * 0.04, S * 0.26, S * 0.06, 0, 0, TAU); c.fill(); // heller Bauch
+      c.fillStyle = '#f6ead8'; c.beginPath(); c.ellipse(-S * 0.34, -S * 0.1, S * 0.05, S * 0.07, 0.3, 0, TAU); c.fill(); // weißes Schwänzchen
+      c.fillStyle = '#b77a46'; c.beginPath(); c.moveTo(S * 0.18, -S * 0.12); c.quadraticCurveTo(S * 0.28, -S * 0.36, S * 0.34, -S * 0.42); c.lineTo(S * 0.42, -S * 0.36); c.quadraticCurveTo(S * 0.36, -S * 0.12, S * 0.3, 0); c.closePath(); c.fill(); // Hals
+      c.save(); c.translate(S * 0.4, -S * 0.46);
+      for (const [ex, er] of [[-0.06, -0.5], [0.02, -0.25]]) { c.fillStyle = '#a56c3c'; c.beginPath(); c.ellipse(S * ex, -S * 0.1, S * 0.11, S * 0.05, er, 0, TAU); c.fill(); c.fillStyle = '#f0c9a8'; c.beginPath(); c.ellipse(S * ex, -S * 0.1, S * 0.07, S * 0.026, er, 0, TAU); c.fill(); } // große Ohren
+      c.fillStyle = '#c08550'; c.beginPath(); c.ellipse(0, 0, S * 0.11, S * 0.09, 0.25, 0, TAU); c.fill();
+      c.beginPath(); c.ellipse(S * 0.1, S * 0.04, S * 0.08, S * 0.05, 0.3, 0, TAU); c.fill(); // Schnauze
+      c.fillStyle = '#2a1a14'; c.beginPath(); c.arc(S * 0.17, S * 0.05, S * 0.025, 0, TAU); c.fill(); // Nase
+      c.beginPath(); c.ellipse(S * 0.02, -S * 0.015, S * 0.03, S * 0.036, 0, 0, TAU); c.fill(); // Auge
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(S * 0.03, -S * 0.03, S * 0.011, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,140,150,.45)'; c.beginPath(); c.arc(S * 0.06, S * 0.045, S * 0.022, 0, TAU); c.fill(); // Bäckchen
+      c.restore();
+      c.restore();
+      if (netd) { // Netz über ihr, mit Lebensbalken des Netzes
+        const R = ts * 0.72; c.save(); c.translate(d.x * ts, d.y * ts);
+        c.strokeStyle = 'rgba(201,168,104,.95)'; c.lineWidth = Math.max(1.2, ts * 0.03);
+        c.save(); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip(); c.rotate(0.4);
+        for (let q = -4; q <= 4; q++) { c.beginPath(); c.moveTo(q * R * 0.25, -R); c.lineTo(q * R * 0.25 + Math.sin(tm * 9 + q) * 2, R); c.moveTo(-R, q * R * 0.25); c.lineTo(R, q * R * 0.25); c.stroke(); }
+        c.restore();
+        c.strokeStyle = '#6a4a2a'; c.lineWidth = ts * 0.05; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+        for (let q = 0; q < 6; q++) { const a = q * TAU / 6; c.fillStyle = '#5a5a60'; c.beginPath(); c.arc(Math.cos(a) * R, Math.sin(a) * R, ts * 0.06, 0, TAU); c.fill(); }
+        for (let q = 0; q < 3; q++) { c.fillStyle = q < d.net ? '#ffd34d' : 'rgba(255,255,255,.25)'; c.beginPath(); c.arc((q - 1) * ts * 0.26, -R - ts * 0.22, ts * 0.09, 0, TAU); c.fill(); c.strokeStyle = 'rgba(40,24,0,.8)'; c.lineWidth = ts * 0.025; c.stroke(); }
+        const pulse = 0.5 + 0.5 * Math.sin(tm * 6); c.strokeStyle = 'rgba(255,211,77,' + (0.35 + 0.45 * pulse) + ')'; c.lineWidth = ts * 0.05; c.beginPath(); c.arc(0, 0, R + ts * 0.12 + pulse * ts * 0.06, 0, TAU); c.stroke();
+        c.restore();
+      }
+      if (happy && Math.random() < 0.05) this.parts.push({ x: d.x + (Math.random() - 0.5) * 0.6, y: d.y - 0.6, vx: 0, vy: -0.7, life: 1.2, t: 0, size: 0.3, kind: 'text', txt: '♥', color: '#ff8fb5', drag: 0.4, grow: 0 });
     }
     // Treibminen: rot-weiße Kugel mit Stacheln, blinkt kurz vor Ablauf
     drawBuoys(c, G) {
@@ -1735,9 +1826,9 @@
     }
     // Bombe im Bogenflug: Schatten wandert, Landeplatz pulsiert rot (EMP blau)
     drawShell(c, s) {
-      const ts = this.ts, k = Math.min(1, s.t / s.T), emp = s.kind === 'emp';
+      const ts = this.ts, k = Math.min(1, s.t / s.T), emp = s.kind === 'emp', net = s.kind === 'net';
       const gx = s.x0 + (s.x - s.x0) * k, gy = s.y0 + (s.y - s.y0) * k, d = Math.hypot(s.x - s.x0, s.y - s.y0), hgt = 4 * k * (1 - k) * (0.6 + d * 0.18);
-      const col = emp ? '80,200,255' : '255,60,48', R = s.r * ts;
+      const col = emp ? '80,200,255' : net ? '235,200,110' : '255,60,48', R = s.r * ts;
       c.save();
       c.fillStyle = 'rgba(' + col + ',' + (0.1 + 0.22 * k) + ')'; c.beginPath(); c.arc(s.x * ts, s.y * ts, R, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(' + col + ',' + (0.55 + 0.4 * Math.sin(this.time * 14)) + ')'; c.lineWidth = ts * 0.06;
@@ -1746,6 +1837,15 @@
       c.beginPath(); c.moveTo(s.x * ts - R * 0.35, s.y * ts); c.lineTo(s.x * ts + R * 0.35, s.y * ts); c.moveTo(s.x * ts, s.y * ts - R * 0.35); c.lineTo(s.x * ts, s.y * ts + R * 0.35); c.stroke();
       c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(gx * ts, gy * ts, ts * 0.14, ts * 0.08, 0, 0, TAU); c.fill();
       const bx = gx * ts, by = (gy - hgt) * ts, r = ts * (emp ? 0.14 : 0.16) * (1 + hgt * 0.12);
+      if (net) { // zusammengeknülltes Netz, entfaltet sich im Flug
+        const nr = r * (1.2 + k * 1.6); c.translate(bx, by); c.rotate(this.time * 6);
+        c.fillStyle = 'rgba(120,90,50,.25)'; c.beginPath(); c.arc(0, 0, nr, 0, TAU); c.fill();
+        c.strokeStyle = '#c9a868'; c.lineWidth = Math.max(1, ts * 0.025);
+        for (let q = -2; q <= 2; q++) { c.beginPath(); c.moveTo(q * nr * 0.38, -nr); c.lineTo(q * nr * 0.38, nr); c.moveTo(-nr, q * nr * 0.38); c.lineTo(nr, q * nr * 0.38); c.stroke(); }
+        c.strokeStyle = '#6a4a2a'; c.lineWidth = ts * 0.04; c.beginPath(); c.arc(0, 0, nr, 0, TAU); c.stroke();
+        for (let q = 0; q < 4; q++) { const a = q * TAU / 4; c.fillStyle = '#5a5a60'; c.beginPath(); c.arc(Math.cos(a) * nr, Math.sin(a) * nr, ts * 0.05, 0, TAU); c.fill(); }
+        c.restore(); return;
+      }
       const g = c.createRadialGradient(bx - r * 0.35, by - r * 0.35, r * 0.1, bx, by, r);
       if (emp) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#6fd6ff'); g.addColorStop(1, '#1a6fa8'); } else { g.addColorStop(0, '#77777c'); g.addColorStop(1, '#151518'); }
       c.fillStyle = g; c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill();
@@ -2045,6 +2145,7 @@
       this.drawAmbient(c);
       this.drawWeather(c, dt);
       if (th.dark) this.drawDark(c, dt);
+      if (this.ultT !== undefined && this.ultT < 2.8) this.drawMiceWave(c, G, dt);
       // Licht: warmer Schein oben links, dunklere Ecken
       if (!this.light || this.light.width !== Math.round(W * ts) || this.light.height !== Math.round(H * ts)) {
         const lc = this.light = document.createElement('canvas'); lc.width = Math.round(W * ts); lc.height = Math.round(H * ts);
@@ -2059,6 +2160,7 @@
       c.drawImage(this.light, 0, 0);
       if (G.balls && (G.balls.length || (G.avalSrc && G.avalSrc.length))) this.drawBalls(c, G);
       if (G.buoys && G.buoys.length) this.drawBuoys(c, G);
+      if (G.deer) this.drawDeer(c, G.deer, dt);
       if (G.grass && G.grass.size) this.drawGrass(c, G);
       if (G.state === 'doom' || this.doomT !== undefined) this.drawDoom(c, G);
       for (const tk of G.tanks) if (tk.alive && tk.T && tk.T.guard) this.drawGuardMark(c, tk);
@@ -2091,6 +2193,7 @@
           c.fillStyle = p.pilot === 'fuchs' ? '#e07a2e' : p.pilot === 'eule' ? '#7a6248' : '#f0c3a0';
           if (p.pilot === 'frostig') { c.save(); c.fillStyle = '#e8c08a'; c.beginPath(); c.arc(0, R * 0.38, ts * 0.12, 0, TAU); c.fill(); c.restore(); } c.beginPath(); c.arc(0, R * 0.5, ts * 0.17, 0, TAU); c.fill();
           if (p.pilot === 'hochnase') { c.fillStyle = '#b9bdc6'; for (const k2 of [-1, 1]) { c.beginPath(); c.ellipse(k2 * ts * 0.15, R * 0.48, ts * 0.04, ts * 0.09, 0, 0, TAU); c.fill(); } c.fillStyle = '#26324f'; c.fillRect(-ts * 0.15, R * 0.5 + ts * 0.15, ts * 0.3, ts * 0.16); }
+          if (p.pilot === 'jaeger') { c.fillStyle = '#3e5a2c'; c.beginPath(); c.ellipse(0, R * 0.36, ts * 0.22, ts * 0.07, 0, 0, TAU); c.fill(); c.fillStyle = '#6a4a30'; c.beginPath(); c.ellipse(0, R * 0.56, ts * 0.12, ts * 0.04, 0, 0, TAU); c.fill(); }
           if (p.pilot === 'fuchs') { c.fillStyle = '#e07a2e'; for (const k2 of [-1, 1]) { c.beginPath(); c.moveTo(k2 * ts * 0.05, R * 0.4); c.lineTo(k2 * ts * 0.16, R * 0.2); c.lineTo(k2 * ts * 0.17, R * 0.45); c.fill(); } }
           c.fillStyle = '#1d1620'; c.font = '900 ' + Math.round(ts * 0.28) + 'px system-ui'; c.textAlign = 'center'; c.fillText(['#@!', 'Grrr!', '%&!'][Math.floor(p.t * 1.5) % 3], ts * 0.55, R * 0.1);
           c.restore();

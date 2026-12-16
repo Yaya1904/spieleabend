@@ -29,7 +29,7 @@
   // Spielstände
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
-  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}) })); }
+  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0 })); }
   const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
@@ -108,7 +108,7 @@
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
     ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
-    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten)'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten)'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – alle Gegner verpuffen'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
   ];
   const TIPS = [
@@ -119,7 +119,7 @@
     ['🌊', 'Wasser: Panzer kommen nicht durch, Schüsse fliegen drüber.'],
     ['❓', 'Goldene ?-Kisten (2 Treffer) und Gegner lassen Extras fallen.'],
   ];
-  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'frostig', 'baron'];
+  const TYPE_ORDER = ['rost', 'kiesel', 'blitz', 'maulwurf', 'hornisse', 'quer', 'brummer', 'phantom', 'funke', 'ritter', 'plumps', 'matrjoschka', 'mini', 'schrauber', 'flieger', 'waechter', 'kommandant', 'sandbaron', 'kuschel', 'professor', 'titan', 'koenig', 'grube', 'krabbe', 'drache', 'kroete', 'pumpe', 'schatten', 'rotpelz', 'hochnase', 'uhu', 'frostig', 'grimm', 'baron'];
   function tankIcon(color, accent, size = 30) {
     return `<svg class="ticon" width="${size}" height="${size}" viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="3" y="20" width="24" height="5" rx="2" fill="#2a2a2e"/><rect x="5" y="8" width="20" height="14" rx="3" fill="${color}" stroke="rgba(0,0,0,.35)"/><circle cx="14" cy="15" r="5" fill="${color}" stroke="rgba(0,0,0,.4)"/>${accent ? `<circle cx="14" cy="15" r="2" fill="${accent}"/>` : ''}<rect x="17" y="13.5" width="11" height="3" rx="1" fill="rgba(0,0,0,.45)"/></svg>`;
   }
@@ -314,7 +314,7 @@
   }
   function beginLevel(L, theme, stage, lo, abil, song) {
     S.paused = false; S.talk = null; $('talk').classList.add('hidden'); renderer.talker = undefined;
-    game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', players: playerOpts(lo || {}, abil) });
+    game = new E.Game({ stage, difficulty: S.diff, friendlyFire: S.ff, loadout: lo, cheese: S.mode === 'story', ultimate: S.mode === 'story', ult: S.ult || 0, players: playerOpts(lo || {}, abil) });
     game.load(L);
     layout();
     renderer.setGame(game, theme);
@@ -349,7 +349,7 @@
     });
     if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
     S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
-    S.storyT = sv ? sv.t || 0 : 0; S.room = room;
+    S.storyT = sv ? sv.t || 0 : 0; S.room = room; S.ult = sv ? sv.ult || 0 : 0;
     A.ambient(false); showScreen('game');
     if (room === 0 && !sv) playCut('intro'); else startRoom(room);
   }
@@ -400,7 +400,7 @@
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
       if (at(13)) A.play('summon'); if (at(20.6)) { A.play('shot'); } if (at(20.9)) A.play('mboom'); if (at(37.8)) A.play('drillon'); if (at(38.6)) A.play('respawn');
-    } else if (S.cutT >= 9.5 && S.cutT - dt < 9.5) A.play('won');
+    } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) A.play('firework'); }
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)]); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
@@ -503,6 +503,7 @@
     h: { name: () => 'Minister Hochnase', voice: 'minister', face: (z) => hochnaseFace(z), col: () => '#3b6fd1', dark: true },
     r: { name: () => 'Graf Rotpelz', voice: 'fuchs', face: (z) => foxFace(z), col: () => '#d9642a', dark: true },
     b: { name: () => 'Baron Krawall', voice: 'baron', face: (z) => baronFace(z), col: () => '#d8452f', dark: true },
+    j: { name: () => 'Jäger Grimm', voice: 'jaeger', face: (z) => jaegerFace(z), col: () => '#7a9a4a', dark: true },
     m: { name: () => 'Mama Reh', voice: 'mama', face: (z) => deerFace(z, false), col: () => '#c8874a' },
     p: { name: () => 'Pünktchen', voice: 'kitz', face: (z) => deerFace(z, true), col: () => '#e9a36a' },
   };
@@ -552,6 +553,9 @@
   }
   // Erfundener Minister: langes Gesicht, hohe glänzende Stirn, graue Haarkränze, strenger Blick, Anzug mit blauer Krawatte
   // Erfundene Kapitänin: blonde, streng zurückgekämmte Haare mit Knoten, schmales Gesicht, dunkler Blazer, weißer Kragen
+  function jaegerFace(sz) {
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M9 64q2-14 23-15q21 1 23 15z" fill="#4a5a32"/><path d="M27 49l5 6 5-6z" fill="#e8e0c8"/><ellipse cx="32" cy="34" rx="13" ry="15" fill="#f0c3a0"/><ellipse cx="32" cy="20" rx="21" ry="5" fill="#3e5a2c"/><path d="M19 20q1-12 13-12t13 12z" fill="#56723a"/><rect x="19.5" y="16" width="25" height="3" fill="#7a3a2a"/><path d="M42 16q8-6 6-14" stroke="#e8e0c8" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M23 27l6 1M41 27l-6 1" stroke="#5a3a24" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="27" cy="31" rx="1.8" ry="1.3" fill="#1d1620"/><ellipse cx="37" cy="31" rx="1.8" ry="1.3" fill="#1d1620"/><circle cx="32" cy="36.5" r="3.6" fill="#d9776a"/><path d="M32 40q-6-2-11 2q5 3 11 0q6 3 11 0q-5-4-11-2z" fill="#6a4a30"/><circle cx="19.5" cy="35" r="1.2" fill="#fff"/><circle cx="44.5" cy="35" r="1.2" fill="#fff"/></svg>`;
+  }
   function frostigFace(sz) {
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="34" r="27" fill="rgba(150,210,255,.25)" stroke="#9fd6ff" stroke-width="2"/><path d="M10 64q2-14 22-15q20 1 22 15z" fill="#26324f"/><path d="M24 50l8 7 8-7-8 3z" fill="#fff"/><circle cx="32" cy="10.5" r="5.5" fill="#e3b97f"/><ellipse cx="32" cy="31" rx="11.5" ry="16" fill="#f3cfae"/><path d="M20.5 27q0-13 11.5-13t11.5 13q-3-7-11.5-7t-11.5 7z" fill="#e8c08a"/><path d="M27 16l-2 7M32 15v7M37 16l2 7" stroke="rgba(160,120,60,.55)" stroke-width="1"/><path d="M24 28.5l6-1M40 28.5l-6-1" stroke="#8a6a3a" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="27" cy="31" rx="1.7" ry="1.1" fill="#1d1620"/><ellipse cx="37" cy="31" rx="1.7" ry="1.1" fill="#1d1620"/><path d="M32 31l-1.4 6.5h3z" fill="#e0b090"/><path d="M28.5 41.5h7" stroke="#a0404a" stroke-width="1.6" stroke-linecap="round"/><circle cx="20.6" cy="34" r="1.2" fill="#fff"/><circle cx="43.4" cy="34" r="1.2" fill="#fff"/></svg>`;
   }
@@ -647,6 +651,7 @@
   }
   // Käse gutschreiben: Eingesammeltes + Raum-Bonus (wer ausgeschieden ist, bekommt trotzdem den Bonus)
   function commitCheese(bonus) {
+    if (game && game.opts.ultimate) S.ult = game.ult || 0; // Mausfreunde-Leiste bleibt über Räume erhalten
     if (game && game.players.length) { // liegengebliebene Käsestücke werden gerecht aufgeteilt
       const rest = game.cheeses.filter((k) => !k.big).reduce((a, k) => a + k.v, 0), n = game.players.length;
       game.players.forEach((gp, i) => { gp.cheese += Math.floor(rest / n) + (i < rest % n ? 1 : 0); });
@@ -727,13 +732,15 @@
     else if (sum.mode === 'exit') goal = sum.doorsOpen ? '🚪 Die Tür ist offen – fahrt hindurch!' : !sum.solved ? puzzleHint() : sum.enemies ? '⚔️ Besiegt alle Gegner – dann öffnet sich die Tür' : '';
     if (game.mice) goal = '🌾 Schleicht zur Flagge – im hohen Gras seid ihr unsichtbar';
     if (sum.fire) goal = sum.doorsOpen ? '🔥 Feuer! Schnell durch die Tür!' : '🔥 Der Wald brennt – weiter nach rechts!';
-    const key = [S.mode, S.level, S.room, S.lives, enemies, goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join()).join()].join('|');
+    const key = [S.mode, S.level, S.room, S.lives, Math.round(game.ult || 0), enemies, goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join()).join()].join('|');
     if (key === lastHud) return;
     lastHud = key;
     $('hMission').textContent = story ? 'Raum ' + (S.room + 1) + ' / ' + ST.ROOMS.length : 'Mission ' + (S.level + 1) + ' / ' + LEVELS.length;
     $('hName').textContent = story ? L.name : L.name + ' · ' + WORLDS[worldOf(S.level)].name;
     $('hEnemies').innerHTML = (goal ? `<span class="hgoal">${goal}</span>` : '') + enemies;
     $('hLives').innerHTML = hearts(S.lives, story ? storyLives() : maxLives());
+    const ul = $('hUlt'), uv = story && game && !game.mice ? Math.round(game.ult || 0) : -1;
+    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>L3 / R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
     [0, 1].forEach((i) => {
       const el = $('side' + i), p = S.players[i];
       if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
@@ -957,12 +964,19 @@
         case 'dashwarn': A.play('charge'); break;
         case 'dash': A.play('mlaunch'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
         case 'bonk': A.play('clang'); A.play('stun'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], frostig: ['frostig', 'Unerhört! Das melde ich, das melde ich alles!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
+        case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], frostig: ['frostig', 'Unerhört! Das melde ich, das melde ich alles!'], jaeger: ['jaeger', 'Mein Hut! Mein schöner Hut!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
         case 'lantern': A.play('lantern'); hudDirty = true; break;
         case 'owlwarn': A.play('avwarn'); A.play('hoot'); break;
         case 'owlland': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 300)); break;
         case 'shadegrab': A.play('hiss'); break;
         case 'buoydrop': A.play('splash'); break;
+        case 'netted': A.play('net'); toast('🦌 <b>Mama Reh ist im Netz!</b> Schießt das Netz kaputt (3 Treffer).', 'perk'); hudDirty = true; break;
+        case 'nethit': A.play('wallhit'); break;
+        case 'netfree': A.play('netfree'); toast('🦌 <b>Mama Reh ist frei!</b> Gleich nimmt sie Anlauf …', 'perk'); hudDirty = true; break;
+        case 'deercharge': A.play('deer'); break;
+        case 'deerram': A.play('mboom'); toast('💥 <b>RUMMS!</b> Mama Reh hat den Jäger umgerannt – die Kuppel ist offen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
+        case 'ultimate': A.play('ultimate'); toast('🐭🐭🐭 <b>Mausfreunde!</b> Alle Freunde kommen zu Hilfe!', 'perk'); hudDirty = true; break;
+        case 'poof': A.play('poof'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
         case 'pumpsdown': A.play('pumpdown'); A.play('stun'); toast('💥 <b>Kraftfeld weg!</b> Die Kuppel ist offen – jetzt treffen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
         case 'pumpsup': A.play('pumpup'); break;
@@ -1133,6 +1147,7 @@
         }
         st.held = fireBtn;
         if (down(6)) game.layMine(i);
+        if ((down(10) || down(11)) && game.ultimate(i)) S.players.forEach((p, k) => rumble(k, 0.8, 1, 500));
         if (down(2)) game.activateGuard(i);
         if (down(4)) game.chargeMissile(i, true);
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);

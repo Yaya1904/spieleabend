@@ -254,7 +254,7 @@
     for (let i = 0; i < 500; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 10, fx = Math.cos(a) * r - 1, fz = Math.sin(a) * r * 0.8 + 1; mm.makeTranslation(fx, 0.13 + rnd() * 0.08, fz); if (Math.hypot(fx + 3.3, fz - 2.7) < 1.3 || (fz > 2 && fz < 3.4 && fx > -4.8)) mm.makeScale(0, 0, 0); fl.setMatrixAt(i, mm); fl.setColorAt(i, cc.set([0xffffff, 0xffe15a, 0xff8ab0, 0xb79bff, 0xffb347][i % 5])); }
     scene.add(fl);
     // Bäume
-    const bark = mat(0x5a3d26, 0.95);
+    const bark = mat(0x5a3d26, 0.95), nearTrees = [];
     for (let i = 0; i < 70; i++) {
       const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3;
       if (z > 6 && Math.abs(x) < 8) continue; // Blick der Kamera frei lassen
@@ -264,6 +264,7 @@
       const leaf = new T.MeshStandardMaterial({ color: leafC, roughness: 0.85 });
       for (let k = 0; k < 4; k++) mesh(blob(1, 3, 0.18, rnd() * 10), leaf, tr, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7);
       trunk.castShadow = true;
+      if (z > 3 && z < 8 && Math.abs(x) < 5) nearTrees.push(tr); // stehen beim Tanzfest der Kamera im Weg
     }
     for (let i = 0; i < 60; i++) { // ferne Bäume
       const a = (i / 60) * 6.283, r = 27 + rnd() * 10, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3, h = 3 + rnd() * 3, tr = new T.Group(); tr.position.set(x, 0, z); scene.add(tr);
@@ -286,7 +287,7 @@
     mesh(blob(0.7, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.5, 0, 1.2, 0.8, 1);
 
     // Figuren
-    world = {};
+    world = { nearTrees };
     world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
     world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
     world.mice = [makeMouse(0xc9c3c8, 0x2f6dff), makeMouse(0xd8b08a, 0xff4f9a)];
@@ -313,6 +314,33 @@
     world.tears = Array.from({ length: 2 }, () => mesh(SPH_LO, new T.MeshPhysicalMaterial({ color: 0x8fd0ff, roughness: 0, transmission: 0.6, transparent: true, opacity: 0.85 }), scene, 0, -5, 0, 0.03, 0.045, 0.03));
     world.birds = Array.from({ length: 7 }, () => { const b = new T.Group(); for (const k of [-1, 1]) { const w = mesh(new T.PlaneGeometry(0.18, 0.05), mat(0x2a2a30), b, 0, 0, 0.08 * k); w.rotation.x = Math.PI / 2; } scene.add(b); return b; });
     world.mud = mesh(new T.CircleGeometry(1, 32), new T.MeshPhysicalMaterial({ color: 0x4a3420, roughness: 0.2, clearcoat: 1 }), scene, -1.6, 0.012, -0.9, 1.3, 1.3, 1); world.mud.rotation.x = -Math.PI / 2;
+    // Waldkrankenhaus (Outro): weißes Häuschen mit rotem Dach und rotem Kreuz, davor ein Bettchen
+    const hosp = world.hosp = new T.Group(); hosp.position.set(-7.0, 0, 1.4); hosp.rotation.y = 1.0; scene.add(hosp);
+    const white = mat(0xf4f1ea, 0.8), red = mat(0xd8352a, 0.6);
+    mesh(new T.BoxGeometry(2.4, 1.5, 1.6), white, hosp, 0, 0.75, 0);
+    const roofG = new T.CylinderGeometry(1.15, 1.15, 2.7, 3); roofG.rotateZ(Math.PI / 2); roofG.rotateX(-Math.PI / 2);
+    mesh(roofG, red, hosp, 0, 1.9, 0, 1, 0.7, 0.92);
+    mesh(new T.BoxGeometry(0.5, 0.9, 0.04), mat(0x6a8ab0, 0.5), hosp, 0, 0.45, 0.81); // Tür
+    mesh(new T.SphereGeometry(0.035, 12, 8), mat(0xffd34d, 0.3, 0.6), hosp, 0.17, 0.45, 0.84);
+    for (const wx of [-0.8, 0.8]) { mesh(new T.BoxGeometry(0.46, 0.42, 0.04), new T.MeshStandardMaterial({ color: 0xbfe4ff, roughness: 0.1, emissive: 0xffd9a0, emissiveIntensity: 0.35 }), hosp, wx, 0.85, 0.81); mesh(new T.BoxGeometry(0.5, 0.05, 0.06), white, hosp, wx, 0.62, 0.83); }
+    mesh(new T.CylinderGeometry(0.26, 0.26, 0.04, 32), white, hosp, 0, 1.22, 0.82).rotation.x = Math.PI / 2;
+    mesh(new T.BoxGeometry(0.32, 0.1, 0.03), red, hosp, 0, 1.22, 0.85); mesh(new T.BoxGeometry(0.1, 0.32, 0.03), red, hosp, 0, 1.22, 0.85); // rotes Kreuz
+    const bed = world.bed = new T.Group(); bed.position.set(-5.4, 0, 2.5); bed.rotation.y = 0.75; scene.add(bed);
+    for (const [lx, lz] of [[-0.45, -0.25], [0.45, -0.25], [-0.45, 0.25], [0.45, 0.25]]) mesh(new T.BoxGeometry(0.05, 0.28, 0.05), mat(0x8a6a4a), bed, lx, 0.14, lz);
+    mesh(new T.BoxGeometry(1.0, 0.08, 0.6), mat(0x8a6a4a), bed, 0, 0.3, 0);
+    mesh(rbox(0.96, 0.08, 0.56, 0.03), mat(0xffffff, 0.9), bed, 0, 0.35, 0);
+    mesh(SPH, mat(0xffffff, 0.9), bed, -0.36, 0.43, 0, 0.14, 0.06, 0.2); // Kissen
+    world.blanket = mesh(rbox(0.6, 0.06, 0.58, 0.03), mat(0x7ab8ff, 0.85), bed, 0.15, 0.4, 0);
+    world.hosp.visible = bed.visible = false;
+    // Herzchen über dem Bett
+    const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'); hx.fillStyle = '#ff6f9a'; hx.font = '56px sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText('♥', 32, 36);
+    const heartT = new T.CanvasTexture(hc); heartT.colorSpace = T.SRGBColorSpace;
+    world.hearts = Array.from({ length: 6 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: heartT, transparent: true, depthWrite: false })); s.scale.setScalar(0.18); scene.add(s); return s; });
+    // Konfetti und bunte Partylichter fürs Tanzfest
+    const NC = 260; world.confetti = new T.InstancedMesh(new T.PlaneGeometry(0.04, 0.025), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.5, emissive: 0x222222 }), NC);
+    world.confData = Array.from({ length: NC }, (_, i) => { world.confetti.setColorAt(i, cc.set([0xff4f9a, 0xffd34d, 0x4fc3ff, 0x7dff8a, 0xb38cff, 0xff8a3d][i % 6])); return { x: (rnd() - 0.5) * 6, z: (rnd() - 0.5) * 4, y: rnd() * 4, sp: 0.4 + rnd() * 0.5, r: rnd() * 6, w: 2 + rnd() * 4 }; });
+    world.confetti.castShadow = false; world.confetti.visible = false; scene.add(world.confetti);
+    world.party = [0xff4f9a, 0x4fc3ff, 0xffd34d].map((c) => { const l = new T.PointLight(c, 0, 7, 1.4); scene.add(l); return l; });
     world.dust = Array.from({ length: 40 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,250,220,.9)', 'rgba(255,250,220,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 })); s.scale.setScalar(0.03); s.userData = { x: (rnd() - 0.5) * 8, y: 0.3 + rnd() * 2.5, z: (rnd() - 0.5) * 5, p: rnd() * 6 }; scene.add(s); return s; });
   }
 
@@ -349,14 +377,18 @@
   const OUTRO_SHOTS = [
     { t: 0, d: 4.5, from: [-0.5, 1.0, 1.3, -1.6, 0.55, -0.9], to: [-0.7, 0.95, 1.1, -1.6, 0.55, -0.9], fov: 38 },
     { t: 4.5, d: 5, from: [2.4, 2.4, 7.5, -0.5, 0.6, -0.5], to: [1.6, 2.0, 6.5, -0.5, 0.6, -0.3] },
-    { t: 9.5, d: 6, from: [2.1, 0.55, 3.2, 1.2, 0.3, 1.1], to: [1.7, 0.5, 2.9, 1.2, 0.28, 1.1], fov: 40 },
-    { t: 15.5, d: 5.5, from: [0.9, 1.0, 4.4, 0.8, 0.5, 1], to: [0.4, 4.2, 8.6, 0.4, 0.4, 0.6] },
+    { t: 9.5, d: 6.5, from: [-2.3, 1.6, 4.9, -6.0, 0.6, 1.7], to: [-3.0, 1.0, 4.1, -5.5, 0.45, 2.3], fov: 40 },
+    { t: 16, d: 6, from: [2.1, 0.55, 3.2, 1.2, 0.3, 1.1], to: [1.7, 0.5, 2.9, 1.2, 0.28, 1.1], fov: 40 },
+    { t: 22, d: 7, from: [1.6, 1.45, 6.6, 0.0, 0.5, 2.4], to: [-1.6, 1.45, 6.6, 0.0, 0.5, 2.4], fov: 50 },
+    { t: 29, d: 5.5, from: [-1.6, 1.45, 6.6, 0.0, 0.5, 2.4], to: [0.0, 4.2, 7.2, 0.0, 0.3, 2.3], fov: 50 },
   ];
 
   function hideFx() {
     world.flash.visible = false; world.flashL.intensity = 0; world.ball.visible = false;
     world.puffs.forEach((p) => { p.material.opacity = 0; }); world.stars.forEach((s) => { s.visible = false; }); world.tears.forEach((s) => { s.visible = false; });
     world.birds.forEach((b) => { b.visible = false; }); world.mud.visible = false; world.berries.visible = false; world.kitz.band.visible = false;
+    world.hosp.visible = world.bed.visible = false; world.hearts.forEach((h) => { h.visible = false; }); world.confetti.visible = false; world.party.forEach((l) => { l.intensity = 0; });
+    world.mice.forEach((m) => m.root.scale.setScalar(1)); world.nearTrees.forEach((tr) => { tr.visible = true; }); world.kitz.root.visible = world.mama.root.visible = true; world.kitz.body.rotation.z = world.mama.body.rotation.z = 0; world.mice.forEach((m) => { m.root.visible = true; m.root.rotation.set(0, 0, 0); m.body.scale.setScalar(1); });
   }
   function setLight(evening) {
     sun.color.set(evening ? 0xffc890 : 0xfff0d0); sun.intensity = evening ? 2.4 : 3.0; sun.position.set(evening ? -10 : 9, evening ? 6 : 14, evening ? 4 : 7);
@@ -439,6 +471,7 @@
     camShot(INTRO_SHOTS, t);
   }
 
+  const deerOf = (i) => i < 2;
   function outro(t) {
     setLight(true); hideFx();
     const { mama, kitz, mice, mtanks, btank, baron } = world;
@@ -450,22 +483,54 @@
     baron.head.rotation.z = Math.sin(t * 9) * 0.08; baron.mouth.scale.y = 0.03 + Math.abs(Math.sin(t * 6)) * 0.03; baron.arm.rotation.z = 0.2;
     for (let i = 0; i < 6; i++) { const k = ((t * 0.5 + i / 6) % 1); puff(i, -3.6 + Math.sin(i) * 0.4, 1.3, -2.2, k, 1.6, 0.6); }
     world.tears.forEach((tr, k) => { tr.visible = t < 9.5; const u = ((t + k * 0.4) % 0.8) / 0.8, hp = new T.Vector3(); baron.head.getWorldPosition(hp); tr.position.set(hp.x + 0.1, hp.y - u * 0.4, hp.z + (k ? 0.08 : -0.08)); });
-    // Pünktchen ist wieder gesund (mit Verband), Mama ist dabei
-    kitz.band.visible = true; kitz.root.rotation.x = 0;
-    const hop = t > 9.5 ? Math.abs(Math.sin(t * 4)) * 0.1 : 0;
-    kitz.root.position.set(0.9, hop, 0.9); kitz.root.rotation.y = -0.4; poseDeer(kitz, t, 0, 0, {});
-    mama.root.position.set(0.15, 0, 1.45); mama.root.rotation.y = 0.2; poseDeer(mama, t, 0, 0.15 + 0.15 * Math.sin(t), {});
-    // Mäuse steigen aus und winken, Pünktchen stupst sie an
-    mtanks.forEach((tk, i) => { placeTank(tk, 1.9 + i * 0.5, 1.6 - i * 0.3, Math.PI + 0.4, t, 0); tk.hatch.rotation.z = 1.6; });
-    mice.forEach((m, i) => {
-      const out = seg(t, 9.8 + i * 0.3, 10.5 + i * 0.3), tk = mtanks[i];
-      const hx = tk.root.position.x, hz = tk.root.position.z;
-      const x = lerp(hx, 1.35 + i * 0.22, out), z = lerp(hz, 1.35 + i * 0.12, out), y = out < 1 ? 0.16 + Math.sin(out * Math.PI) * 0.15 - out * 0.16 : 0;
-      m.root.visible = t > 9.8 + i * 0.3; m.root.position.set(x, y, z); m.root.rotation.y = -Math.atan2(4 - z, 0.5 - x);
-      poseMouse(m, t, { ph: i, wave: t > 11 && t < 16, run: out > 0 && out < 1 ? 1 : 0 });
-    });
-    kitz.neck.rotation.z = t > 12 && t < 14 ? -0.6 : 0;
+    mtanks.forEach((tk, i) => { placeTank(tk, 1.9 + i * 0.5, 1.6 - i * 0.3, Math.PI + 0.4, t, 0); tk.hatch.rotation.z = t > 9.5 ? 1.6 : 0; });
     world.dust.forEach((d) => { const u = d.userData; d.position.set(u.x + Math.sin(t * 0.3 + u.p) * 0.3, u.y + Math.sin(t * 0.5 + u.p) * 0.2, u.z); });
+    kitz.neck.rotation.z = 0; kitz.body.rotation.z = 0; mama.body.rotation.z = 0;
+    if (t < 9.5) { // Pünktchen ist schon im Krankenhaus
+      kitz.root.visible = mama.root.visible = false; mice.forEach((m) => { m.root.visible = false; });
+    } else if (t < 16) { // Waldkrankenhaus: Pünktchen liegt mit Verband im Bettchen, Mama und die Mäuse passen auf
+      const u = t - 9.5;
+      world.hosp.visible = world.bed.visible = true;
+      kitz.band.visible = true; poseDeer(kitz, t, 0, 0, {});
+      kitz.root.position.set(-5.4, 0.4, 2.5); kitz.root.rotation.y = 0.75 + Math.PI; // liegt, Kopf auf dem Kissen
+      kitz.body.position.y = 0.2 * kitz.s; kitz.legs.forEach((l, i) => { l.rotation.z = i < 2 ? 1.35 : -1.35; });
+      kitz.neck.rotation.z = -0.35 + Math.sin(t * 1.5) * 0.05;
+      kitz.eyes.forEach((e) => { e.scale.y = u < 3 ? 0.15 : (t % 3.7) < 0.12 ? 0.15 : 1; }); // erst schläft sie, dann macht sie die Augen auf
+      mama.root.position.set(-6.5, 0, 3.1); mama.root.rotation.y = 0.45; poseDeer(mama, t, 0, 0.45 + 0.08 * Math.sin(t * 1.2), {});
+      mice.forEach((m, i) => { m.root.position.set(-4.75 + i * 0.22, 0, 2.3 + i * 0.3); m.root.scale.setScalar(1.3); m.root.rotation.y = -Math.atan2(2.5 - m.root.position.z, -5.4 - m.root.position.x); poseMouse(m, t, { ph: i, wave: u > 3.5 && i === 1, nod: u > 3.5 && i === 0 }); });
+      world.hearts.forEach((h, k) => { const q = ((u * 0.45 + k / 6) % 1); h.visible = u > 3; h.position.set(-5.4 + Math.sin(k * 2 + u) * 0.25, 0.7 + q * 1.1, 2.5 + Math.cos(k * 3) * 0.2); h.material.opacity = Math.sin(q * Math.PI); });
+    } else if (t < 22) { // ein paar Tage später: wieder gesund, Mäuse steigen aus und winken
+      const tc = t - 6.5;
+      kitz.band.visible = true;
+      const hop = Math.abs(Math.sin(t * 4)) * 0.1;
+      kitz.root.position.set(0.9, hop, 0.9); kitz.root.rotation.y = -0.4; poseDeer(kitz, t, 0, 0, {});
+      mama.root.position.set(0.15, 0, 1.45); mama.root.rotation.y = 0.2; poseDeer(mama, t, 0, 0.15 + 0.15 * Math.sin(t), {});
+      mice.forEach((m, i) => {
+        const out = seg(tc, 9.8 + i * 0.3, 10.5 + i * 0.3), tk = mtanks[i];
+        const hx = tk.root.position.x, hz = tk.root.position.z;
+        const x = lerp(hx, 1.35 + i * 0.22, out), z = lerp(hz, 1.35 + i * 0.12, out), y = out < 1 ? 0.16 + Math.sin(out * Math.PI) * 0.15 - out * 0.16 : 0;
+        m.root.visible = tc > 9.8 + i * 0.3; m.root.position.set(x, y, z); m.root.rotation.y = -Math.atan2(4 - z, 0.5 - x);
+        poseMouse(m, t, { ph: i, wave: tc > 11, run: out > 0 && out < 1 ? 1 : 0 });
+      });
+      kitz.neck.rotation.z = tc > 12 && tc < 14 ? -0.6 : 0;
+    } else { // Tanzfest: alle hüpfen im Kreis, Konfetti, bunte Lichter
+      const u = t - 22, cx = 0, cz = 2.6, beat = Math.abs(Math.sin(u * Math.PI * 2.1));
+      const dancers = [mama, kitz, mice[0], mice[1]];
+      dancers.forEach((d, i) => {
+        const a = u * 0.55 + i * Math.PI / 2, R = i === 0 ? 1.15 : 0.95;
+        if (!deerOf(i)) d.root.scale.setScalar(1.7);
+        const x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R * 0.75;
+        const deer = i < 2, j = deer ? beat * (i === 1 ? 0.18 : 0.08) : Math.abs(Math.sin(u * Math.PI * 2.1 + i)) * 0.12;
+        d.root.position.set(x, j, z);
+        if (deer) { d.root.rotation.y = -(a + Math.PI / 2); poseDeer(d, t, 0.6, 0, { look: Math.sin(u * 6.6 + i) * 0.25 }); d.body.rotation.z = Math.sin(u * 6.6 + i) * 0.08; if (i === 1) d.band.visible = false; }
+        else { d.root.rotation.y = u * (i === 2 ? 5 : -5); poseMouse(d, t, { ph: i, wave: true, nod: true }); d.arms.forEach((ar, k) => { ar.rotation.z = -2.4 + Math.sin(u * 13 + k * Math.PI) * 0.5; }); }
+      });
+      world.nearTrees.forEach((tr) => { tr.visible = false; });
+      world.confetti.visible = true; const mm = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = V(1, 1, 1);
+      world.confData.forEach((c, i) => { const y = 3.6 - ((c.y + u * c.sp) % 3.8); e.set(c.r + u * c.w, c.r * 2 + u * c.w * 0.7, 0); q.setFromEuler(e); mm.compose(V(cx + c.x + Math.sin(u * 2 + c.r) * 0.2, y, cz + c.z), q, one); world.confetti.setMatrixAt(i, mm); });
+      world.confetti.instanceMatrix.needsUpdate = true;
+      world.party.forEach((l, k) => { const a = u * 1.6 + k * 2.1; l.position.set(cx + Math.cos(a) * 2, 1.6, cz + Math.sin(a) * 1.4); l.intensity = 5 + 3 * Math.sin(u * 7 + k * 2); });
+    }
     camShot(OUTRO_SHOTS, t);
   }
 

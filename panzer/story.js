@@ -415,7 +415,22 @@
         '#.....##.........##........#',
         '#..........................#',
         '############################'] },
-    { name: 'Vor der Burg', chapter: 'Kapitel 6 · Die Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
+    { name: 'Burgberg', chapter: 'Kapitel 6 · Die Burg', theme: 'forest', midboss: true, tip: 'Mama Reh hilft euch! Jäger Grimm fängt sie mit Netzen: Schießt das Netz kaputt (3 Treffer), dann rennt sie los und rammt ihn. Danach ist seine Kuppel offen!',
+      map: [
+        '############################',
+        '#..........................#',
+        '#.1.....##.........##......#',
+        '#.2........................E',
+        '#..........................E',
+        '#..........................#',
+        '#d.................H.......#',
+        '#..........................#',
+        '#..........................#',
+        '#.......##.........##......#',
+        '#..........................#',
+        '#.....$....................#',
+        '############################'] },
+    { name: 'Vor der Burg', theme: 'castle', cameo: { from: [12, 7], to: [27.5, 7.5] }, tip: 'Da vorne ist die Burg des Barons! Er hat alles aufgeboten, was er hat.',
       map: [
         '############################',
         '#..........................#',
@@ -536,6 +551,8 @@
     'Biberdamm': { start: [['f', 'Ein Gitter vor der Tür. Und zwei gelbe Platten auf den Inseln.'], ['k', 'Wir müssen gleichzeitig draufstehen. Du links, ich rechts!']] },
     'Dampferanleger': { start: [['c', 'Halt! Dieser Fluss gehört jetzt mir. Mäuse haben hier Fahrverbot!'], ['c', 'Früher war alles besser. Vor allem ohne Mäuse.'], ['f', 'Ein Dampfer mit Glaskuppel!'], ['k', 'Ihre Treibminen! Schieß eine ab, wenn der Dampfer gerade daneben fährt.']],
       end: [['c', 'Unerhört! Mein schöner Dampfer! Das melde ich dem Baron!'], ['f', 'Hihi, die schwebt am Fallschirm davon und schimpft.'], ['k', 'Da hinten auf dem Hügel: die Burg vom Baron! Gleich haben wir ihn.']] },
+    'Burgberg': { start: [['m', 'Ihr kleinen Mäuse! Ihr sucht meine Pünktchen?'], ['k', 'Mama Reh! Wir bringen sie zurück, versprochen!'], ['j', 'Halali! Da ist ja das große Reh! Heute gehört es mir!'], ['m', 'Der schon wieder. Der Jäger vom Baron.'], ['f', 'Der hat ja ein Netz-Gewehr!'], ['k', 'Wenn sie im Netz hängt, schießen wir sie frei. Und dann: Anlauf, Mama Reh!']],
+      end: [['j', 'Mein Hut! Mein schöner Hut! Das sag ich dem Baron!'], ['m', 'Danke, ihr zwei. Jetzt holt mein Kind zurück.'], ['f', 'Wird gemacht! Und danach Käse.'], ['k', 'Da oben ist die Burg. Gleich haben wir ihn!']] },
     'Vor der Burg': { start: [['b', 'Wer stört da meine Mittagsruhe? MÄUSE?!'], ['f', 'Wir kommen, Baron!'], ['k', 'Für Pünktchen!']] },
     'Burghof': { start: [['k', 'Nur noch der Burghof. Dann stehen wir vor ihm.'], ['f', 'Ich hab gar keine Angst. Nur ein kleines bisschen.']] },
     'Baron Krawall': { start: [['b', 'Zwei Mäuse gegen Baron Krawall? HAHAHA!'], ['k', 'Du hast Pünktchen wehgetan. Jetzt bist du dran!'], ['f', 'Und danach gibt es Käse!']] },
@@ -562,8 +579,10 @@
   const OUTRO = [
     { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
     { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
-    { t: 9.5, d: 6, cap: 'Pünktchen ist wieder gesund! Danke, ihr zwei mutigen Mäuse!' },
-    { t: 15.5, d: 5.5, cap: 'ENDE' },
+    { t: 9.5, d: 6.5, cap: 'Schnell ins Waldkrankenhaus! Pünktchen bekommt einen dicken Verband.' },
+    { t: 16, d: 6, cap: 'Ein paar Tage später: Pünktchen ist wieder gesund! Danke, ihr zwei mutigen Mäuse!' },
+    { t: 22, d: 7, cap: 'Und dann feiert der ganze Wald – das große Tanzfest!' },
+    { t: 29, d: 5.5, cap: 'ENDE' },
   ];
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function scene(c, W, H, t, night) {
@@ -716,16 +735,40 @@
       if (t < 4.5) bubble(c, W * 0.5, gy - s * 1.05, 'Mamaaa!', W);
       sideTank(c, W * 0.75, gy + s * 0.1, s * 0.8, { color: colors[0], key: true, odo: t, flip: true });
       sideTank(c, W * 0.88, gy + s * 0.4, s * 0.8, { color: colors[1], key: true, odo: t, flip: true });
-    } else {
+    } else if (t < 16) { // Waldkrankenhaus
       const k = t - 9.5;
+      c.save(); c.translate(W * 0.36, gy);
+      c.fillStyle = '#f4f1ea'; c.fillRect(-s * 1.3, -s * 1.5, s * 2.6, s * 1.5);
+      c.fillStyle = '#d8352a'; c.beginPath(); c.moveTo(-s * 1.5, -s * 1.5); c.lineTo(0, -s * 2.3); c.lineTo(s * 1.5, -s * 1.5); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -s * 1.15, s * 0.28, 0, TAU); c.fill();
+      c.fillStyle = '#d8352a'; c.fillRect(-s * 0.18, -s * 1.2, s * 0.36, s * 0.1); c.fillRect(-s * 0.05, -s * 1.33, s * 0.1, s * 0.36);
+      c.fillStyle = '#6a8ab0'; c.fillRect(-s * 0.25, -s * 0.8, s * 0.5, s * 0.8);
+      c.fillStyle = '#bfe4ff'; for (const wx of [-0.9, 0.55]) c.fillRect(wx * s, -s * 1.0, s * 0.35, s * 0.3);
+      c.restore();
+      c.fillStyle = '#8a6a4a'; c.fillRect(W * 0.55, gy - s * 0.35, s * 1.5, s * 0.1); c.fillRect(W * 0.55, gy - s * 0.35, s * 0.08, s * 0.35); c.fillRect(W * 0.55 + s * 1.42, gy - s * 0.35, s * 0.08, s * 0.35);
+      c.fillStyle = '#fff'; c.fillRect(W * 0.55, gy - s * 0.45, s * 1.5, s * 0.12);
+      deer(c, W * 0.55 + s * 0.75, gy - s * 0.75, s * 0.7, { bandage: true, step: 0 });
+      c.fillStyle = '#7ab8ff'; rr(c, W * 0.55 + s * 0.3, gy - s * 0.58, s * 1.1, s * 0.22, s * 0.08); c.fill();
+      for (let i = 0; i < 5; i++) { const q = (k * 0.4 + i / 5) % 1; c.globalAlpha = Math.sin(q * Math.PI); c.fillStyle = '#ff6f9a'; c.font = Math.round(s * 0.3) + 'px sans-serif'; c.fillText('♥', W * 0.6 + i * s * 0.25, gy - s * (1.1 + q)); } c.globalAlpha = 1;
+      deer(c, W * 0.82, gy - s * 0.35, s * 1.1, { mama: true, step: 0, flip: true });
+    } else if (t < 22) {
+      const k = t - 16;
       deer(c, W * 0.42, gy - s * 0.35, s * 1.25, { mama: true, step: 0 });
       deer(c, W * 0.58, gy - s * 0.2, s * 0.8, { bandage: true, hop: Math.abs(Math.sin(k * 4)), step: k * 10 });
       sideTank(c, W * 0.2, gy + s * 0.2, s * 0.8, { color: colors[0], key: true, odo: k, aim: -0.3 });
       sideTank(c, W * 0.82, gy + s * 0.3, s * 0.8, { color: colors[1], key: true, odo: k, flip: true, aim: -0.3 });
       for (let i = 0; i < 12; i++) { const a = k * 0.8 + i; c.fillStyle = 'rgba(255,240,150,' + (0.5 + 0.5 * Math.sin(k * 3 + i)) + ')'; c.beginPath(); c.arc(W * (0.1 + (i * 0.077) % 0.8) + Math.sin(a) * 30, H * (0.3 + (i * 0.13) % 0.35) + Math.cos(a) * 20, 5, 0, TAU); c.fill(); }
-      if (t > 15.5) { c.save(); c.fillStyle = 'rgba(0,0,0,' + Math.min(0.6, (t - 15.5) * 0.3) + ')'; c.fillRect(0, 0, W, H); c.font = '900 ' + Math.round(H * 0.14) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff2c0'; c.fillText('ENDE', W / 2, H * 0.45); c.restore(); }
+    } else { // Tanzfest
+      const k = t - 22, b = Math.abs(Math.sin(k * Math.PI * 2.1));
+      deer(c, W * 0.38, gy - s * 0.35 - b * s * 0.15, s * 1.25, { mama: true, step: k * 6 });
+      deer(c, W * 0.58, gy - s * 0.2 - b * s * 0.35, s * 0.8, { hop: b, step: k * 10, flip: Math.sin(k * 2) < 0 });
+      sideTank(c, W * 0.18, gy + s * 0.2 - b * s * 0.2, s * 0.8, { color: colors[0], key: true, odo: k * 3, aim: Math.sin(k * 4) * 0.5 });
+      sideTank(c, W * 0.82, gy + s * 0.3 - b * s * 0.2, s * 0.8, { color: colors[1], key: true, odo: k * 3, flip: true, aim: Math.sin(k * 4 + 1) * 0.5 });
+      const cols = ['#ff4f9a', '#ffd34d', '#4fc3ff', '#7dff8a', '#b38cff'];
+      for (let i = 0; i < 70; i++) { c.fillStyle = cols[i % 5]; const x = (i * 97.3 % W) + Math.sin(k * 2 + i) * 20, y = ((i * 53.1 + k * (60 + i % 7 * 12)) % (H * 0.9)); c.save(); c.translate(x, y); c.rotate(k * 3 + i); c.fillRect(-5, -3, 10, 6); c.restore(); }
+      if (t > 29) { c.save(); c.fillStyle = 'rgba(0,0,0,' + Math.min(0.6, (t - 29) * 0.3) + ')'; c.fillRect(0, 0, W, H); c.font = '900 ' + Math.round(H * 0.14) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff2c0'; c.fillText('ENDE', W / 2, H * 0.45); c.restore(); }
     }
     const b = beatAt(OUTRO, t); if (b.cap !== 'ENDE') caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 21, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, INTRO, OUTRO, INTRO_LEN: 42.5, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

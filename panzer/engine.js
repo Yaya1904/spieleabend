@@ -23,6 +23,9 @@
   // Sumpf: Schlamm bremst, Schilf tarnt (bis man schießt oder ein Gegner ganz nah ist); Hochnase-Kuppel offen nach Pumpen-Ausfall
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
+  const ULT_KILL = 9, ULT_BOSS = 6; // Mausfreunde-Leiste: pro Abschuss, Schaden am Boss
+  // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
+  const NET_HP = 3, DEER_RAM = 4.5, DEER_SPD = 5.2, NET_R = 1.05;
   const RAFT_SLOW = 0.8, BUOY_R = 0.3, BUOY_BLAST = 1.5, BOAT_STUN = 4.5;
   const BEAM_LEN = 6.4, BEAM_ARC = 0.44, GLOW_R = 1.8, LANTERN_R = 3.6, OWL_HIT = 1.05, OWL_REST = 3.4;
   // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
@@ -80,6 +83,7 @@
     hochnase: { boss: true, name: 'Minister Hochnase', desc: 'Im Stelzen-Roboter · drei Pumpen geben ihm ein Kraftfeld – Pumpen zerstören, dann ist die Kuppel offen', color: '#2c3a5a', accent: '#c9d2e0', dome: true, pilot: 'hochnase', pumps: true, hp: 18, r: 0.7, speed: 0.75, turretSpeed: 2.2, maxB: 8, bounces: 1, bSpeed: SPD_N, cd: [1.5, 2.3], aim: 'bank', jitter: 0.04, bankTries: 3, mines: 0, dodge: 0, wander: 'roam', lobEvery: [4.5, 6.5], special: { kind: 'spread', n: 3, every: 3 } },
     schatten: { name: 'Schattenschleicher', desc: 'Schleicht nur im Dunkeln – Taschenlampe drauf, dann erstarrt er. Nicht berühren lassen!', color: '#3b2f5c', accent: '#c9a6ff', shade: true, r: 0.32, speed: 2.2, turretSpeed: 3, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [9, 9], aim: 'direct', jitter: 0, mines: 0, dodge: 0, wander: 'hunt' },
     uhu: { boss: true, name: 'Uhu Unhold', desc: 'Eulen-Roboter · kreist über allem und stürzt sich herab – danach sitzt er benommen am Boden, dann ist die Kuppel offen', color: '#5a4a3a', accent: '#ffd34d', dome: true, pilot: 'eule', owl: true, hp: 18, r: 0.7, speed: 0, turretSpeed: 3, maxB: 9, bounces: 0, bSpeed: SPD_N * 1.1, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0, special: { kind: 'spread', n: 5, every: 2 } },
+    grimm: { boss: true, name: 'Jäger Grimm', desc: 'Im Jagd-Roboter · fängt Mama Reh mit Netzen – schießt das Netz kaputt, dann rammt sie ihn: Die Kuppel ist offen', color: '#4a5a32', accent: '#d9b35a', dome: true, pilot: 'jaeger', hunter: true, hp: 16, r: 0.68, speed: 0.95, turretSpeed: 2.4, maxB: 7, bounces: 1, bSpeed: SPD_N, cd: [1.6, 2.4], aim: 'bank', jitter: 0.05, bankTries: 2, mines: 0, dodge: 0, wander: 'roam', special: { kind: 'spread', n: 3, every: 3 } },
     frostig: { boss: true, name: 'Kapitänin Frostig', desc: 'Im Robo-Raddampfer · wirft Treibminen ab – schießt eine Mine, wenn der Dampfer daneben ist: Dann ist die Kuppel offen', color: '#2a3550', accent: '#e8d36b', dome: true, pilot: 'frostig', boat: true, hp: 18, r: 0.72, speed: 1.3, turretSpeed: 2.6, maxB: 9, bounces: 1, bSpeed: SPD_N * 1.05, cd: [1.4, 2.1], aim: 'direct', jitter: 0.05, mines: 0, dodge: 0 },
     flieger: { name: 'Propeller', desc: 'Fliegt über Mauern und wirft Bomben ab', color: '#ece4cf', accent: '#d6452f', fly: true, r: 0.4, speed: 2.3, turretSpeed: 0, maxB: 0, bounces: 0, bSpeed: SPD_N, cd: [2.2, 3.4], mines: 0, dodge: 0 },
   });
@@ -95,7 +99,7 @@
     baron: { boss: true, name: 'Baron Krawall', desc: 'Der Bösewicht · Bomben, Flieger, Fächer & Feuerringe', color: '#4a3b6b', accent: '#e5484d', baron: true, hp: 30, r: 0.8, speed: 0.95, turretSpeed: 2.6, maxB: 14, bounces: 1, bSpeed: SPD_N * 1.15, cd: [1.1, 1.7], aim: 'bank', jitter: 0.02, mines: 2, mineRate: 0.2, dodge: 0.3, wander: 'hunt', lobEvery: [3.5, 5], special: { kind: 'spread', n: 5, every: 2 }, special2: { kind: 'ring', n: 10, every: 4, bounces: 1, speed: SPD_N }, summon: [['flieger', 'flieger'], ['mini', 'mini', 'flieger']] },
     drache: { boss: true, name: 'Blechdrache', desc: 'Großer Endboss · Feuerringe, Fächer, Minen', color: '#3f8f5a', accent: '#ffd34d', crown: true, hp: 22, r: 0.72, speed: 1.3, turretSpeed: 3.2, maxB: 18, bounces: 1, bSpeed: SPD_N * 1.3, cd: [0.9, 1.4], aim: 'bank', jitter: 0.01, mines: 3, mineRate: 0.3, dodge: 0.6, wander: 'hunt', special: { kind: 'ring', n: 12, every: 3, bounces: 1, speed: SPD_N * 1.1 }, special2: { kind: 'spread', n: 5, every: 2 } },
   });
-  const LETTER = { A: 'frostig', N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
+  const LETTER = { H: 'grimm', A: 'frostig', N: 'schatten', W: 'uhu', J: 'kroete', I: 'pumpe', M: 'hochnase', Q: 'rotpelz', F: 'waechter', n: 'ritter', m: 'plumps', o: 'matrjoschka', u: 'mini', s: 'schrauber', q: 'flieger', B: 'baron', f: 'funke', G: 'grube', C: 'krabbe', D: 'drache', a: 'rost', g: 'kiesel', c: 'blitz', y: 'maulwurf', r: 'hornisse', l: 'quer', p: 'phantom', k: 'kommandant', h: 'brummer', S: 'sandbaron', K: 'kuschel', P: 'professor', T: 'titan', X: 'koenig' };
 
   const DIFF = {
     leicht: { cap: 9, cd: 1.55, bs: 0.85, jit: 0.1, dodge: 0.5, speed: 0.85, lives: 5, respawn: 8, bossHp: 0.75 },
@@ -147,7 +151,8 @@
       this.spawns = [];
       // Kartengröße aus der Mission
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
-      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.raft = !!level.raft; this.current = level.current || [0, 0]; this.buoys = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false;
+      if (this.ult === undefined) this.ult = this.opts.ult || 0;
+      this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.raft = !!level.raft; this.current = level.current || [0, 0]; this.buoys = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false; this.deer = null;
       this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = [];
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
@@ -162,6 +167,7 @@
           else if (c === 'L') { this.lanterns.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, lit: !!level.lanternsLit }); } // Laterne: anschießen = Licht
           else if (c === '%') { this.mud.add(y * W + x); c = '.'; } // Schlamm: bremst
           else if (c === '$') { this.cheeses.push({ id: this.nid++, x: x + 0.5, y: y + 0.5, v: 10, big: true, t: 0, life: 1e9, vx: 0, vy: 0 }); c = '.'; } // versteckter Käselaib
+          else if (c === 'd') { this.deer = { x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, a: 0, st: 'idle', t: 0, net: 0, wait: 6 }; c = '.'; } // Mama Reh (Verbündete)
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim || TYPES[LETTER[c]].boat ? '~' : '.'; } // Kröten sitzen im Wasser
@@ -436,6 +442,24 @@
       }
       this.missiles = this.missiles.filter((m) => !m.gone);
     }
+    // Mausfreunde rufen: Leiste voll -> alle normalen Gegner verpuffen, Bosse bekommen ordentlich ab
+    ultimate(i) {
+      const p = this.players[i]; if (!p || !this.opts.ultimate || this.state !== 'play' || this.mice || (this.ult || 0) < 100) return false;
+      const t = p.tank; if (!t || !t.alive) return false;
+      this.ult = 0;
+      this.events.push({ e: 'ultimate', p: i });
+      for (const o of this.tanks.slice().sort((a, b) => (a.T && a.T.boss ? 1 : 0) - (b.T && b.T.boss ? 1 : 0))) { // Bosse zuletzt (Pumpen zuerst weg)
+        if (!o.alive || o.team !== 'e') continue;
+        if (o.T.boss) {
+          o.stunT = Math.max(o.stunT || 0, 3); o.dizzy = 3; o.sub = false;
+          if (o.hp > ULT_BOSS) { o.hp -= ULT_BOSS; o.hurt = 1; this.events.push({ e: 'hurt', x: o.x, y: o.y, boss: true, hp: o.hp, max: o.maxHp }); }
+          else { o.shield = false; o.hp = 1; this.kill(o, t.id, 'ult'); }
+        } else { o.shield = false; o.sub = false; o.hp = 1; o.stunT = 1; this.events.push({ e: 'poof', x: o.x, y: o.y }); this.kill(o, t.id, 'ult'); }
+      }
+      for (const b of this.bullets) if (b.team === 'e') b.dead = true;
+      for (const m of this.buoys) m.gone = true;
+      return true;
+    }
     layMine(i) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
       const t = p.tank; if (!t || !t.alive) return false;
@@ -609,6 +633,7 @@
       const killer = kp !== undefined ? { team: 'p', pIdx: kp } : by && this.tanks.find((o) => o.id === by);
       if (t.team === 'e') {
         if (killer && killer.team === 'p') {
+          if (this.opts.ultimate && via !== 'ult') this.ult = Math.min(100, (this.ult || 0) + (t.T.boss ? 30 : ULT_KILL));
           const st = this.players[killer.pIdx].stats; this.players[killer.pIdx].lk++;
           st.kills++; st.byType[t.type] = (st.byType[t.type] || 0) + 1;
           if (via === 'bounce') st.bounceKills++;
@@ -777,10 +802,11 @@
       this.pickups = this.pickups.filter((k) => !k.gone);
       this.updateCheese(dt);
       if (this.buoys.length) this.updateBuoys(dt);
+      if (this.deer) this.updateDeer(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
-        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else if (t.T.boat) this.aiBoat(t, dt); else this.ai(t, dt);
+        if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else if (t.T.boat) this.aiBoat(t, dt); else { if (t.T.hunter) this.aiHunter(t, dt); this.ai(t, dt); }
       }
       this.updateShells(dt);
       for (const q of this.clusterQ) { q.t -= dt; if (q.t <= 0) { this.events.push({ e: 'blast', x: q.x, y: q.y, r: 1.15, small: true }); this.areaBlast(q.x, q.y, 1.15, q.owner, 'missile'); } }
@@ -928,6 +954,7 @@
         for (const b of this.bullets) if (b.team === 'e' && Math.hypot(b.x - x, b.y - y) < r) b.dead = true;
         return;
       }
+      if (s.kind === 'net') { const d = this.deer; if (d && d.st !== 'happy' && Math.hypot(d.x - x, d.y - y) < NET_R) { d.st = 'net'; d.net = NET_HP; d.t = 0; this.events.push({ e: 'netted', x: d.x, y: d.y }); } else this.events.push({ e: 'netmiss', x, y }); return; }
       this.events.push({ e: 'shellboom', x, y, r });
       for (const t of this.tanks) if (t.alive && !(t.T && t.T.fly) && Math.hypot(t.x - x, t.y - y) < r + t.r * 0.4 && (t.team === 'p' || s.team === 'p')) this.kill(t, s.owner, 'shell');
       const rr = Math.ceil(r);
@@ -1161,6 +1188,45 @@
       }
     }
     // Treibminen: treiben mit der Strömung; Berührung oder ein Schuss lässt sie hochgehen
+    // Jäger Grimm: wirft Netze nach Mama Reh, solange sie frei herumsteht
+    aiHunter(t, dt) {
+      const d = this.deer, ai = t.ai; if (!d) return;
+      if (ai.netT === undefined) ai.netT = 1.4;
+      if (d.st !== 'idle' || this.shells.some((s) => s.owner === t.id)) return;
+      ai.netT -= dt;
+      if (ai.netT <= 0) { this.lob(t.id, t.x, t.y, d.x, d.y, 1.1, 'net', NET_R); ai.netT = this.r(7, 9); }
+    }
+    // Mama Reh: steht am Waldrand, gefangen im Netz, freigeschossen rennt sie los und rammt den Jäger
+    updateDeer(dt) {
+      const d = this.deer; d.t += dt;
+      const boss = this.tanks.find((o) => o.alive && o.T && o.T.hunter);
+      if (!boss && d.st !== 'happy') { d.st = 'happy'; d.t = 0; }
+      if (d.st === 'idle' && boss) {
+        d.a = Math.atan2(boss.y - d.y, boss.x - d.x);
+        d.wait -= dt;
+        if (d.wait <= 0 && !(boss.stunT > 0) && !this.shells.some((s) => s.kind === 'net')) { d.st = 'charge'; d.t = 0; this.events.push({ e: 'deercharge', x: d.x, y: d.y }); }
+      } else if (d.st === 'charge') {
+        if (!boss || d.t > 3.2) { d.st = 'back'; d.t = 0; return; }
+        const ta = Math.atan2(boss.y - d.y, boss.x - d.x); d.a += clamp(adiff(ta, d.a), -5 * dt, 5 * dt);
+        const nx = d.x + Math.cos(d.a) * DEER_SPD * dt, ny = d.y + Math.sin(d.a) * DEER_SPD * dt;
+        if (this.solidT(Math.floor(nx), Math.floor(ny))) { d.st = 'back'; d.t = 0; return; }
+        d.x = nx; d.y = ny;
+        if (Math.hypot(boss.x - d.x, boss.y - d.y) < boss.r + 0.45) {
+          boss.stunT = Math.max(boss.stunT || 0, DEER_RAM); boss.ai.burst = 0; boss.hurt = 1;
+          this.events.push({ e: 'deerram', x: boss.x, y: boss.y }); this.events.push({ e: 'stun', x: boss.x, y: boss.y, boss: true });
+          d.st = 'back'; d.t = 0;
+        }
+      } else if (d.st === 'back') {
+        const dx = d.hx - d.x, dy = d.hy - d.y, L = Math.hypot(dx, dy);
+        if (L < 0.1) { d.x = d.hx; d.y = d.hy; d.st = 'idle'; d.wait = 12; return; }
+        d.a = Math.atan2(dy, dx); const st = Math.min(L, 3 * dt); d.x += dx / L * st; d.y += dy / L * st;
+      } else if (d.st === 'net') {
+        for (const b of this.bullets) if (!b.dead && b.team === 'p' && Math.hypot(b.x - d.x, b.y - d.y) < 0.5 + BULLET_R) {
+          b.dead = true; d.net--; this.events.push({ e: 'nethit', x: d.x, y: d.y, left: d.net });
+          if (d.net <= 0) { d.st = 'idle'; d.wait = 0.9; d.t = 0; this.events.push({ e: 'netfree', x: d.x, y: d.y }); break; }
+        }
+      }
+    }
     updateBuoys(dt) {
       for (const m of this.buoys) {
         if (m.gone) continue;
