@@ -26,6 +26,7 @@
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
   const ULT_KILL = 9; // Mausfreunde-Leiste: Füllung pro Abschuss
+  const EMP_CD = 20, EMP_CD_SWITCH = 4; // Sekunden bis zur nächsten EMP-Granate; nach einem reinen Schaltertreffer
   const ULT_HALF = 2.2, ULT_DEPTH = 7, ULT_SPEED = 6.2, ULT_HOLD = 1.5, ULT_BACK = 3.2; // Bahn: halbe Breite, Länge des Mäusezugs, Tempo, Pause beim Auslösen, Anlauf hinter dem Panzer
   // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
   const NET_HP = 3, DEER_RAM = 4.5, DEER_SPD = 5.2, NET_R = 1.05;
@@ -1008,14 +1009,16 @@
       const { x, y, r } = s;
       if (s.kind === 'emp') {
         this.events.push({ e: 'emp', x, y, r });
+        let stunned = 0, sws = 0;
         for (const t of this.tanks) {
           if (!t.alive || t.team !== 'e' || Math.hypot(t.x - x, t.y - y) > r + t.r * 0.5) continue;
           if (t.T.fly) { this.kill(t, s.owner, 'emp'); continue; } // Propeller stürzen ab
           if (t.sub) { t.sub = false; t.ai.upT = 0.5; this.events.push({ e: 'splash', x: t.x, y: t.y, up: true }); } // EMP holt Kröten hoch
-          t.stunT = t.T.boss ? 5 : 4; t.ai.burst = 0;
+          t.stunT = t.T.boss ? 5 : 4; t.ai.burst = 0; stunned++;
           this.events.push({ e: 'stun', x: t.x, y: t.y, boss: !!t.T.boss });
         }
-        for (const sw of this.switches) if (Math.hypot(sw.x - x, sw.y - y) < r + 0.6) { if (!(sw.on > 0)) this.events.push({ e: 'switch', x: sw.x, y: sw.y }); sw.on = 7; }
+        for (const sw of this.switches) if (Math.hypot(sw.x - x, sw.y - y) < r + 0.6) { if (!(sw.on > 0)) this.events.push({ e: 'switch', x: sw.x, y: sw.y }); sw.on = 7; sws++; }
+        if (sws && !stunned) { const pl = this.players.find((q) => q.tank && q.tank.id === s.owner); if (pl) pl.empCd = Math.min(pl.empCd, EMP_CD_SWITCH); } // nur Schalter getroffen (Rätsel, kein Kampf): schnell wieder bereit
         for (const b of this.bullets) if (b.team === 'e' && Math.hypot(b.x - x, b.y - y) < r) b.dead = true;
         return;
       }
@@ -1037,7 +1040,7 @@
       const t = p.tank; if (!t || !t.alive || !(p.abilities || []).includes(kind)) return false;
       if (kind === 'emp') {
         if (p.empCd > 0) { this.events.push({ e: 'empty', p: i }); return false; }
-        p.empCd = 6 - 1.4 * (p.spec || 0);
+        p.empCd = EMP_CD - 3 * (p.spec || 0); // starke Fähigkeit: lange Pause (Yannik 17.12.), der Ausbau verkürzt sie
         const d = 4.2, tx = t.x + Math.cos(t.ta) * d, ty = t.y + Math.sin(t.ta) * d;
         this.lob(t.id, t.x, t.y, tx, ty, 0.7, 'emp', 1.7 + 0.4 * (p.spec || 0));
         return true;

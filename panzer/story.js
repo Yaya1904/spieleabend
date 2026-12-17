@@ -502,7 +502,7 @@
     { id: 'homing', icon: '🎯', name: 'Zielsuchkopf', cost: [60], need: ['missile', 1], lv: ['Raketen lenken selbst zum nächsten Gegner'], fx: (lo) => { lo.homing = true; } },
     { id: 'cluster', icon: '🎆', name: 'Splitterraketen', cost: [76], need: ['missile', 1], lv: ['Raketen zerplatzen in sechs Nachexplosionen'], fx: (lo) => { lo.cluster = true; } },
     { id: 'twin', icon: '🔱', name: 'Doppelrohr', cost: [68], need: ['mag', 2], lv: ['Jeder Schuss kommt doppelt'], fx: (lo) => { lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } },
-    { id: 'spec', icon: '✨', name: 'Spezialfähigkeit', cost: [36, 68], needAbil: true, lv: ['EMP: größer, schneller bereit · Bohrer: schneller', 'Maximale Stufe'], fx: (lo, n) => { lo.spec = n; } },
+    { id: 'spec', icon: '✨', name: 'Spezialfähigkeit', cost: [36, 68], needAbil: true, lv: ['EMP: größer, 3 Sekunden früher bereit · Bohrer: schneller', 'Maximale Stufe'], fx: (lo, n) => { lo.spec = n; } },
     { id: 'hull', icon: '🔧', name: 'Panzer-Ausbau', cost: [32, 82, 164], lv: ['Panzerplatten: jeder Raum beginnt mit Schutzhülle', 'Großer Panzer: hält 2 Treffer aus', 'KAMPFROBOTER: Beine, zwei Kanonen-Arme, 3 Treffer'], fx: (lo, n) => { if (n >= 1) lo.armor = true; if (n >= 2) lo.big = true; if (n >= 3) { lo.robo = true; lo.twin = true; lo.maxB = (lo.maxB || 1) + 1; } } },
     { id: 'heli', icon: '🚁', name: 'Helikopter', cost: [260], need: ['hull', 2], lv: ['HELIKOPTER: fliegt über Mauern und Wasser · MG-Feuerstöße (3 Kugeln = 1 Treffer) · L2 wirft Bomben · hält 2 Treffer aus'], fx: (lo) => { lo.heli = true; } },
   ];
@@ -570,7 +570,7 @@
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 5, 10, 15, 20, 25, 30]; // Rastplätze: alle fünf Räume
+  const CHECKPOINTS = [0, 4, 9, 14, 19, 24, 29]; // Rastplätze: der Start und Raum 5, 10, 15, 20, 25, 30 (Zählung wie im Spiel angezeigt)
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;

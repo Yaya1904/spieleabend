@@ -98,21 +98,16 @@
     if (window.Bg3D && Bg3D.ok) Bg3D.pause(id === 'game');
   }
   function layout() {
+    // Das Spielfeld nutzt die ganze Fläche; Anzeige und Hinweise liegen durchsichtig darüber.
     const arena = document.querySelector('.arena'), box = $('toasts');
-    arena.style.marginBottom = '';
-    let r = arena.getBoundingClientRect();
+    const r = arena.getBoundingClientRect();
     if (r.width < 10) return;
+    const hud = document.querySelector('.hud').getBoundingClientRect();
+    renderer.hudH = Math.max(0, hud.bottom);
     renderer.resize(Math.floor(r.width), Math.floor(r.height));
-    const side = (renderer.ox - renderer.ts * 0.55) / (renderer.dpr || 1);
-    if (side >= 200) {
-      box.className = 'toasts side';
-      box.style.width = Math.min(340, side - 16) + 'px'; box.style.top = (r.top + 8) + 'px';
-    } else {
-      arena.style.marginBottom = '74px';
-      r = arena.getBoundingClientRect();
-      renderer.resize(Math.floor(r.width), Math.floor(r.height));
-      box.className = 'toasts bottom'; box.style.width = ''; box.style.top = (r.bottom + 8) + 'px';
-    }
+    const side = (renderer.ox - renderer.ts * 0.35) / (renderer.dpr || 1);
+    if (side >= 220) { box.className = 'toasts side'; box.style.width = Math.min(340, side - 16) + 'px'; box.style.top = (hud.bottom + 12) + 'px'; }
+    else { box.className = 'toasts bottom'; box.style.width = ''; box.style.top = ''; }
   }
   window.addEventListener('resize', () => { if (S.screen === 'game') layout(); });
 
@@ -453,8 +448,8 @@
       <p class="gd-note">Die untere Reihe gibt es erst, wenn ihr sie in der Werkstatt gekauft habt.</p>` },
     { h: 'Ihr seid ein Team', art: () => `<div class="gd-team">${mouseFace(0, 108)}<div class="gd-hearts">${hearts(storyLives(), storyLives())}<small>eure gemeinsamen Herzen</small></div>${mouseFace(1, 108)}</div>`,
       text: () => `<div class="gd-steps">${step(1, 'Wird ein Panzer getroffen, bleibt er als <b>Wrack</b> liegen.')}${step(2, 'Der Partner fährt <b>daneben und bleibt stehen</b>: Der Werkzeugarm repariert.')}${step(3, 'Sind <b>beide</b> Panzer kaputt, kostet das <b>ein Herz</b> und der Raum beginnt von vorn.')}</div><p class="gd-note">${S.players.length === 1 ? 'Allein gibt es keinen Partner zum Reparieren: Jeder Treffer kostet ein Herz.' : 'Bleibt in der Nähe voneinander, dann seid ihr schnell beim Wrack.'}</p>` },
-    { h: 'Rastplätze: Hier seid ihr sicher', art: () => `<div class="gd-track">${ST.ROOMS.map((r, k) => `<i class="${ST.CHECKPOINTS.includes(k) ? 'cp' : ''} ${k === 8 ? 'x' : ''}">${ST.CHECKPOINTS.includes(k) ? '🚩' : k === 8 ? '💥' : ''}</i>`).join('')}<svg class="gd-back" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M96 26C80 2 30 2 6 22" fill="none" stroke="#ff9c7a" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M6 22l9-1-5-8z" fill="#ff9c7a"/></svg></div>`,
-      text: () => `<div class="gd-steps">${step('🚩', 'Alle <b>fünf Räume</b> erreicht ihr einen Rastplatz: Raum 1, 6, 11, 16, 21, 26 und 31.')}${step('💥', 'Sind <b>alle Herzen</b> weg, ist Game Over: Ihr fallt auf den letzten Rastplatz zurück.')}${step('🧀', 'Dabei ist <b>euer Käse weg</b> und <b>jeder Ausbau</b>, den ihr seit dem Rastplatz gekauft habt.')}</div><p class="gd-note">Die Herzen sind danach wieder voll. Kurz vor einem Rastplatz lohnt es sich, vorsichtig zu fahren.</p>` },
+    { h: 'Rastplätze: Hier seid ihr sicher', art: () => `<div class="gd-track">${ST.ROOMS.map((r, k) => `<i class="${ST.CHECKPOINTS.includes(k) ? 'cp' : ''} ${k === 7 ? 'x' : ''}">${ST.CHECKPOINTS.includes(k) ? '🚩' : k === 7 ? '💥' : ''}</i>`).join('')}<svg class="gd-back" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M96 26C80 2 30 2 6 22" fill="none" stroke="#ff9c7a" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M6 22l9-1-5-8z" fill="#ff9c7a"/></svg></div>`,
+      text: () => `<div class="gd-steps">${step('🚩', 'Alle <b>fünf Räume</b> erreicht ihr einen Rastplatz: Raum ' + ST.CHECKPOINTS.slice(1).map((r) => r + 1).join(', ').replace(/, (\d+)$/, ' und $1') + '.')}${step('💥', 'Sind <b>alle Herzen</b> weg, ist Game Over: Ihr fallt auf den letzten Rastplatz zurück.')}${step('🧀', 'Dabei ist <b>euer Käse weg</b> und <b>jeder Ausbau</b>, den ihr seit dem Rastplatz gekauft habt.')}</div><p class="gd-note">Die Herzen sind danach wieder voll. Kurz vor einem Rastplatz lohnt es sich, vorsichtig zu fahren.</p>` },
     { h: 'Käse und Werkstatt', art: () => `<div class="gd-cheese"><span class="big">${CHEESE_SVG}</span><div class="gd-shop">${ST.SHOP.slice(0, 10).map((it) => `<i>${it.icon}</i>`).join('')}</div></div>`,
       text: () => `<div class="gd-steps">${step('🧀', 'Besiegte Gegner lassen <b>Käse</b> fallen: einsammeln! Für jeden geschafften Raum gibt es <b>10 Käse</b> dazu, für Bosse 30.')}${step(gk('tr'), 'Vor jedem Raum öffnet △ die <b>Käse-Werkstatt</b>. Dort baut ihr eure Panzer aus: mehr Schüsse, Motor, Minen, Raketen, Schild, größere Panzer.')}${step('🐭', 'Jede Maus hat <b>ihren eigenen Käse</b> und baut ihren eigenen Panzer.')}</div><p class="gd-note">Der Käse reicht nicht für alles. Überlegt, was zu euch passt, und denkt an die Rastplätze.</p>` },
     { h: 'Was die Mäuse können', art: () => `<div class="gd-abil"><div style="--pc:${pc(0)}">${mouseFace(0, 84)}<b>${esc(ST.MICE[0].name)}</b><span>⚡ EMP-Granate</span><small>${gk('tr')} werfen: betäubt Gegner und schaltet Strom-Schalter</small></div><div style="--pc:${pc(1)}">${mouseFace(1, 84)}<b>${esc(ST.MICE[1].name)}</b><span>🔩 Bohrer</span><small>${S.players.length === 1 ? gk('o') : gk('tr')} halten: bohrt Felsbrocken aus dem Weg</small></div></div>`,
@@ -917,9 +912,9 @@
       const pips = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${cls} ${k < n ? 'on' : ''}"></i>`).join('');
       const abil = (ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : '') + (ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk(ps.emp !== null ? 'o' : 'tr')}🔩</span>` : '');
       el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
-        ${tankIcon(pc(i), null, 44)}
+        ${game && game.mice ? `<span class="ticon pmouse">${mouseFace(i, 44)}</span>` : tankIcon(pc(i), null, 44)}
         <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span>${story ? `<span class="pcheese">🧀 ${(p.wallet || 0) + (ps ? ps.cheese || 0 : 0)}</span>` : ''}<span class="pkills">${p.stats.kills} ✕</span></div>
-        <div class="prow">${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
+        <div class="prow">${game && game.mice ? '<span class="pstate burnt">🔥 Panzer ausgebrannt · zu Fuß</span></div><div class="prow" hidden>' : ''}${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
         <div class="pperks">${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
       </div>`;
     });
@@ -956,7 +951,7 @@
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
       const canBuy = story ? S.players.map((p, i) => shopRows(i).filter((r) => r.can).length) : [];
       const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${S.cpNew ? '<span class="cp new">🚩 Rastplatz erreicht</span>' : S.cp ? `<span class="cp">🚩 Rastplatz: Raum ${S.cp.room + 1}</span>` : ''}${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
-      const shopHint = story && S.room > 0 && !S.ready ? `<div class="shop-hint">${gk('tr')} Käse-Werkstatt${canBuy.some((n) => n > 0) ? ' <b>· etwas kaufbar!</b>' : ''}</div>` : '';
+      const shopHint = story && S.room > 0 && !S.ready && !L.mice ? `<div class="shop-hint">${gk('tr')} Käse-Werkstatt${canBuy.some((n) => n > 0) ? ' <b>· etwas kaufbar!</b>' : ''}</div>` : '';
       if (S.count >= 4 && (L.boss || L.midboss)) {
         const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
         const B = E.TYPES[bt];
@@ -1107,6 +1102,7 @@
           const m = Math.min(1, (t.moving || 0) / t.speed);
           if (t.team === 'p') { lv += m; pv += m; np++; } else foes += m * (t.T && t.T.boss ? 2 : 1);
         }
+        if (game.mice) lv = pv = foes = 0; // zu Fuß: keine Motoren, weder eigene noch die der Füchse
         A.engine(Math.min(1.6, lv), np ? pv / np : 0);
         A.loop('foes', Math.min(1, foes * 0.38)); // Gegner hört man kommen: schwerer, lauter Diesel
         A.loop('bohrer', game.players.some((gp) => gp.drill && gp.tank && gp.tank.alive) ? 1 : 0);
@@ -1356,7 +1352,7 @@
       if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(3)) cycleLook(i, 'hat'); else if (down(2)) cycleLook(i, 'paint'); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
-      if (ph === 'intro' && S.mode === 'story' && !S.paused && !S.ready && !S.talk && !S.sliding && !S.driveIn && S.room > 0 && down(3)) { openShop(); continue; }
+      if (ph === 'intro' && S.mode === 'story' && !S.paused && !S.ready && !S.talk && !S.sliding && !S.driveIn && S.room > 0 && !(game && game.mice) && down(3)) { openShop(); continue; }
       if (S.paused) {
         const before = JSON.stringify([pauseMenu.page() && pauseMenu.page().i, pauseMenu.stack.length]);
         navInput(st, gp, now, pauseMenu);
