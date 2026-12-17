@@ -11,12 +11,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Blechpanzer – TV</title>
+<script>
+// Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
+(function () {
+  var V = '20261217f';
+  try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
+  try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
+    sessionStorage.setItem('sa_upd', t);
+    return fetch(location.href, { cache: 'reload' }).then(function () { if (document.documentElement.classList.contains('jump')) sessionStorage.setItem('sa_jump', String(Date.now())); location.reload(); });
+  }).catch(function () {}); } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="host.css?v=20261217e">
+<link rel="stylesheet" href="host.css?v=20261217f">
 </head>
 <body class="tv">
 <div id="banner" class="banner hidden"></div>
-<div id="fade" class="fade"></div>
+<div id="fade" class="fade"><div class="fade-logo">Blechpanzer</div></div>
 
 <canvas id="bg" class="bgcv"></canvas>
 
@@ -63,21 +75,21 @@
 </section>
 
 <script src="../vendor/three.min.js?v=r187b"></script>
-<script src="../common/bg3d.js?v=20261217e"></script>
-<script src="engine.js?v=20261217e"></script>
-<script src="levels.js?v=20261217e"></script>
-<script src="story.js?v=20261217e"></script>
-<script src="cut3d-base.js?v=20261217e"></script>
-<script src="cut3d-figs.js?v=20261217e"></script>
-<script src="cut3d-tanks.js?v=20261217e"></script>
-<script src="cut3d-set.js?v=20261217e"></script>
-<script src="cut3d-orte.js?v=20261217e"></script>
-<script src="cut3d.js?v=20261217e"></script>
-<script src="render.js?v=20261217e"></script>
-<script src="samples.js?v=20261217e"></script>
-<script src="sfx.js?v=20261217e"></script>
-<script src="audio.js?v=20261217e"></script>
-<script src="net.js?v=20261217e"></script>
-<script src="host.js?v=20261217e"></script>
+<script src="../common/bg3d.js?v=20261217f"></script>
+<script src="engine.js?v=20261217f"></script>
+<script src="levels.js?v=20261217f"></script>
+<script src="story.js?v=20261217f"></script>
+<script src="cut3d-base.js?v=20261217f"></script>
+<script src="cut3d-figs.js?v=20261217f"></script>
+<script src="cut3d-tanks.js?v=20261217f"></script>
+<script src="cut3d-set.js?v=20261217f"></script>
+<script src="cut3d-orte.js?v=20261217f"></script>
+<script src="cut3d.js?v=20261217f"></script>
+<script src="render.js?v=20261217f"></script>
+<script src="samples.js?v=20261217f"></script>
+<script src="sfx.js?v=20261217f"></script>
+<script src="audio.js?v=20261217f"></script>
+<script src="net.js?v=20261217f"></script>
+<script src="host.js?v=20261217f"></script>
 </body>
 </html>

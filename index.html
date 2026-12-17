@@ -11,8 +11,20 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Spieleabend</title>
+<script>
+// Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
+(function () {
+  var V = '20261217f';
+  try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
+  try { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
+    sessionStorage.setItem('sa_upd', t);
+    return fetch(location.href, { cache: 'reload' }).then(function () { if (document.documentElement.classList.contains('jump')) sessionStorage.setItem('sa_jump', String(Date.now())); location.reload(); });
+  }).catch(function () {}); } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="common/menu.css?v=20261216m">
+<link rel="stylesheet" href="common/menu.css?v=20261217f">
 </head>
 <body class="hub">
 <canvas id="bg" class="bgcv"></canvas>
@@ -35,7 +47,7 @@
 </section>
 
 <script src="vendor/three.min.js?v=r187b"></script>
-<script src="common/bg3d.js?v=20261216m"></script>
+<script src="common/bg3d.js?v=20261217f"></script>
 <script>
 (() => {
   const GAMES = [
@@ -68,11 +80,11 @@
   const pick = () => { const a = audio(); if (a) { const t = a.currentTime, rv = verb(); [660, 990, 1320].forEach((f, i) => tone(f, t + i * 0.06, 0.6, 'sine', 0.07, rv)); } };
   // Hintergrundmusik der Spieleauswahl: weiche Akkordflächen (gleicher Klang wie im Blechpanzer-Menü, damit es nahtlos weitergeht)
   let amb = null;
-  function hubMusic(on) {
+  function hubMusic(on, quick) {
     const a = audio(); if (!a) return;
     if (!on) { if (amb) { clearInterval(amb.timer); amb.g.gain.setTargetAtTime(0.0001, a.currentTime, 0.35); amb = null; } return; }
     if (amb) return;
-    const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination); g.gain.setTargetAtTime(0.32, a.currentTime, 1.2);
+    const g = a.createGain(); g.gain.value = 0.0001; g.connect(a.destination); g.gain.setTargetAtTime(0.32, a.currentTime, quick ? 0.3 : 1.2);
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.5; lp.connect(g);
     const rv = verb(); const send = a.createGain(); send.gain.value = 0.35; lp.connect(send); send.connect(rv);
     const CH = [[48, 55, 64, 67, 71, 74], [45, 52, 60, 64, 67, 71], [41, 48, 57, 64, 67, 69], [43, 50, 59, 62, 69, 74]], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -106,9 +118,9 @@
   let going = false;
   function go() {
     if (going) return; going = true;
-    diveSound(); hubMusic(false); if (has3d && Bg3D.dive) Bg3D.dive();
+    diveSound(); setTimeout(() => hubMusic(false), has3d ? 1300 : 450); if (has3d && Bg3D.dive) Bg3D.dive(1.7); // die Musik läuft während der Fahrt weiter und geht drüben nahtlos weiter
     document.body.classList.add('diving'); sessionStorage.setItem('sa_jump', String(Date.now()));
-    const url = GAMES[sel].tv; setTimeout(() => { location.href = url; }, 1150);
+    const url = GAMES[sel].tv; setTimeout(() => { location.href = url; }, has3d ? 1780 : 900);
   }
   // Spiele schon im Hintergrund laden, damit der Wechsel nicht hängt
   function prefetch() {
@@ -127,7 +139,7 @@
   let entered = false;
   function enter(instant) {
     if (entered) return; entered = true;
-    if (!instant) { bootSound(); setTimeout(() => hubMusic(true), 2400); } else hubMusic(true);
+    if (!instant) { bootSound(); setTimeout(() => hubMusic(true), 2400); } else hubMusic(true, true);
     if (has3d) Bg3D.fly(instant);
     document.body.classList.add('booting');
     setTimeout(() => { $('splash').classList.add('hidden'); $('hub').classList.remove('hidden'); render(true); document.body.classList.remove('booting'); }, instant ? 0 : 2600);
@@ -136,7 +148,7 @@
   if (sessionStorage.getItem('sa_booted') === '1') enter(true);
   setTimeout(prefetch, 1500);
   // Zurück aus einem Spiel: aus Schwarz aufblenden
-  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); enter(true); document.body.classList.add('diving', 'nofade'); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('diving', 'nofade'))); } }
+  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); enter(true); document.body.classList.add('diving', 'nofade'); document.documentElement.classList.remove('jump'); if (has3d && Bg3D.arrive) Bg3D.arrive(-1); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('diving', 'nofade'))); } }
   $('splash').addEventListener('click', () => enter(false));
   addEventListener('keydown', (e) => {
     if (!entered) { if (e.key === 'Enter' || e.key === ' ') enter(false); return; }

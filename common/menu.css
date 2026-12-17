@@ -106,7 +106,13 @@ body.booting .hs-inner { opacity: 0; transform: scale(1.06); }
 }
 
 /* Eintauchen ins Spiel / Rückkehr: Menü zoomt weg, Bild blendet nach Schwarz */
-body::after { content: ''; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; transition: opacity .8s ease .3s; }
-body.diving::after { opacity: 1; }
-body.diving .hub-menu { opacity: 0; transform: scale(1.08); filter: blur(4px); transition: opacity .6s ease, transform .9s ease-in, filter .6s ease; }
+body::after { content: ''; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; transition: opacity .8s ease; will-change: opacity; }
+/* beim Eintauchen erst spät schwarz: vorher fährt die Kamera durch die Welt */
+body.diving::after { opacity: 1; transition: opacity .5s ease 1.2s; }
+body.no3d.diving::after { transition: opacity .6s ease .25s; }
+/* nur Deckkraft und Größe: beides rechnet die Grafikkarte, nichts stockt */
+body.diving .hub-menu { opacity: 0; transform: scale(1.12); transition: opacity .4s ease, transform .9s ease-in; will-change: opacity, transform; }
+body:not(.diving) .hub-menu { transition: opacity .6s ease, transform .9s ease-out; }
+/* aus einem Spiel zurück: von Anfang an schwarz, dann aufblenden */
+html.jump body::after { opacity: 1; transition: none; }
 body.nofade::after, body.nofade .hub-menu { transition: none !important; }

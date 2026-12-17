@@ -42,6 +42,7 @@
         '#..........~~..........#',
         '########################'] },
     { name: 'Pilzhain', theme: 'forest', seq: null, tip: 'Ein Felsbrocken versperrt den Weg: Spieler 2 bohrt ihn weg (△ halten). Das Gitter öffnet sich, wenn beide Strom-Schalter gleichzeitig leuchten – Spieler 1 trifft sie mit der EMP-Granate (△).',
+      tip1: 'Ein Felsbrocken versperrt den Weg: Bohr ihn weg (○ halten). Das Gitter öffnet sich, wenn beide Strom-Schalter gleichzeitig leuchten – triff sie mit der EMP-Granate (△).',
       map: [
         '########################',
         '#......#.......#.......#',
@@ -487,7 +488,7 @@
   ];
   // Geschenke unterwegs (gratis, für beide)
   const UPGRADES = [
-    { after: 1, icon: '⚡', name: 'EMP-Granate & Bohrer', desc: 'Krümel: △ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. Flocke: △ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', abil: true },
+    { after: 1, icon: '⚡', name: 'EMP-Granate & Bohrer', desc: 'Krümel: △ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. Flocke: △ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', desc1: '△ wirft eine EMP-Granate – betäubt Gegner und schaltet Strom-Schalter. ○ halten = Bohrer – bohrt Felsen weg und trifft Gegner von nah.', abil: true },
   ];
   // ---------- Käse-Werkstatt: jeder Spieler kauft dauerhaft für seinen eigenen Panzer ----------
   // lv = gekaufte Stufe (0 = nichts). Kosten je Stufe in Käse.
