@@ -356,6 +356,13 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 /* Schwarzblende für Übergänge */
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; transition: opacity .5s ease; }
 #fade.on { opacity: 1; }
+body.leaving #menu { opacity: 0; transform: scale(.94); transition: opacity .4s ease, transform .8s ease-in; }
+/* Ankunft aus der Spieleauswahl: vom ersten Bild an schwarz, darin wächst der Schriftzug heran, während das Spiel lädt
+   (Deckkraft und Größe rechnet die Grafikkarte: Das läuft auch dann ruhig, wenn im Hintergrund gebaut wird) */
+html.jump #fade { opacity: 1; transition: none; }
+.fade-logo { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font-weight: 800; letter-spacing: .04em; font-size: min(9vw, 120px); color: #cfd9ff; text-shadow: 0 0 40px rgba(120,110,255,.8), 0 0 120px rgba(80,140,255,.5); will-change: transform, opacity; }
+#fade.arrive .fade-logo { display: flex; animation: arrlogo 6s cubic-bezier(.2,.6,.3,1) both; }
+@keyframes arrlogo { from { opacity: 0; transform: scale(.55); } 12% { opacity: 1; } to { opacity: 1; transform: scale(1.12); } }
 /* Übersicht beim Betreten eines Raums: gespeichert, Käse, Werkstatt */
 .arrive { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 10px; font-weight: 700; }
 .arrive span { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }

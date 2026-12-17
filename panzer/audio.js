@@ -823,12 +823,68 @@ window.TankAudio = (() => {
   }
   // Ruhige Flächenmusik fürs Hauptmenü (eigener Klang): weiche Akkordflächen + Glitzertöne
   let amb = null;
-  function ambient(on) {
+  // ---------- Umgebung der Szenen: Wind, Blätter, Wasser, Regen, Grillen, Vögel – statt Musik ----------
+  // Alles entsteht aus gefiltertem Rauschen und kurzen Tönen; jede Umgebung mischt ein paar Schichten.
+  let sc = null, bedNoise = null;
+  function scene(kind) {
+    if (!ctx) return;
+    if (sc && sc.kind === kind) return;
+    if (sc) { const o = sc; clearInterval(o.timer); o.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.45); setTimeout(() => { o.stop.forEach((x) => { try { x.stop(); } catch (e) {} }); try { o.g.disconnect(); } catch (e) {} }, 2600); sc = null; }
+    if (!kind) return;
+    if (!bedNoise) { bedNoise = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 7), ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = bedNoise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } }
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(sfxBus); g.gain.setTargetAtTime(1, ctx.currentTime, 0.7);
+    const stop = [], t0 = ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a);
+    const lfo = (hz, amt, param) => { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = hz; lg.gain.value = amt; l.connect(lg); lg.connect(param); l.start(t0); stop.push(l); };
+    // eine Rauschschicht: Filter, Lautstärke, dazu langsames Auf und Ab von Lautstärke (sw) und Filter (fw)
+    const layer = (type, freq, q, vol, sw, fw) => {
+      const src = ctx.createBufferSource(); src.buffer = bedNoise; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const v = ctx.createGain(); v.gain.value = vol; src.connect(f); f.connect(v); v.connect(g); src.start(t0, Math.random() * 6); stop.push(src);
+      if (sw) lfo(sw[0], vol * sw[1], v.gain);
+      if (fw) lfo(fw[0], fw[1], f.frequency);
+    };
+    const pan = (node, x) => { if (!ctx.createStereoPanner) { node.connect(g); return; } const p = ctx.createStereoPanner(); p.pan.value = x; node.connect(p); p.connect(g); };
+    // Grillen: hoher Ton, schnell an und aus, in Schüben
+    const crickets = (f, vol, rate, x) => {
+      const o = ctx.createOscillator(), a = ctx.createGain(), b = ctx.createGain(), v = ctx.createGain(); o.frequency.value = f; a.gain.value = 0.5; b.gain.value = 0.5; v.gain.value = vol;
+      const sq = ctx.createOscillator(), sg = ctx.createGain(); sq.type = 'square'; sq.frequency.value = rnd(26, 34); sg.gain.value = 0.5; sq.connect(sg); sg.connect(a.gain); sq.start(t0); stop.push(sq);
+      lfo(rate, 0.5, b.gain); o.connect(a); a.connect(b); b.connect(v); pan(v, x); o.start(t0); stop.push(o);
+    };
+    // Vogelruf: ein paar kurze, gleitende Pfeiftöne
+    const bird = (t, f, n, x, vol) => {
+      const v = ctx.createGain(); v.gain.value = vol; pan(v, x);
+      for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), e = ctx.createGain(), s = t + i * rnd(0.11, 0.16), up = Math.random() < 0.5, d = rnd(0.05, 0.09); o.frequency.setValueAtTime(f * (up ? 0.82 : 1.2), s); o.frequency.exponentialRampToValueAtTime(f * (up ? 1.15 : 0.9), s + d); e.gain.setValueAtTime(0.0001, s); e.gain.linearRampToValueAtTime(1, s + 0.012); e.gain.exponentialRampToValueAtTime(0.001, s + d + 0.03); o.connect(e); e.connect(v); o.start(s); o.stop(s + d + 0.06); }
+    };
+    // Blubbern im Wasser und Tropfen
+    const blub = (t, f, x, vol) => { const o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.2, t + 0.07); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(vol, t + 0.008); e.gain.exponentialRampToValueAtTime(0.0005, t + 0.09); o.connect(e); pan(e, x); o.start(t); o.stop(t + 0.11); };
+    let next = t0 + 0.8, ev = null;
+    if (kind === 'wald') {
+      layer('bandpass', 1900, 0.7, 0.032, [0.11, 0.75], [0.07, 600]); layer('lowpass', 380, 0.3, 0.06, [0.05, 0.4]); // leises Blätterrauschen in Böen, kein Dauerzischen
+      ev = (t) => { bird(t, rnd(2600, 4600), 2 + Math.floor(Math.random() * 4), rnd(-0.8, 0.8), rnd(0.018, 0.04)); return rnd(0.9, 3.6); };
+    } else if (kind === 'berg') {
+      layer('bandpass', 520, 3.2, 0.30, [0.09, 0.55], [0.06, 230]); layer('bandpass', 1100, 5, 0.09, [0.13, 0.8], [0.045, 420]); layer('lowpass', 180, 0.4, 0.16, [0.07, 0.4]);
+    } else if (kind === 'sumpf') {
+      layer('lowpass', 300, 0.4, 0.10, [0.05, 0.4]); layer('bandpass', 2400, 0.6, 0.012, [0.1, 0.6]);
+      crickets(4300, 0.010, 1.7, -0.6); crickets(4750, 0.007, 2.3, 0.7);
+      ev = (t) => { blub(t, rnd(260, 520), rnd(-0.7, 0.7), rnd(0.03, 0.07)); if (Math.random() < 0.5) blub(t + rnd(0.08, 0.2), rnd(300, 620), rnd(-0.7, 0.7), 0.04); return rnd(0.5, 2.4); };
+    } else if (kind === 'nacht') {
+      layer('lowpass', 380, 0.4, 0.07, [0.06, 0.5]); layer('bandpass', 2800, 0.6, 0.014, [0.09, 0.7], [0.05, 700]);
+      crickets(4100, 0.012, 1.9, -0.7); crickets(4600, 0.009, 2.6, 0.6); crickets(5200, 0.005, 1.3, 0.1);
+    } else if (kind === 'fluss') {
+      layer('bandpass', 1300, 0.45, 0.10, [0.23, 0.25], [0.31, 260]); layer('highpass', 4200, 0.3, 0.022, [0.37, 0.4]); layer('lowpass', 260, 0.4, 0.10, [0.08, 0.3]);
+      ev = (t) => { blub(t, rnd(500, 1100), rnd(-0.8, 0.8), rnd(0.012, 0.03)); if (Math.random() < 0.25) bird(t + 0.3, rnd(2400, 3600), 2, rnd(-0.8, 0.8), 0.016); return rnd(0.25, 1.1); };
+    } else if (kind === 'burg') {
+      layer('highpass', 2600, 0.3, 0.05, [0.19, 0.2]); layer('bandpass', 900, 0.5, 0.04, [0.13, 0.3]); layer('bandpass', 420, 2.5, 0.16, [0.08, 0.6], [0.05, 160]); layer('lowpass', 150, 0.4, 0.16, [0.06, 0.4]);
+      ev = (t) => { blub(t, rnd(900, 1800), rnd(-0.8, 0.8), rnd(0.008, 0.02)); return rnd(0.08, 0.4); };
+    }
+    sc = { kind, g, stop, timer: ev ? setInterval(() => { while (next < ctx.currentTime + 0.6) next += ev(next); }, 200) : 0 };
+  }
+  function ambient(on, quick) {
     if (!ctx) return;
     if (!on) { if (amb) { clearInterval(amb.timer); const g = amb.g; g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.6); setTimeout(() => g.disconnect(), 3000); amb = null; } return; }
     if (amb) return;
     stopMusic();
-    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus); g.gain.setTargetAtTime(0.9, ctx.currentTime, 1.2);
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus); g.gain.setTargetAtTime(0.9, ctx.currentTime, quick ? 0.3 : 1.2);
     const CH = [[48, 55, 64, 67, 71, 74], [45, 52, 60, 64, 67, 71], [41, 48, 57, 64, 67, 69], [43, 50, 59, 62, 69, 74]];
     let k = 0, next = ctx.currentTime + 0.2, tw = ctx.currentTime + 1;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.5; lp.connect(g);
@@ -856,7 +912,8 @@ window.TankAudio = (() => {
     rotor(n, m) { try { rotor(n, m); } catch (e) {} },
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
-    ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },
+    ambient(on, quick) { try { if (!ctx) init(); ambient(on, quick); } catch (e) {} },
+    scene(kind) { try { if (!ctx) init(); scene(kind || null); } catch (e) { console.warn(e); } },
     play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
     playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },

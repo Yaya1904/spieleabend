@@ -115,11 +115,13 @@
   // ---------- Controller-Tasten (Symbole wie auf dem Controller) ----------
   const GL = { x: ['✕', 'gx'], o: ['○', 'go'], sq: ['□', 'gsq'], tr: ['△', 'gtr'], l1: ['L1', 'gsh'], r1: ['R1', 'gsh'], l2: ['L2', 'gsh'], r2: ['R2', 'gsh'], opt: ['☰', 'gsh'], ls: ['L', 'gst'], rs: ['R', 'gst'], ud: ['▲▼', 'gdp'], lr: ['◀▶', 'gdp'] };
   const gk = (k) => `<span class="glyph ${GL[k][1]}">${GL[k][0]}</span>`;
+  // Texte mit Tastenhinweisen gibt es in zwei Fassungen: Wer allein spielt, hat beide Fähigkeiten (△ EMP, ○ Bohrer)
+  const solo = (o, k) => (S.players.length === 1 && o[k + '1']) || o[k];
   const CONTROLS = [
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
     ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
-    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten)'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – alle Gegner verpuffen'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – alle Gegner verpuffen'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
   ];
   const TIPS = [
@@ -223,7 +225,7 @@
       { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
       { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
       { icon: '🔊', label: 'Geräusche', val: () => A.recOn ? 'Gemischt' : 'Klassisch', change: () => { A.setRec(!A.recOn); setTimeout(() => A.play('clang'), 120); setTimeout(() => A.play('crate'), 520); }, info: () => '<h2>Geräusche</h2><p><b>Aufnahmen:</b> Schüsse, Einschläge, Explosionen und Menü-Klicks kommen aus aufgenommenen Geräuschen.<br><b>Klassisch:</b> die bisherigen, selbst erzeugten Klänge.</p><p class="muted">Beim Umschalten hört ihr zum Vergleich einen Schuss und eine Explosion.</p>' },
-      { icon: '📳', label: 'Vibration', val: () => ['Aus', 'Sanft', 'Normal', 'Stark'][S.rumble], change: (d) => { S.rumble = (S.rumble + (d < 0 ? 3 : 1)) % 4; localStorage.setItem('bp_rumble', S.rumble); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 220)); }, info: () => '<h2>Vibration</h2><p>Der Controller rumpelt bei Schüssen, Treffern, Explosionen, beim Fahren und in besonderen Story-Momenten.</p><p class="muted">Klappt am PC und Mac in Chrome oder Edge. Das iPad kann im Browser leider nicht vibrieren.</p>' },
+      { icon: '📳', label: 'Vibration', val: () => ['Aus', 'Sanft', 'Normal', 'Stark'][S.rumble], change: (d) => { S.rumble = (S.rumble + (d < 0 ? 3 : 1)) % 4; localStorage.setItem('bp_rumble', S.rumble); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 220)); }, info: () => '<h2>Vibration</h2><p>Der Controller rumpelt bei Schüssen, Treffern, Explosionen, beim Fahren und in besonderen Story-Momenten.</p><p class="muted">Klappt am PC und Mac in Chrome oder Edge. Das iPad kann im Browser leider nicht vibrieren.</p>' + rumbleInfo() + '<p class="muted">Mit ◀ ▶ umschalten: Dann rumpelt der Controller einmal zur Probe. Bleibt er trotz ✅ still, hilft oft das USB-Kabel statt Bluetooth, oder ein anderes Programm (z. B. Steam) hält den Controller fest.</p>' },
       { icon: '🗣️', label: 'Brabbel-Stimmen', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Brabbel-Stimmen</h2><p>Figuren und Erzähler brabbeln in ihrer eigenen Fantasiesprache, der Text steht dazu im Bild.</p>' },
       { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
       { icon: '🎨', label: 'Farbe Spieler 2', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(1)}"></i>${esc(colorName(pc(1)))}`, change: (d) => cycleColor(1, d) },
@@ -288,9 +290,10 @@
   }
   function toHub() {
     if (launching) return; launching = true;
-    A.play('back'); A.ambient(false); fade(true, 600);
+    // herauszoomen: Die Kamera zieht sich zurück, das Bild wird schwarz, die Musik läuft bis zum Wechsel weiter
+    A.play('back'); if (window.Bg3D && Bg3D.ok && Bg3D.leave) Bg3D.leave(0.85); document.body.classList.add('leaving'); fade(true, 450); $('fade').style.transitionDelay = '350ms';
     try { sessionStorage.setItem('sa_jump', String(Date.now())); } catch (e) {}
-    setTimeout(() => { location.href = '../'; }, 650);
+    setTimeout(() => A.ambient(false), 500); setTimeout(() => { location.href = '../'; }, 880);
   }
   function toMenu() {
     S.paused = false; game = null; S.phase = 'none'; pauseMenu.stack = [];
@@ -419,12 +422,12 @@
     S.phase = 'cut'; S.cutWhich = which; S.cutVar = v; S.cutT = 0; S.cutBeat = -1; S.paused = false; game = null;
     S.cut3d = !!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')));
     $(S.cut3d ? 'cut3d' : 'cut').classList.remove('hidden'); $('cutCap').classList.remove('hidden'); $('cutCap').innerHTML = '';
-    A.ambient(true); // läuft aus dem Menü einfach weiter
+    A.ambient(false); A.scene(which === 'cliff' ? v : 'wald'); // keine Musik in den Szenen: Man hört den Ort (Wind, Wasser, Regen, Grillen, Vögel)
     renderAll();
   }
   function endCut() {
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
-    A.ambient(false);
+    A.ambient(false); A.scene(null);
     if (S.cutWhich === 'intro') { fade(true, 0); startRoom(0); setTimeout(() => fade(false, 800), 60); } // die Szene endet im Schwarz, der erste Raum blendet auf
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
@@ -818,7 +821,7 @@
       const ps = sum.players[i];
       const dead = ps && !ps.alive;
       const pips = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${cls} ${k < n ? 'on' : ''}"></i>`).join('');
-      const abil = ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk('tr')}🔩</span>` : '';
+      const abil = (ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : '') + (ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk(ps.emp !== null ? 'o' : 'tr')}🔩</span>` : '');
       el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
         ${tankIcon(pc(i), null, 44)}
         <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span>${story ? `<span class="pcheese">🧀 ${(p.wallet || 0) + (ps ? ps.cheese || 0 : 0)}</span>` : ''}<span class="pkills">${p.stats.kills} ✕</span></div>
@@ -855,7 +858,7 @@
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${L.newFoe === t ? 'new' : ''}" style="--d:${k * 70}ms">${L.newFoe === t ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
       const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
       const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : L.midboss ? ' · Bosskampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
-      const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(S.pendingUp.desc)}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(L.tip)}</div>` : '');
+      const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(solo(S.pendingUp, 'desc'))}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(solo(L, 'tip'))}</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
       const canBuy = story ? S.players.map((p, i) => shopRows(i).filter((r) => r.can).length) : [];
       const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
@@ -877,7 +880,7 @@
       h = shopHtml();
     } else if (S.phase === 'upgrade' && S.upgrade) {
       const u = S.upgrade;
-      h = `<div class="card-ov upgrade"><div class="world">Neue Ausrüstung</div><div class="up-ic">${u.icon}</div><h1>${esc(u.name)}</h1><p class="up-d">${esc(u.desc)}</p><div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
+      h = `<div class="card-ov upgrade"><div class="world">Neue Ausrüstung</div><div class="up-ic">${u.icon}</div><h1>${esc(u.name)}</h1><p class="up-d">${esc(solo(u, 'desc'))}</p><div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
     } else if (S.phase === 'caught') {
       h = `<div class="card-ov fail"><h1>Erwischt! 🦊</h1><p>Der Fuchs-Wächter hat euch gesehen. Nochmal von vorn – kostet kein Leben.</p></div>`;
     } else if (S.phase === 'fail') {
@@ -1156,10 +1159,25 @@
       const k = RUMBLE_LV[S.rumble] || 0; if (!k || i == null) return;
       const now = performance.now(), b = rumbleBusy[i], pow = Math.max(strong, weak);
       if (b && now < b.until && pow < b.pow * 0.7) return;
-      const gp = gpFor(i), va = gp && gp.vibrationActuator; if (!va || !va.playEffect) return;
-      rumbleBusy[i] = { until: now + ms, pow };
-      const pr = va.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong * k), weakMagnitude: Math.min(1, weak * k) }); if (pr && pr.catch) pr.catch(() => {});
-    } catch (e) {}
+      const gp = gpFor(i), va = gp && gp.vibrationActuator, ha = gp && gp.hapticActuators && gp.hapticActuators[0];
+      if (va && va.playEffect) {
+        rumbleBusy[i] = { until: now + ms, pow };
+        const pr = va.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong * k), weakMagnitude: Math.min(1, weak * k) }); if (pr && pr.catch) pr.catch((e) => { rumbleErr = String((e && e.name) || e); });
+      } else if (ha && ha.pulse) { // Firefox kennt nur diesen einfachen Weg
+        rumbleBusy[i] = { until: now + ms, pow };
+        const pr = ha.pulse(Math.min(1, pow * k), ms); if (pr && pr.catch) pr.catch((e) => { rumbleErr = String((e && e.name) || e); });
+      }
+    } catch (e) { rumbleErr = String((e && e.name) || e); }
+  }
+  // Für die Optionen: Meldet der Controller überhaupt eine Vibration? (hängt von Browser und Verbindung ab)
+  let rumbleErr = '';
+  function rumbleInfo() {
+    if (!S.players.length) return '<p class="muted">Noch kein Controller angemeldet.</p>';
+    return S.players.map((p, i) => {
+      const gp = gpFor(i), ok = gp && ((gp.vibrationActuator && gp.vibrationActuator.playEffect) || (gp.hapticActuators && gp.hapticActuators[0]));
+      const name = gp ? esc(String(gp.id).replace(/\s*\(.*$/, '').slice(0, 34)) : 'nicht verbunden';
+      return `<p><b style="color:${pc(i)}">${esc(p.name)}</b>: ${name} – ${!gp ? 'kein Controller' : ok ? '✅ meldet Vibration' : '❌ meldet keine Vibration'}</p>`;
+    }).join('') + (rumbleErr ? `<p class="muted">Letzte Meldung des Browsers: ${esc(rumbleErr)}</p>` : '');
   }
   const rumbleAll = (s, w, ms) => S.players.forEach((p, k) => rumble(k, s, w, ms));
   // je näher am Geschehen, desto kräftiger
@@ -1321,12 +1339,31 @@
     document.body.classList.remove('booting');
     showScreen('menu'); menu.open(mainPage());
     setTimeout(() => A.ambient(true), 600);
-    // 3D-Szene im Leerlauf vorbereiten (sonst stockt der Start der Story)
-    setTimeout(() => { if (S.screen === 'menu' && window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) try { Cut3D.warm([pc(0), pc(1)]); } catch (e) {} }, 2500);
+  }
+  // 3D-Szenen vorbereiten, solange nichts Bewegtes zu sehen ist (Startbild oder Schwarz): Im Menü würde das Bauen sichtbar stocken.
+  let prepP = null;
+  function prep3d() {
+    if (prepP) return prepP;
+    return prepP = new Promise((res) => {
+      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      setTimeout(fin, 6000);
+      setTimeout(() => {
+        try {
+          if (!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')))) return fin();
+          const p = Cut3D.prepare ? Cut3D.prepare([pc(0), pc(1)]) : (Cut3D.warm([pc(0), pc(1)]), null);
+          if (p && p.then) p.then(fin, fin); else fin();
+        } catch (e) { fin(); }
+      }, 60);
+    });
   }
   $('btnEnter').onclick = () => enter();
   // Aus der Spieleauswahl gekommen: kein zweiter Startbildschirm, direkt (aus Schwarz) ins Menü
-  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on'); enter(true); setTimeout(() => fade(false, 1100), 250); } }
+  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on', 'arrive'); document.documentElement.classList.remove('jump'); enter(true); A.ambient(true, true);
+    // erst wenn alles gebaut ist und der Hintergrund läuft, blendet das Bild auf – und die Fahrt geht weiter bis vors Menü
+    const t0 = performance.now(), show = () => { if (window.Bg3D && Bg3D.ok && Bg3D.arrive) Bg3D.arrive(); fade(false, 900); setTimeout(() => f.classList.remove('arrive'), 1000); };
+    const wait = () => { if ((window.Bg3D && Bg3D.ok && Bg3D.ready && !Bg3D.ready()) && performance.now() - t0 < 8000) setTimeout(wait, 50); else requestAnimationFrame(() => requestAnimationFrame(show)); };
+    prep3d().then(() => setTimeout(wait, Math.max(0, 700 - (performance.now() - t0)))); }
+  else setTimeout(prep3d, 500); }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
   window.__bp = { S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();

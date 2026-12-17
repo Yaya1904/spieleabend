@@ -7,7 +7,7 @@
   const C3 = window.C3 || {}, T = window.THREE;
   let wald = null, waldP = null;
   const HERE = ((document.currentScript && document.currentScript.src) || location.href).replace(/[^/]*$/, '');
-  const api = { ok: false, init, render, still, warm, overlaps, ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles } : null) };
+  const api = { ok: false, init, render, still, warm, prepare, overlaps, ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles } : null) };
   window.Cut3D = api;
   if (!T || !C3.ok || !C3.makeMouse || !C3.makeTank || !C3.makeSky) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -514,6 +514,19 @@
     const f = fadeK(which, t); if (cvs.dataset.f !== String(f)) { cvs.dataset.f = String(f); cvs.style.filter = f < 1 ? 'brightness(' + f.toFixed(3) + ')' : ''; }
   }
   // Vorwärmen im Menü: Shader übersetzen und einmal in voller Größe zeichnen, damit der Start der Szene nicht hängt
+  // Alles vorab fertig machen, ohne das Bild anzuhalten: auf Modelle und Texturen warten, Shader nebenher übersetzen, dann ein Bild rechnen
+  // (lädt Geometrie und Texturen auf die Grafikkarte). Gedacht für Momente, in denen nichts Bewegtes zu sehen ist.
+  let prepP = null;
+  function prepare(colors) {
+    if (!R) return Promise.resolve(false);
+    if (prepP) return prepP;
+    const first = () => { R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors); resetBaron(); intro(0.5); };
+    const late = new Promise((res) => setTimeout(res, 3500));
+    prepP = Promise.race([api.ready(), late]).catch(() => {})
+      .then(() => { first(); return R.compileAsync ? Promise.race([R.compileAsync(scene, cam), new Promise((res) => setTimeout(res, 4000))]) : null; }).catch(() => {})
+      .then(() => { try { first(); R.render(scene, cam); } catch (e) {} return true; });
+    return prepP;
+  }
   function warm(colors) {
     if (!R) return;
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors);

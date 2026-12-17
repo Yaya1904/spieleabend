@@ -3,13 +3,13 @@
 // Nutzung: Bg3D.start(canvas, { hue }) · Bg3D.fly() startet den Anflug · Bg3D.pause(true/false) · Bg3D.ok
 (() => {
   const T = window.THREE;
-  const api = { ok: false, start, fly, dive, pause, snapshot: null };
+  const api = { ok: false, start, fly, dive, arrive, leave, pause, ready: () => frames > 2, snapshot: null };
   window.Bg3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
   api.ok = true;
 
-  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false, diveT = -1;
+  let R, scene, cam, comp, bloom, lastNow = 0, cv, paused = false, flyT = -1, running = false, diveT = -1, diveLen = 1.7, arrT = -1, arrDir = 1, leaveT = -1, leaveLen = 0.8, frames = 0;
   let towers, edges, glowTops, orbs, orbData, streaks, nebula = [], mist = [], beams = [], keyL, rimL, dprCap = 1.5, slow = 0, fast = 0;
   const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
@@ -153,10 +153,16 @@
     let fk = 0;
     if (flyT >= 0) { flyT += dt; fk = ease(flyT / 4.2); }
     const drift = Math.sin(t * 0.13) * 1.6, sway = Math.sin(t * 0.09) * 0.25;
-    let dz = 0; if (diveT >= 0) { diveT += dt; dz = Math.pow(Math.min(1, diveT / 1.1), 2.2) * 22; }
-    cam.position.set(drift * fk, 3.4 + (1 - fk) * 7 - dz * 0.06, 13 + (1 - fk) * 26 - dz);
-    cam.lookAt(drift * 0.4 + sway, 1.4 - (1 - fk) * 2, -14);
-    bloom.strength = 0.6 + (1 - fk) * 1.5 + (diveT >= 0 ? Math.min(1.6, diveT * 1.6) : 0);
+    // Eintauchen: durch die Türme hindurch bis ins Leuchten am Horizont; Ankommen: aus der Ferne heranfliegen und sanft abbremsen
+    let dz = 0, dk = 0, wide = 0;
+    if (diveT >= 0) { diveT += dt; dk = Math.min(1, diveT / diveLen); dz = Math.pow(dk, 2.4) * 36; wide = dk * dk * 24; }
+    if (arrT >= 0) { arrT += dt; const k = Math.min(1, arrT / 2.6), e = 1 - Math.pow(1 - k, 3); dz = -(1 - e) * 24 * arrDir; wide = (1 - e) * 20; if (k >= 1) arrT = -1; }
+    if (leaveT >= 0) { leaveT += dt; const k = Math.min(1, leaveT / leaveLen); dz = -Math.pow(k, 2.2) * 26; wide = k * k * 20; }
+    const calm = 1 - dk;
+    cam.position.set(drift * fk * calm, 3.4 + (1 - fk) * 7 - Math.max(0, dz) * 0.05, 13 + (1 - fk) * 26 - dz);
+    cam.lookAt((drift * 0.4 + sway) * calm, 1.4 - (1 - fk) * 2, -14 - Math.max(0, dz));
+    const fov = 52 + wide; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    bloom.strength = 0.6 + (1 - fk) * 1.5 + dk * 1.6;
     R.toneMappingExposure = flyT < 0 ? 0.55 : 0.55 + 0.5 * Math.min(1, flyT / 1.6) - 0.1 * fk;
     // Nebel, Scheinwerfer und Licht in Bewegung
     mist.forEach((m) => { const u = m.userData; u.x += u.v * dt; if (u.x > 34) u.x = -34; if (u.x < -34) u.x = 34; m.position.set(u.x, u.y + Math.sin(t * 0.3 + u.ph) * 0.3, u.z); m.material.opacity = 0.12 + 0.07 * Math.sin(t * 0.25 + u.ph); });
@@ -180,7 +186,7 @@
       s.material.opacity = Math.sin(k * Math.PI) * 0.9;
     });
     nebula.forEach((n, i) => { n.material.opacity = 0.26 + 0.1 * Math.sin(t * 0.2 + i); });
-    comp.render();
+    comp.render(); frames++;
   }
 
   function start(canvas, opts = {}) {
@@ -196,6 +202,11 @@
   }
   function fly(instant) { flyT = instant ? 99 : 0; }
   // Eintauchen beim Spielstart: Kamera schießt nach vorn in die Lichter
-  function dive() { diveT = 0; }
+  function dive(len) { diveT = 0; diveLen = len || 1.7; }
+  // Ankommen im Spiel: Die Fahrt geht weiter, die Kamera fliegt aus der Ferne heran
+  // dir 1: von hinten heran (hinein ins Spiel) · dir -1: von tief drinnen rückwärts heraus (zurück in die Auswahl)
+  function arrive(dir) { flyT = 99; arrT = 0; arrDir = dir === -1 ? -1 : 1; }
+  // Verlassen: Die Kamera zieht sich schnell nach hinten zurück
+  function leave(len) { leaveT = 0; leaveLen = len || 0.8; }
   function pause(p) { paused = !!p; }
 })();
