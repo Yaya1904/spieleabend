@@ -183,9 +183,11 @@
       this.cv.style.width = cssW + 'px'; this.cv.style.height = cssH + 'px';
       this.cv.width = Math.round(cssW * dpr); this.cv.height = Math.round(cssH * dpr);
       this.dpr = dpr;
-      // Spielfeld + Rahmen (0.55 Kacheln)
-      this.ts = Math.min(this.cv.width / (W + 1.1), this.cv.height / (H + 1.1));
-      this.ox = (this.cv.width - W * this.ts) / 2; this.oy = (this.cv.height - H * this.ts) / 2;
+      // Spielfeld füllt die ganze Fläche bis auf den schmalen Rahmen (0.3 Kacheln). Die Anzeige liegt durchsichtig darüber;
+      // bleibt oben und unten Platz (iPad), rückt das Feld um die Höhe der Anzeige nach unten.
+      this.ts = Math.min(this.cv.width / (W + 0.7), this.cv.height / (H + 0.7));
+      const free = this.cv.height - (H + 0.7) * this.ts, top = Math.min(free, (this.hudH || 0) * dpr);
+      this.ox = (this.cv.width - W * this.ts) / 2; this.oy = 0.35 * this.ts + top + (free - top) / 2;
       if (this.game) this.buildStatic(true);
     }
     setGame(game, theme) {
@@ -340,6 +342,7 @@
           c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x - r * 0.4, y - r * 0.45, r * 0.16, 0, TAU); c.arc(x + r * 0.3, y - r * 0.6, r * 0.13, 0, TAU); c.fill();
         }
       }
+      this.buildBack(f);
       // Pfützen gehören zum Boden
       const G = this.game;
       // Zielfeld (Flagge) mit Schachbrett
@@ -355,6 +358,21 @@
       // Abziehbilder (Spuren, Brandflecken)
       if (!keepDecal || this.decal.width !== fw) { this.decal.width = fw; this.decal.height = fh; }
       this.buildBlocks();
+    }
+    // Umland: Der Boden des Raums läuft gespiegelt bis an den Bildrand weiter, abgedunkelt, damit das Feld hervortritt (kein schwarzer Rahmen).
+    buildBack(f) {
+      const b = this.back || (this.back = document.createElement('canvas')), cw = this.cv.width, ch = this.cv.height;
+      if (b.width !== cw || b.height !== ch) { b.width = cw; b.height = ch; }
+      const c = b.getContext('2d'), fw = f.width, fh = f.height, ox = Math.round(this.ox), oy = Math.round(this.oy);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = this.theme.floor; c.fillRect(0, 0, cw, ch);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const x = ox + i * fw, y = oy + j * fh; if (x >= cw || y >= ch || x + fw <= 0 || y + fh <= 0) continue;
+        c.setTransform(i ? -1 : 1, 0, 0, j ? -1 : 1, i ? x + fw : x, j ? y + fh : y); c.drawImage(f, 0, 0);
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = 'rgba(8,10,18,.42)'; c.fillRect(0, 0, cw, ch);
+      const g = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.45, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.56);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
     }
     // Wasser: weiches Ufer, Tiefe zur Mitte hin dunkler, Himmelsspiegelung (Bewegung kommt pro Bild dazu)
     drawWater(c) {
@@ -2276,18 +2294,28 @@
       for (const b of G.bullets) if (Math.random() < (b.rocket ? 0.9 : 0.35)) this.parts.push({ x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: 0, vy: 0, life: b.rocket ? 0.6 : 0.4, t: 0, size: b.rocket ? 0.08 : 0.05, color: b.rocket ? 'rgba(230,230,230,.6)' : 'rgba(255,255,255,.45)', drag: 0, grow: 0.25, kind: 'dot' });
 
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, this.cv.width, this.cv.height);
+      if (this.back && this.back.width === this.cv.width && this.back.height === this.cv.height) c.drawImage(this.back, 0, 0); else c.clearRect(0, 0, this.cv.width, this.cv.height);
       let sx = 0, sy = 0;
       if (this.shake > 0) { this.shake -= dt; const m = this.shake * ts * 0.35; sx = (Math.random() - 0.5) * m; sy = (Math.random() - 0.5) * m; }
       c.translate(this.ox + sx, this.oy + sy);
       // Rahmen
-      const fr = ts * 0.5;
-      c.fillStyle = 'rgba(0,0,0,.35)'; rrect(c, -fr + ts * 0.12, -fr + ts * 0.16, W * ts + fr * 2, H * ts + fr * 2, ts * 0.2); c.fill();
+      const fr = ts * 0.3;
+      c.fillStyle = 'rgba(0,0,0,.35)'; rrect(c, -fr + ts * 0.1, -fr + ts * 0.13, W * ts + fr * 2, H * ts + fr * 2, ts * 0.2); c.fill();
       const fg = c.createLinearGradient(0, -fr, 0, H * ts + fr);
       fg.addColorStop(0, th.frameLight); fg.addColorStop(1, th.frameDark);
       c.fillStyle = fg; rrect(c, -fr, -fr, W * ts + fr * 2, H * ts + fr * 2, ts * 0.2); c.fill();
       c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = Math.max(1, ts * 0.02);
       for (let i = 1; i < 3; i++) { c.strokeRect(-fr * i / 3, -fr * i / 3, W * ts + fr * 2 * i / 3, H * ts + fr * 2 * i / 3); }
+      if (G.doorsOpen) for (const i of G.doors) { // offene Tür: Der Rahmen hat dort eine Lücke, ein heller Weg führt nach draußen
+        const x = i % W, y = (i / W) | 0, dx = x === 0 ? -1 : x === W - 1 ? 1 : 0, dy = dx ? 0 : y === 0 ? -1 : y === H - 1 ? 1 : 0; if (!dx && !dy) continue;
+        const far = Math.max(this.cv.width, this.cv.height), px = dx < 0 ? -far : dx > 0 ? W * ts : x * ts, py = dy < 0 ? -far : dy > 0 ? H * ts : y * ts, pw = dx ? far : ts, ph = dy ? far : ts;
+        const g = dx ? c.createLinearGradient(dx < 0 ? 0 : W * ts, 0, dx < 0 ? -ts * 2.4 : W * ts + ts * 2.4, 0) : c.createLinearGradient(0, dy < 0 ? 0 : H * ts, 0, dy < 0 ? -ts * 2.4 : H * ts + ts * 2.4);
+        g.addColorStop(0, th.floor); g.addColorStop(1, shade(th.floor, -0.42)); c.fillStyle = g; c.fillRect(px, py, pw, ph);
+        
+        const nb = (k) => G.doors.includes ? G.doors.includes(k) : G.doors.has(k); c.fillStyle = th.frameDark;
+        if (dx) { const fx = dx < 0 ? -fr : W * ts; if (!nb(i - W)) { rrect(c, fx, y * ts - ts * 0.1, fr, ts * 0.1, ts * 0.04); c.fill(); } if (!nb(i + W)) { rrect(c, fx, (y + 1) * ts, fr, ts * 0.1, ts * 0.04); c.fill(); } }
+        else { const fy = dy < 0 ? -fr : H * ts; if (!nb(i - 1)) { rrect(c, x * ts - ts * 0.1, fy, ts * 0.1, fr, ts * 0.04); c.fill(); } if (!nb(i + 1)) { rrect(c, (x + 1) * ts, fy, ts * 0.1, fr, ts * 0.04); c.fill(); } }
+      }
       c.drawImage(this.floor, 0, 0);
       c.drawImage(this.decal, 0, 0);
       // Innenschatten am Rahmen
