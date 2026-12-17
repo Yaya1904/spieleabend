@@ -193,6 +193,7 @@
     setGame(game, theme) {
       syncWH();
       this.game = game; this.theme = THEMES[theme] || THEMES.sand; this.themeName = theme;
+      this.doomT = undefined; this.doomLine = -1; this.doomDragT = 0; this.doomFox = 0; this.doomReady = false; this.doomHook = false;
       this.parts = []; this.stamps = new Map(); this.wx = []; this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
       this.buildStatic(false); this.buildLamps();
       const L = game.level || {};
@@ -504,9 +505,9 @@
           c.fillStyle = g; c.beginPath(); c.arc(fx - ts * 0.2, yy, len, 0, TAU); c.fill();
         }
         c.restore();
-        for (let k = 0; k < 3; k++) this.parts.push({ x: G.blaze.x - Math.random() * 0.6, y: Math.random() * H, vx: 0.3 + Math.random(), vy: -0.4 - Math.random() * 0.6, life: 0.8, t: 0, size: 0.04, color: '#ffb347', drag: 0.5, grow: 0, kind: 'dot' });
-        if (Math.random() < 0.6) this.parts.push({ x: G.blaze.x - 0.5 - Math.random(), y: Math.random() * H, vx: 0.2, vy: -0.6, life: 2, t: 0, size: 0.25, color: 'rgba(60,55,50,.35)', drag: 0.3, grow: 1, kind: 'dot' });
-        this.addLight(G.blaze.x, H / 2, H * 0.7, '#ff8a3d', 0.15, 0.9);
+        for (let k = 0; k < 3; k++) if (this.chance(1)) this.parts.push({ x: G.blaze.x - Math.random() * 0.6, y: Math.random() * H, vx: 0.3 + Math.random(), vy: -0.4 - Math.random() * 0.6, life: 0.8, t: 0, size: 0.04, color: '#ffb347', drag: 0.5, grow: 0, kind: 'dot' });
+        if (this.chance(0.6)) this.parts.push({ x: G.blaze.x - 0.5 - Math.random(), y: Math.random() * H, vx: 0.2, vy: -0.6, life: 2, t: 0, size: 0.25, color: 'rgba(60,55,50,.35)', drag: 0.3, grow: 1, kind: 'dot' });
+        this.frameLight(G.blaze.x, H / 2, H * 0.7, '#ff8a3d', 0.9, 1.5);
       }
       if (G.doom && G.doom.on) { // zweite Feuerwand von rechts
         const fx = G.doom.x2 * ts;
@@ -520,9 +521,10 @@
           c.fillStyle = g; c.beginPath(); c.arc(fx + ts * 0.2, yy, len, 0, TAU); c.fill();
         }
         c.restore();
-        for (let k = 0; k < 3; k++) this.parts.push({ x: G.doom.x2 + Math.random() * 0.6, y: Math.random() * H, vx: -0.3 - Math.random(), vy: -0.4 - Math.random() * 0.6, life: 0.8, t: 0, size: 0.04, color: '#ffb347', drag: 0.5, grow: 0, kind: 'dot' });
-        this.addLight(G.doom.x2, H / 2, H * 0.7, '#ff8a3d', 0.15, 0.9);
+        for (let k = 0; k < 3; k++) if (this.chance(1)) this.parts.push({ x: G.doom.x2 + Math.random() * 0.6, y: Math.random() * H, vx: -0.3 - Math.random(), vy: -0.4 - Math.random() * 0.6, life: 0.8, t: 0, size: 0.04, color: '#ffb347', drag: 0.5, grow: 0, kind: 'dot' });
+        this.frameLight(G.doom.x2, H / 2, H * 0.7, '#ff8a3d', 0.9, 1.5);
       }
+      if (G.doomAfter) { this.drawDoomAsh(c, G); this.drawDoomActors(c, G); }
       for (const tk of G.tanks) if (tk.alive && tk.T && tk.T.fly) this.drawPlane(c, tk);
       for (const sh of G.shells || []) this.drawShell(c, sh);
       const cm = this.cameo;
@@ -919,6 +921,11 @@
         }
       }
     }
+    // Dauerlicht, das in jedem Bild neu gesetzt wird: gilt genau für dieses Bild. So ist es bei 60 und 144 Hz gleich hell
+    // (früher sammelten sich solche Lichter an: je mehr Bilder pro Sekunde, desto greller). g = Stärke des farbigen Scheins
+    frameLight(x, y, r, col, a, g) { if (this.theme && this.theme.dark) (this.flights || (this.flights = [])).push({ x, y, r, col, a: a || 0.95, g: g || 1 }); }
+    // „pro Bild mit Wahrscheinlichkeit p“ unabhängig von der Bildrate (p gilt für 60 Bilder je Sekunde)
+    chance(p) { return Math.random() < p * (this.fw || 0); }
     addLight(x, y, r, col, life, a) { if (this.theme && this.theme.dark) this.lights.push({ x, y, r, col, life: life || 0.5, a: a || 0.95, t: 0 }); }
     onEvents(evs) {
       for (const ev of evs) {
@@ -1056,6 +1063,7 @@
             this.swarms = (this.swarms || []).concat((ev.ids || []).map((id) => ({ id, x: ev.x, y: ev.y })));
             this.buildBlocks();
             break; }
+          case 'burnt': this.buildBlocks(); break;
           case 'wallhit': case 'wallbreak':
             this.burst(ev.x, ev.y, ev.e === 'wallbreak' ? 18 : 7, { colors: ['#e2bf86', '#c9a26a', '#f1d9ae'], speed: 2.6, life: 0.8, size: 0.1, kind: 'chunk' });
             this.buildBlocks();
@@ -1583,7 +1591,7 @@
         const e = Math.min(1, (al + u.back + 0.05) / 0.7), m = Math.min(1, (al + u.back) / 1.9), mm = m * m * (3 - 2 * m);
         const hy = near(s.lat), lat = hy + (s.lat - hy) * mm + Math.sin(tm * 3 * s.sp + j * 1.7) * 0.06;
         vis.push({ al, lat, a: Math.cos(tm * 3 * s.sp + j * 1.7) * 0.1 + (1 - mm) * Math.atan2(s.lat - hy, 1.9) * 1.2, sc: 0.4 + 0.6 * e, al0: e * Math.min(1, (u.len + 1.3 - al) / 0.7), lift: Math.max(0, Math.sin(tm * 11 * s.sp + s.ph * TAU)) * 0.05, fr: F.list[s.v][Math.floor(((tm * 2.7 * s.sp + s.ph) % 1) * F.FR)] });
-        if (Math.random() < 0.012) { const wx = u.x + Math.cos(u.a) * (al - 0.3) - Math.sin(u.a) * lat, wy = u.y + Math.sin(u.a) * (al - 0.3) + Math.cos(u.a) * lat; this.parts.push({ x: wx, y: wy, vx: -Math.cos(u.a) * 0.5, vy: -Math.sin(u.a) * 0.5 - 0.3, life: 0.7, t: 0, size: 0.07, color: ['#efe6d4', '#ffd34d', '#ff9ac2', '#efe6d4'][j % 4], drag: 0.5, grow: 0, kind: 'dot' }); }
+        if (this.chance(0.012)) { const wx = u.x + Math.cos(u.a) * (al - 0.3) - Math.sin(u.a) * lat, wy = u.y + Math.sin(u.a) * (al - 0.3) + Math.cos(u.a) * lat; this.parts.push({ x: wx, y: wy, vx: -Math.cos(u.a) * 0.5, vy: -Math.sin(u.a) * 0.5 - 0.3, life: 0.7, t: 0, size: 0.07, color: ['#efe6d4', '#ffd34d', '#ff9ac2', '#efe6d4'][j % 4], drag: 0.5, grow: 0, kind: 'dot' }); }
       }
       c.fillStyle = 'rgba(0,0,0,.26)';
       for (const m of vis) { c.globalAlpha = m.al0; c.beginPath(); c.ellipse(m.al * ts, m.lat * ts, ts * 0.2 * m.sc, ts * 0.12 * m.sc, 0, 0, TAU); c.fill(); }
@@ -1618,7 +1626,7 @@
     drawDeer(c, d, dt) {
       const ts = this.ts, tm = this.time || 0, run = d.st === 'charge' || d.st === 'back', netd = d.st === 'net', happy = d.st === 'happy';
       const hop = happy ? Math.abs(Math.sin(tm * 6)) * 0.25 : 0, wig = netd ? Math.sin(tm * 22) * 0.06 : 0;
-      if (run && Math.random() < 0.6) this.parts.push({ x: d.x - Math.cos(d.a) * 0.5, y: d.y - Math.sin(d.a) * 0.5, vx: -Math.cos(d.a) * 0.6, vy: -Math.sin(d.a) * 0.6, life: 0.6, t: 0, size: 0.09, color: 'rgba(190,160,120,.7)', drag: 1, grow: 0.3, kind: 'dot' });
+      if (run && this.chance(0.6)) this.parts.push({ x: d.x - Math.cos(d.a) * 0.5, y: d.y - Math.sin(d.a) * 0.5, vx: -Math.cos(d.a) * 0.6, vy: -Math.sin(d.a) * 0.6, life: 0.6, t: 0, size: 0.09, color: 'rgba(190,160,120,.7)', drag: 1, grow: 0.3, kind: 'dot' });
       // Seitenansicht (wie ein Aufsteller), schaut in Laufrichtung – so erkennt man sie sofort als Reh
       const dir = Math.cos(d.a) < 0 ? -1 : 1, S = ts * 1.25, leg = run ? Math.sin(tm * 26) : Math.sin(tm * 2) * 0.05;
       c.save(); c.translate(d.x * ts, d.y * ts);
@@ -1656,7 +1664,7 @@
         const pulse = 0.5 + 0.5 * Math.sin(tm * 6); c.strokeStyle = 'rgba(255,211,77,' + (0.35 + 0.45 * pulse) + ')'; c.lineWidth = ts * 0.05; c.beginPath(); c.arc(0, 0, R + ts * 0.12 + pulse * ts * 0.06, 0, TAU); c.stroke();
         c.restore();
       }
-      if (happy && Math.random() < 0.05) this.parts.push({ x: d.x + (Math.random() - 0.5) * 0.6, y: d.y - 0.6, vx: 0, vy: -0.7, life: 1.2, t: 0, size: 0.3, kind: 'text', txt: '♥', color: '#ff8fb5', drag: 0.4, grow: 0 });
+      if (happy && this.chance(0.05)) this.parts.push({ x: d.x + (Math.random() - 0.5) * 0.6, y: d.y - 0.6, vx: 0, vy: -0.7, life: 1.2, t: 0, size: 0.3, kind: 'text', txt: '♥', color: '#ff8fb5', drag: 0.4, grow: 0 });
     }
     // Treibminen: rot-weiße Kugel mit Stacheln, blinkt kurz vor Ablauf
     drawBuoys(c, G) {
@@ -1706,7 +1714,7 @@
       c.fillStyle = '#f2efe6'; rrect(c, -L * 0.7, -Wd * 0.6, L * 1.1, Wd * 1.2, ts * 0.1); c.fill();
       c.fillStyle = '#c33b3b'; c.beginPath(); c.arc(-L * 0.55, 0, ts * 0.16, 0, TAU); c.fill(); c.fillStyle = '#1d1620'; c.beginPath(); c.arc(-L * 0.55, 0, ts * 0.09, 0, TAU); c.fill(); // Schornstein
       c.restore();
-      if (Math.random() < 0.25) this.parts.push({ x: t.x - Math.cos(t.a) * 0.58, y: t.y - Math.sin(t.a) * 0.58, vx: -Math.cos(t.a) * 0.3, vy: -0.4, life: 1.4, t: 0, size: 0.12, color: 'rgba(220,220,220,.6)', drag: 0.5, grow: 1.2, kind: 'dot' });
+      if (this.chance(0.25)) this.parts.push({ x: t.x - Math.cos(t.a) * 0.58, y: t.y - Math.sin(t.a) * 0.58, vx: -Math.cos(t.a) * 0.3, vy: -0.4, life: 1.4, t: 0, size: 0.12, color: 'rgba(220,220,220,.6)', drag: 0.5, grow: 1.2, kind: 'dot' });
       c.save(); c.rotate(t.ta); c.fillStyle = '#4a4f5c'; c.fillRect(ts * 0.15, -ts * 0.08, ts * 0.62 - (t.recoil || 0) * ts * 0.12, ts * 0.16); c.restore();
       c.restore();
       this.drawPilot(c, t, alpha, 1.25);
@@ -1825,7 +1833,7 @@
           c.lineTo(Math.cos(a) * d * ts, Math.sin(a) * d * ts);
         }
         c.closePath(); c.fill(); c.restore();
-        this.addLight(t.x + Math.cos(t.ta) * 1.5, t.y + Math.sin(t.ta) * 1.5, 2.6, al > 0.5 ? '#ff7a5c' : '#ffe9a8', 0.25, 0.7);
+        this.frameLight(t.x + Math.cos(t.ta) * 1.5, t.y + Math.sin(t.ta) * 1.5, 2.6, al > 0.5 ? '#ff7a5c' : '#ffe9a8', 0.7, 1.4);
       }
     }
     drawSurprise(c, t) { // Lauerer wurde in seiner Deckung überrascht
@@ -1868,18 +1876,165 @@
         c.restore();
       }
     }
-    // Unschaffbare Mission: Mäuse springen raus, die Panzer explodieren
-    drawDoom(c, G) {
-      const ts = this.ts, d = this.doomT || 0, list = G.doomTanks || [];
-      for (const q of list) {
-        if (d < 1.3) this.drawTank(c, { x: q.x + (d > 0.9 ? Math.sin(d * 60) * 0.03 : 0), y: q.y, a: q.a, ta: q.ta, color: q.color, team: 'x', r: 0.3, odo: 0 }, 1);
-        else this.drawTank(c, { x: q.x, y: q.y, a: q.a, ta: q.ta + 0.6, color: '#2b2724', r: 0.3, odo: 0 }, 1);
-        const k = Math.max(0, Math.min(1, (d - 0.45) / 0.8));
-        if (d > 0.45) {
-          const tx = q.x + (q.p ? 0.8 : -0.8), ty = Math.min(G.H - 1.5, q.y + 1.8), x = q.x + (tx - q.x) * k, y = q.y + (ty - q.y) * k, lift = Math.sin(k * Math.PI) * 1.2;
-          this.drawMouseBody(c, { x, y, a: Math.PI / 2 + (q.p ? -0.4 : 0.4), color: q.color, pIdx: q.p, moving: k < 1 ? 2 : 0, odo: d * 2, big: 1.3 }, 1, lift);
-        }
+    // ---------- Waldbrand-Ende: Die Mäuse retten sich ins Mauseloch, die Panzer brennen aus, Füchse holen die Wracks ----------
+    // Punkt auf einem Linienzug nach s Feldern Weg
+    pathAt(P, s) {
+      let x = P[0][0], y = P[0][1];
+      for (let i = 1; i < P.length; i++) {
+        const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], L = Math.hypot(dx, dy); if (L < 1e-6) continue;
+        if (s <= L) return { x: P[i - 1][0] + dx * Math.max(0, s) / L, y: P[i - 1][1] + dy * Math.max(0, s) / L };
+        s -= L; x = P[i][0]; y = P[i][1];
       }
+      return { x, y };
+    }
+    pathLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; }
+    // Ecken abrunden, damit niemand im rechten Winkel abbiegt
+    smoothPath(P) { let Q = P; for (let n = 0; n < 2; n++) { const R = [Q[0]]; for (let i = 0; i < Q.length - 1; i++) { const a = Q[i], b = Q[i + 1]; R.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } R.push(Q[Q.length - 1]); Q = R; } return Q; }
+    drawDoom(c, G) { if (!G.doomAfter) this.drawDoomActors(c, G); }
+    drawDoomActors(c, G) {
+      const ts = this.ts, D = E.DOOM, d = this.doomT || 0, list = G.doomTanks || [], hole = G.doomHole, after = !!G.doomAfter, tm = this.time || 0;
+      const line = this.doomLine === undefined ? -1 : this.doomLine, dragT = line >= 2 ? (this.doomDragT || 0) : 0, clamp01 = (v) => Math.max(0, Math.min(1, v));
+      // Mauseloch mit kleinem Erdwall
+      if (hole) {
+        c.save(); c.globalAlpha = clamp01(d / 0.35); c.translate(hole.x * ts, hole.y * ts);
+        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(ts * 0.03, ts * 0.05, ts * 0.4, ts * 0.3, 0, 0, TAU); c.fill();
+        c.fillStyle = '#6b4a2e'; c.beginPath(); c.ellipse(0, 0, ts * 0.38, ts * 0.28, 0, 0, TAU); c.fill();
+        for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3, r = 0.3 + (i % 3) * 0.03; c.fillStyle = i % 2 ? '#8a6640' : '#5a3d25'; c.beginPath(); c.ellipse(Math.cos(a) * ts * r, Math.sin(a) * ts * r * 0.74, ts * 0.07, ts * 0.05, a, 0, TAU); c.fill(); }
+        const g = c.createRadialGradient(0, ts * 0.03, ts * 0.02, 0, 0, ts * 0.25); g.addColorStop(0, '#090604'); g.addColorStop(1, '#2c1b10');
+        c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, ts * 0.25, ts * 0.18, 0, 0, TAU); c.fill();
+        c.restore();
+      }
+      let foxMove = 0, ready = list.length > 0; const foxes = [];
+      list.forEach((q, j) => {
+        const dj = j * 0.18, boom = q.wreck ? -1 : D.boom + j * 0.28;
+        // ----- Panzer oder Wrack -----
+        let wx = q.x, wy = q.y, wa = q.a, gone = false;
+        if (after && q.drag && dragT > 0) {
+          const P = q.dragS || (q.dragS = this.smoothPath(q.drag)), L = this.pathLen(P), gap = 1.15, sStop = Math.max(0.2, L - gap);
+          const vIn = Math.max(4, sStop / 2.2), tIn = sStop / vIn, u = dragT - j * 0.7, tHook = 0.5;
+          let s, back = 0, hook = false;
+          if (u <= tIn) s = Math.max(0, u) * vIn;
+          else if (u <= tIn + tHook) { s = sStop; back = (u - tIn) / tHook; hook = back > 0.6; }
+          else { const v = u - tIn - tHook; s = sStop - Math.min(v, 0.8) * v * 1.25 - Math.max(0, v - 0.8) * 2; back = 1; hook = true; if (v > 0.02 && !q.hooked) { q.hooked = true; this.doomHook = true; } }
+          if (!(u > tIn + tHook + 1.6) && s > -1) ready = false;
+          if (u > 0 && s > -1.2) {
+            const f = this.pathAt(P, Math.max(0, s)), f2 = this.pathAt(P, Math.max(0, s) + 0.25), dirIn = Math.atan2(f2.y - f.y, f2.x - f.x) || Math.PI;
+            const fx = s < 0 ? f.x - s : f.x, fa = dirIn + Math.PI * (back < 1 ? back * back * (3 - 2 * back) : 1);
+            if (hook) { const w = this.pathAt(P, Math.max(0, s) + gap), w2 = this.pathAt(P, Math.max(0, s) + gap + 0.2); wx = s < 0 ? w.x - s : w.x; wy = w.y; if (L - (s + gap) > 0.3) wa = Math.atan2(w2.y - w.y, w2.x - w.x) + Math.PI; q.wx = wx; q.wy = wy; q.wa = wa; }
+            const mv = u <= tIn || back >= 1; if (mv) foxMove = Math.max(foxMove, u <= tIn ? 1 : 0.7);
+            foxes.push({ f: { x: fx, y: f.y, a: fa, ta: hook && back >= 1 ? fa : fa + Math.sin(tm * 3 + j) * 0.25, odo: mv ? tm * (u <= tIn ? 2.2 : 1.1) : 0, id: 90 + j, alarm: 0, T: { color: '#e07a2e' } }, hook, wx, wy });
+            if (hook && back >= 1 && this.chance(0.5)) this.parts.push({ x: wx + (Math.random() - 0.5) * 0.5, y: wy + (Math.random() - 0.5) * 0.5, vx: 0, vy: -0.15, life: 0.9, t: 0, size: 0.07, color: 'rgba(40,30,24,.5)', drag: 0.5, grow: 0.8, kind: 'dot' });
+          } else if (u > 0) gone = true;
+        } else if (!q.ghost) ready = false;
+        if (q.wx !== undefined && !gone) { wx = q.wx; wy = q.wy; wa = q.wa; }
+        if (q.ghost) gone = true;
+        if (!gone) {
+          if (d < boom) {
+            const sh = d > 0.15 ? Math.sin(d * 70 + j) * 0.012 * (1 + d) : 0;
+            this.drawTank(c, { x: wx + sh, y: wy, a: wa, ta: q.ta, color: q.color, team: 'x', r: 0.3, odo: 0 }, 1);
+            // Warnlampe blinkt, der Motor qualmt
+            c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.35 + 0.35 * Math.sin(d * 22); c.fillStyle = '#ff3b2b';
+            c.beginPath(); c.arc(wx * ts, wy * ts, ts * 0.42, 0, TAU); c.fill(); c.restore();
+            if (this.chance(0.5 + d * 0.2)) this.parts.push({ x: wx - Math.cos(wa) * 0.3 + (Math.random() - 0.5) * 0.2, y: wy - Math.sin(wa) * 0.3, vx: (Math.random() - 0.5) * 0.4, vy: -0.7, life: 1.0, t: 0, size: 0.07, color: 'rgba(50,46,44,.4)', drag: 0.4, grow: 1, kind: 'dot' });
+            // Luke springt auf, der Deckel fliegt weg
+            if (d > D.hatch + dj) {
+              const k = clamp01((d - D.hatch - dj) / 0.35), lx = wx + (j ? 0.5 : -0.5) * k, ly = wy - 0.42 * k - Math.sin(k * Math.PI) * 0.35;
+              c.fillStyle = '#17110f'; c.beginPath(); c.arc(wx * ts, wy * ts, ts * 0.12, 0, TAU); c.fill();
+              c.save(); c.translate(lx * ts, ly * ts); c.rotate(k * 5); c.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(k * 7)));
+              c.fillStyle = shade(q.color, -0.25); c.beginPath(); c.arc(0, 0, ts * 0.12, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = ts * 0.02; c.stroke();
+              c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-ts * 0.07, -ts * 0.015, ts * 0.14, ts * 0.03); c.restore();
+            }
+          } else {
+            this.drawTank(c, { x: wx, y: wy, a: wa, ta: q.ta + 0.6, color: '#2b2724', r: 0.3, odo: 0 }, 1);
+            c.fillStyle = '#0d0908'; c.beginPath(); c.arc(wx * ts, wy * ts, ts * 0.11, 0, TAU); c.fill();
+            const hot = after ? 0.35 : 1; // erst lodern die Flammen, später glimmt es nur noch
+            c.save(); c.globalCompositeOperation = 'lighter';
+            for (let i = 0; i < 4; i++) {
+              const fx = wx + Math.cos(i * 1.9 + j) * 0.2, fy = wy + Math.sin(i * 2.3 + j) * 0.16, fl = 0.6 + 0.4 * Math.sin(tm * (9 + i * 2) + i * 1.3), R = ts * (after ? 0.1 : 0.3) * fl;
+              const g = c.createRadialGradient(fx * ts, fy * ts, 0, fx * ts, fy * ts, R); g.addColorStop(0, 'rgba(255,235,160,' + 0.8 * hot + ')'); g.addColorStop(0.45, 'rgba(255,130,40,' + 0.5 * hot + ')'); g.addColorStop(1, 'rgba(255,60,10,0)');
+              c.fillStyle = g; c.beginPath(); c.arc(fx * ts, fy * ts - (after ? 0 : ts * 0.08 * fl), R, 0, TAU); c.fill();
+            }
+            c.restore();
+            if (this.chance(after ? 0.25 : 0.8)) this.parts.push({ x: wx + (Math.random() - 0.5) * 0.4, y: wy + (Math.random() - 0.5) * 0.3, vx: 0.12, vy: -0.55, life: 1.8, t: 0, size: after ? 0.07 : 0.15, color: Math.random() < 0.6 ? 'rgba(40,36,34,.5)' : 'rgba(120,115,112,.35)', drag: 0.35, grow: 1, kind: 'dot' });
+            this.frameLight(wx, wy, after ? 1.9 : 2.4, '#ff8a3d', after ? 0.75 : 0.9, after ? 0.9 : 1.3);
+          }
+        }
+        // ----- Maus -----
+        if (!hole || (!q.path && !q.ghost)) return;
+        const P = q.ghost ? [[hole.x, hole.y], [hole.x, hole.y]] : q.pathS || (q.pathS = this.smoothPath(q.path)), L = this.pathLen(P), s1 = Math.min(0.8, L * 0.4), h0 = D.hop + dj, r0 = D.run + dj, v0 = D.dive + dj;
+        const m = { color: q.color, pIdx: q.p, moving: 0, odo: 0, big: 1.3 };
+        const head = (hx, hy, ta, sc) => this.drawMouse(c, { x: hx, y: hy, ta, pIdx: q.p, color: q.color, noDome: true }, 1, sc);
+        // Standplatz neben dem Loch: frei, dem eigenen Wrack zugewandt und nicht auf dem Platz der anderen Maus
+        if (!hole.stand) {
+          const free = []; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = hole.x + Math.cos(a) * 0.72, y = hole.y + Math.sin(a) * 0.6; if (!G.solidB(Math.floor(hole.x + Math.cos(a) * 1.05), Math.floor(hole.y + Math.sin(a) * 1.05))) free.push({ a, x, y }); }
+          const dA = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), taken = [];
+          hole.stand = list.map((t) => { const want = Math.atan2(t.y - hole.y, t.x - hole.x); let best = null; for (const f of free) { if (taken.some((u) => dA(u.a, f.a) < 1.5)) continue; const sc = dA(f.a, want); if (!best || sc < best.sc) best = { sc, a: f.a, x: f.x, y: f.y }; } best = best || { a: want, x: hole.x + Math.cos(want) * 0.7, y: hole.y + Math.sin(want) * 0.6 }; taken.push(best); return best; });
+        }
+        const sgn = j ? 1 : -1, stand = hole.stand[j], peekX = hole.x + sgn * 0.11, lookA = Math.atan2(q.y - hole.y, q.x - hole.x);
+        if (d < h0 || (q.ghost && !after)) return;
+        if (d < r0) { // Sprung aus der Luke
+          const k = (d - h0) / (r0 - h0), e = this.pathAt(P, s1), lift = Math.sin(k * Math.PI) * 1.1;
+          this.drawMouseBody(c, Object.assign(m, { x: q.x + (e.x - q.x) * k, y: q.y + (e.y - q.y) * k, a: Math.atan2(e.y - q.y, e.x - q.x), moving: 2, odo: d * 2, big: 0.7 + 0.6 * Math.min(1, k * 2.5) }), 1, lift);
+        } else if (d < v0) { // Rennen zum Loch
+          const k = (d - r0) / (v0 - r0), s = s1 + (L - s1) * (k * (2 - k) * 0.35 + k * 0.65), e = this.pathAt(P, s), e2 = this.pathAt(P, Math.min(L, s + 0.15));
+          this.drawMouseBody(c, Object.assign(m, { x: e.x, y: e.y, a: s + 0.15 < L ? Math.atan2(e2.y - e.y, e2.x - e.x) : Math.atan2(hole.y - e.y, hole.x - e.x) || 0, moving: 2, odo: d * 2.6 }), 1, 0);
+          if (this.chance(0.4)) this.parts.push({ x: e.x, y: e.y + 0.08, vx: 0, vy: -0.1, life: 0.4, t: 0, size: 0.04, color: 'rgba(170,150,120,.5)', drag: 0.5, grow: 1, kind: 'dot' });
+        } else if (d < v0 + 0.3) { // Kopfüber hinein
+          const k = (d - v0) / 0.3;
+          if (!q.puff) { q.puff = true; this.burst(hole.x, hole.y, 7, { colors: ['#8a6640', '#6b4a2e', '#b89a72'], speed: 1.3, life: 0.5, size: 0.06, kind: 'chunk' }); }
+          this.drawMouseBody(c, Object.assign(m, { x: hole.x, y: hole.y, a: Math.PI / 2, moving: 2, odo: d * 3, big: 1.3 * (1 - k * 0.8) }), 1 - k, 0);
+        } else if (after && d >= D.peek + j * 0.3) {
+          const hide = dragT > 0.2 + j * 0.15;
+          if (hide) { // die Füchse kommen: nur noch die Nasenspitzen schauen heraus
+            const k = clamp01((dragT - 0.2 - j * 0.15) / 0.3), fx = foxes.length ? foxes[0].f : null, ta = fx ? Math.atan2(fx.y - hole.y, fx.x - hole.x) : lookA;
+            if (k < 1) this.drawMouseBody(c, Object.assign(m, { x: stand.x + (hole.x - stand.x) * k, y: stand.y + (hole.y - stand.y) * k, a: Math.atan2(hole.y - stand.y, hole.x - stand.x), moving: 2, odo: tm * 3, big: 1.3 * (1 - k * 0.7) }), 1, Math.sin(k * Math.PI) * 0.4);
+            else head(peekX, hole.y - 0.02, ta, 0.55);
+          } else if (d < D.out + j * 0.2) { // vorsichtig herausschauen
+            const k = clamp01((d - D.peek - j * 0.3) / 0.3);
+            head(peekX, hole.y - 0.02 - 0.03 * k, lookA + Math.sin(tm * 2.5 + j * 2) * 0.5, 0.62 * k);
+          } else if (d < D.out + j * 0.2 + 0.45) { // herausklettern
+            const k = (d - D.out - j * 0.2) / 0.45;
+            this.drawMouseBody(c, Object.assign(m, { x: hole.x + (stand.x - hole.x) * k, y: hole.y + (stand.y - hole.y) * k, a: Math.atan2(stand.y - hole.y, stand.x - hole.x), moving: 2, odo: d * 2, big: 0.6 + 0.7 * k }), 1, Math.sin(k * Math.PI) * 0.5);
+          } else this.drawMouseBody(c, Object.assign(m, { x: stand.x, y: stand.y, a: Math.atan2((q.wy === undefined ? q.y : q.wy) - stand.y, (q.wx === undefined ? q.x : q.wx) - stand.x) }), 1, 0);
+        }
+      });
+      if (after && hole) this.frameLight(hole.x, hole.y, 2.6, '#ffd9a0', 0.85);
+      // Füchse mit Abschleppkette
+      for (const o of foxes) {
+        this.frameLight(o.f.x + Math.cos(o.f.a) * 0.8, o.f.y + Math.sin(o.f.a) * 0.8, 2.4, '#ffe9a8', 0.8, 1.2);
+        if (o.hook) { const rx = o.f.x - Math.cos(o.f.a) * 0.35, ry = o.f.y - Math.sin(o.f.a) * 0.35; c.save(); c.strokeStyle = '#1b1a1e'; c.lineWidth = Math.max(1.5, ts * 0.05); c.setLineDash([ts * 0.07, ts * 0.05]); c.beginPath(); c.moveTo(rx * ts, ry * ts); c.lineTo(o.wx * ts, o.wy * ts); c.stroke(); c.restore(); }
+        this.drawFoxBot(c, o.f, 1);
+      }
+      this.doomFox = foxMove; this.doomReady = after && line >= 2 && ready;
+    }
+    // Nach dem Brand: alles verkohlt, Glutnester glimmen, Rauch zieht ab
+    drawDoomAsh(c, G) {
+      const ts = this.ts, W = G.W, H = G.H, tm = this.time || 0;
+      c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(60,50,45,.75)'; c.fillRect(0, 0, W * ts, H * ts); // Grün raus: alles ist grau und braun
+      c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(38,26,18,.55)'; c.fillRect(0, 0, W * ts, H * ts);
+      c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 54; i++) {
+        const x = ((i * 7919) % 997) / 997 * (W - 2) + 1, y = ((i * 6101) % 991) / 991 * (H - 2) + 1, fl = 0.45 + 0.55 * Math.sin(tm * (1.5 + (i % 5) * 0.6) + i), R = ts * (0.1 + (i % 4) * 0.045);
+        const g = c.createRadialGradient(x * ts, y * ts, 0, x * ts, y * ts, R); g.addColorStop(0, 'rgba(255,170,70,' + 0.55 * fl + ')'); g.addColorStop(1, 'rgba(255,80,20,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x * ts, y * ts, R, 0, TAU); c.fill();
+      }
+      c.restore();
+      if (this.chance(0.5)) this.parts.push({ x: 1 + Math.random() * (W - 2), y: 1 + Math.random() * (H - 2), vx: 0.25, vy: -0.4, life: 2.6, t: 0, size: 0.2, color: 'rgba(70,66,62,.22)', drag: 0.2, grow: 1.2, kind: 'dot' });
+    }
+    // Über allem: Feuersturm, dichter Rauch, dann lichtet es sich
+    drawDoomOver(c, G, fr) {
+      const ts = this.ts, W = G.W, H = G.H, D = E.DOOM, d = this.doomT || 0, clamp01 = (v) => Math.max(0, Math.min(1, v));
+      if (d < D.close || d > D.after + 1.6) return;
+      const fire = clamp01((d - D.close) / (D.dark - D.close)), black = d < D.after + 0.3 ? clamp01((d - (D.dark - 0.35)) / 0.6) : 1 - clamp01((d - D.after - 0.3) / 1.2);
+      c.save();
+      if (fire > 0 && d < D.dark + 0.3) {
+        const g = c.createRadialGradient(W * ts / 2, H * ts / 2, 0, W * ts / 2, H * ts / 2, W * ts * 0.7); g.addColorStop(0, 'rgba(255,225,150,' + 0.85 * fire * fire + ')'); g.addColorStop(1, 'rgba(255,110,30,' + 0.9 * fire + ')');
+        c.fillStyle = g; c.fillRect(-fr, -fr, W * ts + fr * 2, H * ts + fr * 2);
+      }
+      if (black > 0) { c.fillStyle = 'rgba(14,11,10,' + black + ')'; c.fillRect(-fr, -fr, W * ts + fr * 2, H * ts + fr * 2); }
+      const cap = Math.min(clamp01((d - D.dark - 0.25) / 0.35), clamp01((D.after + 1.0 - d) / 0.45));
+      if (cap > 0) { c.globalAlpha = cap; c.fillStyle = '#f3e7d2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + Math.round(ts * 0.5) + 'px system-ui, -apple-system, sans-serif'; c.fillText('Als sich der Rauch verzieht …', W * ts / 2, H * ts / 2); }
+      c.restore();
     }
     // Kampfroboter: zwei stampfende Beine statt Ketten
     drawRoboLegs(c, t, L, Wd) {
@@ -2076,7 +2231,7 @@
           const sp = ((t.drillSpin || 0) % 1) * ts * 0.1;
           for (let k = 0; k < 4; k++) { const dx = L0 + ((k * ts * 0.1 + sp) % (ts * 0.3)); const hh = ts * 0.12 * (1 - (dx - L0) / (ts * 0.3)); c.beginPath(); c.moveTo(dx, -hh); c.lineTo(dx + ts * 0.04, hh); c.stroke(); }
           c.restore();
-          if (on && Math.random() < 0.6) this.parts.push({ x: t.x + Math.cos(t.a) * (t.r + 0.45), y: t.y + Math.sin(t.a) * (t.r + 0.45), vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.25, t: 0, size: 0.04, color: '#ffd36b', drag: 2, grow: 0, kind: 'dot' });
+          if (on && this.chance(0.6)) this.parts.push({ x: t.x + Math.cos(t.a) * (t.r + 0.45), y: t.y + Math.sin(t.a) * (t.r + 0.45), vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.25, t: 0, size: 0.04, color: '#ffd36b', drag: 2, grow: 0, kind: 'dot' });
         }
         if (p && p.abilities && p.abilities.includes('emp')) {
           c.save(); c.translate(x, y); c.scale(sc, sc); c.rotate(t.ta);
@@ -2094,7 +2249,7 @@
           c.fillStyle = k === 1 ? '#9fe8ff' : '#fff27a'; star(c, sx, sy, ts * 0.09, ts * 0.04);
         }
         c.restore();
-        if (Math.random() < 0.4) this.parts.push({ x: t.x + (Math.random() - 0.5) * t.r * 2, y: t.y + (Math.random() - 0.5) * t.r * 2, vx: 0, vy: 0, life: 0.18, t: 0, size: 0.05, color: '#9fe8ff', drag: 0, grow: 0, kind: 'dot' });
+        if (this.chance(0.4)) this.parts.push({ x: t.x + (Math.random() - 0.5) * t.r * 2, y: t.y + (Math.random() - 0.5) * t.r * 2, vx: 0, vy: 0, life: 0.18, t: 0, size: 0.05, color: '#9fe8ff', drag: 0, grow: 0, kind: 'dot' });
       }
     }
     // Baron Krawall schaut mit Pickelhaube und Schnauzbart aus der Luke
@@ -2343,6 +2498,7 @@
       const G = this.game; if (!G) return;
       W = G.W || W; H = G.H || H;
       this.time = (this.time || 0) + dt;
+      this.fw = Math.min(2.5, dt * 60);
       const c = this.ctx, ts = this.ts, th = this.theme;
       // Spuren stempeln
       const dc = this.decal.getContext('2d');
@@ -2358,7 +2514,7 @@
         }
       }
       // Rauchspur der Geschosse
-      for (const b of G.bullets) if (Math.random() < (b.rocket ? 0.9 : 0.35)) this.parts.push({ x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: 0, vy: 0, life: b.rocket ? 0.6 : 0.4, t: 0, size: b.rocket ? 0.08 : 0.05, color: b.rocket ? 'rgba(230,230,230,.6)' : 'rgba(255,255,255,.45)', drag: 0, grow: 0.25, kind: 'dot' });
+      for (const b of G.bullets) if (this.chance(b.rocket ? 0.9 : 0.35)) this.parts.push({ x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: 0, vy: 0, life: b.rocket ? 0.6 : 0.4, t: 0, size: b.rocket ? 0.08 : 0.05, color: b.rocket ? 'rgba(230,230,230,.6)' : 'rgba(255,255,255,.45)', drag: 0, grow: 0.25, kind: 'dot' });
 
       c.setTransform(1, 0, 0, 1, 0, 0);
       if (this.back && this.back.width === this.cv.width && this.back.height === this.cv.height) c.drawImage(this.back, 0, 0); else c.clearRect(0, 0, this.cv.width, this.cv.height);
@@ -2414,7 +2570,7 @@
         this.drawTank(c, { x: p.down.x, y: p.down.y, a: p.down.a, ta: p.down.a + 0.5, color: '#2b2724', r: TANK_R, odo: 0 }, 1);
         c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.25 + 0.2 * Math.sin(this.time * 7); c.fillStyle = '#ff6a2b';
         c.beginPath(); c.arc(x - ts * 0.08, y + ts * 0.05, ts * 0.07, 0, TAU); c.arc(x + ts * 0.15, y - ts * 0.1, ts * 0.05, 0, TAU); c.fill(); c.restore();
-        if (Math.random() < 0.35) this.parts.push({ x: p.down.x + (Math.random() - 0.5) * 0.4, y: p.down.y + (Math.random() - 0.5) * 0.3, vx: 0.15, vy: -0.5, life: 1.6, t: 0, size: 0.14, color: Math.random() < 0.5 ? 'rgba(90,90,95,.45)' : 'rgba(210,210,215,.35)', drag: 0.4, grow: 0.9, kind: 'dot' });
+        if (this.chance(0.35)) this.parts.push({ x: p.down.x + (Math.random() - 0.5) * 0.4, y: p.down.y + (Math.random() - 0.5) * 0.3, vx: 0.15, vy: -0.5, life: 1.6, t: 0, size: 0.14, color: Math.random() < 0.5 ? 'rgba(90,90,95,.45)' : 'rgba(210,210,215,.35)', drag: 0.4, grow: 0.9, kind: 'dot' });
         // Werkzeugarm des Helfers mit Funken
         const hp = p.reviveP > 0 && G.players[p.reviver], ht = hp && hp.tank;
         if (ht && ht.alive && Math.hypot(ht.x - p.down.x, ht.y - p.down.y) < E.REVIVE_R + 0.2) {
@@ -2427,8 +2583,8 @@
           c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(jx, jy, ts * 0.07, 0, TAU); c.fill();
           c.fillStyle = '#e5484d'; c.beginPath(); c.arc(tx, ty, ts * 0.06, 0, TAU); c.fill();
           c.restore();
-          for (let k = 0; k < 2; k++) this.parts.push({ x: tx / ts, y: ty / ts, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4 - 1, life: 0.35, t: 0, size: 0.035, color: Math.random() < 0.5 ? '#fff6b0' : '#ffb347', drag: 1, grow: 0, kind: 'dot' });
-          this.addLight(tx / ts, ty / ts, 1.2, '#ffd9a0', 0.1, 0.8);
+          for (let k = 0; k < 2; k++) if (this.chance(1)) this.parts.push({ x: tx / ts, y: ty / ts, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4 - 1, life: 0.35, t: 0, size: 0.035, color: Math.random() < 0.5 ? '#fff6b0' : '#ffb347', drag: 1, grow: 0, kind: 'dot' });
+          this.frameLight(tx / ts, ty / ts, 1.2, '#ffd9a0', 0.8);
         }
         c.save();
         c.strokeStyle = p.color; c.globalAlpha = 0.45 + pulse * 0.35; c.lineWidth = ts * 0.05; c.setLineDash([ts * 0.12, ts * 0.1]);
@@ -2480,7 +2636,7 @@
         if (t.team === 'p') {
           const p = G.players[t.pIdx], bf = p && p.buffs;
           const auraCol = bf && (bf.rapid > 0 ? '#ffd34d' : bf.rubber > 0 ? '#5fdc7a' : bf.turbo > 0 ? '#6fd6ff' : null);
-          if (auraCol) { c.save(); c.globalAlpha = 0.35 + 0.15 * Math.sin(this.time * 8); c.fillStyle = auraCol; c.beginPath(); c.arc(t.x * ts, t.y * ts, ts * 0.58, 0, TAU); c.fill(); c.restore(); if (bf.turbo > 0 && t.moving > 0.5 && Math.random() < 0.5) this.parts.push({ x: t.x - Math.cos(t.a) * 0.4, y: t.y - Math.sin(t.a) * 0.4, vx: 0, vy: 0, life: 0.4, t: 0, size: 0.07, color: 'rgba(160,230,255,.8)', drag: 0, grow: 0.3, kind: 'dot' }); }
+          if (auraCol) { c.save(); c.globalAlpha = 0.35 + 0.15 * Math.sin(this.time * 8); c.fillStyle = auraCol; c.beginPath(); c.arc(t.x * ts, t.y * ts, ts * 0.58, 0, TAU); c.fill(); c.restore(); if (bf.turbo > 0 && t.moving > 0.5 && this.chance(0.5)) this.parts.push({ x: t.x - Math.cos(t.a) * 0.4, y: t.y - Math.sin(t.a) * 0.4, vx: 0, vy: 0, life: 0.4, t: 0, size: 0.07, color: 'rgba(160,230,255,.8)', drag: 0, grow: 0.3, kind: 'dot' }); }
         }
         if (t.T && t.T.owl) this.drawOwlWings(c, t, alpha);
         if (t.onWater) this.drawRaft(c, t);
@@ -2523,7 +2679,7 @@
       for (const b of G.bullets) this.drawBullet(c, b);
       for (const m of G.missiles || []) {
         this.drawMissile(c, m);
-        if (Math.random() < 0.9) this.parts.push({ x: m.x - Math.cos(m.a) * 0.35, y: m.y - Math.sin(m.a) * 0.35, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, life: 0.9, t: 0, size: 0.12, color: 'rgba(225,225,225,.55)', drag: 0.5, grow: 0.5, kind: 'dot', top: true });
+        if (this.chance(0.9)) this.parts.push({ x: m.x - Math.cos(m.a) * 0.35, y: m.y - Math.sin(m.a) * 0.35, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, life: 0.9, t: 0, size: 0.12, color: 'rgba(225,225,225,.55)', drag: 0.5, grow: 0.5, kind: 'dot', top: true });
       }
       // Klötze über den Panzern
       c.drawImage(this.blocks, 0, -ts);
@@ -2549,7 +2705,7 @@
         c.globalAlpha = 0.35 + 0.4 * k * (0.6 + 0.4 * Math.sin(this.time * 10)); c.strokeStyle = pc; c.lineWidth = ts * 0.07; c.setLineDash([ts * 0.25, ts * 0.15]); c.lineDashOffset = this.time * ts;
         c.beginPath(); c.arc(x, y, R, 0, TAU); c.stroke();
         c.restore();
-        if (Math.random() < 0.5 * k) this.parts.push({ x: o.x + (Math.random() - 0.5) * o.r * 1.4, y: o.y + (Math.random() - 0.5) * o.r * 1.4, vx: 0, vy: -0.6, life: 0.6, t: 0, size: 0.06, color: 'rgba(255,190,80,.9)', drag: 0, grow: 0.2, kind: 'dot' });
+        if (this.chance(0.5 * k)) this.parts.push({ x: o.x + (Math.random() - 0.5) * o.r * 1.4, y: o.y + (Math.random() - 0.5) * o.r * 1.4, vx: 0, vy: -0.6, life: 0.6, t: 0, size: 0.06, color: 'rgba(255,190,80,.9)', drag: 0, grow: 0.2, kind: 'dot' });
       }
       // Mega-Explosion: kurzer greller Feuerball
       if (this.mega) {
@@ -2638,6 +2794,7 @@
       c.globalAlpha = 1;
       this.parts = keep.length > 900 ? keep.slice(-900) : keep;
       if (this.flash > 0) { this.flash -= dt; c.fillStyle = 'rgba(255,240,200,' + Math.max(0, this.flash) * 0.5 + ')'; c.fillRect(-fr, -fr, W * ts + fr * 2, H * ts + fr * 2); }
+      if (this.doomT !== undefined && G.state === 'doom') this.drawDoomOver(c, G, fr);
       this.bloom();
     }
     // Leuchten: helle Stellen weich überstrahlen (verkleinern, Kontrast hoch, vergrößert addieren)
@@ -2815,6 +2972,7 @@
     for (const o of G.blasts || []) hole(o.x, o.y, o.r * 1.1, 0.6 * (1 - o.t / o.life));
     const keep = [];
     for (const L of this.lights) { L.t += dt; if (L.t >= L.life) continue; keep.push(L); const k = L.t / L.life; hole(L.x, L.y, L.r * (0.7 + 0.3 * k), L.a * (1 - k)); }
+    for (const L of this.flights || []) hole(L.x, L.y, L.r, L.a);
     this.lights = keep;
     c.drawImage(cv, 0, 0);
     this.drawGlow(c, G);
@@ -2828,6 +2986,8 @@
       c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(x, y, ts * 0.06, 0, TAU); c.fill();
     }
     for (const L of this.lights) if (L.col && L.col !== '#ffd9a0') { const k = L.t / L.life, x = L.x * ts, y = L.y * ts, r = L.r * ts; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(L.col, 0.3 * (1 - k))); g.addColorStop(1, hexA(L.col, 0)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+    for (const L of this.flights || []) if (L.col !== '#ffd9a0') { const x = L.x * ts, y = L.y * ts, r = L.r * ts, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(L.col, Math.min(1, 0.3 * L.g))); g.addColorStop(1, hexA(L.col, 0)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+    this.flights = [];
     c.restore();
   };
   // Was im Dunkeln leuchtet: Augen der Schattenschleicher und des Uhus, Flammen der Laternen

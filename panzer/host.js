@@ -721,6 +721,7 @@
     return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="14" cy="18" r="12" fill="${f}"/><circle cx="14" cy="18" r="7.5" fill="#f4a9b8"/><circle cx="50" cy="18" r="12" fill="${f}"/><circle cx="50" cy="18" r="7.5" fill="#f4a9b8"/><ellipse cx="32" cy="37" rx="20" ry="18" fill="${f}"/><ellipse cx="25" cy="34" rx="4" ry="5" fill="#1d1620"/><ellipse cx="39" cy="34" rx="4" ry="5" fill="#1d1620"/><circle cx="26.3" cy="32.2" r="1.6" fill="#fff"/><circle cx="40.3" cy="32.2" r="1.6" fill="#fff"/><ellipse cx="32" cy="42" rx="3" ry="2.2" fill="#e56f8d"/><circle cx="20" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><circle cx="44" cy="42" r="3.2" fill="#f7a7b9" opacity=".6"/><path d="M29 45.5q3 2.5 6 0" stroke="#5a3a40" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 52q18 10 36 0l-2 6q-16 7-32 0z" fill="${sc}"/></svg>`;
   }
   const curSong = () => S.mode === 'story' ? (ST.ROOMS[S.room].boss || ST.ROOMS[S.room].midboss ? 'boss' : SONG_FOR[ST.ROOMS[S.room].theme] || 'rug') : (LEVELS[S.level].boss ? 'boss' : WORLDS[worldOf(S.level)].theme);
+  const tkDoomLines = (r) => { const tk = ST.TALK[ST.ROOMS[r].name]; return tk && tk.doom ? tk.doom.length : 0; };
   function phaseTick(dt) {
     if (S.paused) return;
     S.phaseT += dt;
@@ -739,7 +740,7 @@
       }
     } else if (S.phase === 'play') {
       if (S.mode === 'story') S.storyT += dt;
-      if (game.state === 'doom') { S.phase = 'doom'; S.phaseT = 0; A.stopMusic(); renderer.doomT = 0; renderAll(); }
+      if (game.state === 'doom') { S.phase = 'doom'; S.phaseT = 0; S.doomDone = null; A.stopMusic(); renderer.doomT = 0; renderer.doomLine = -1; renderer.doomDragT = 0; renderAll(); }
       else if (game.state === 'lost' && game.caught) { if (game.endT > 1.1) caughtRetry(); }
       else if (game.state !== 'play' && game.endT > (game.state === 'won' && exitRoom() ? 0.05 : 1.4)) { if (game.state === 'won') levelWon(); else levelLost(); }
     } else if (S.phase === 'exitdrive') {
@@ -762,17 +763,30 @@
         } else if (S.level + 1 >= LEVELS.length) victory();
         else slideTo(() => startLevel(S.level + 1));
       }
-    } else if (S.phase === 'doom') {
-      const t0 = S.phaseT - dt, at = (x) => t0 < x && S.phaseT >= x;
-      renderer.doomT = S.phaseT;
+    } else if (S.phase === 'doom') { // Waldbrand-Ende: Luke auf, Sprung, Flucht ins Mauseloch, die Panzer brennen aus
+      const D = E.DOOM, t0 = S.phaseT - dt, at = (x) => t0 < x && S.phaseT >= x, list = game.doomTanks || [];
+      const boom = (q) => { if (!q || q.wreck || q.ghost) return; A.play('mboom'); rumbleAll(1, 1, 700); renderer.onEvents([{ e: 'blast', x: q.x, y: q.y, r: 1.6 }]); };
+      renderer.doomT = S.phaseT; renderer.doomLine = S.talk ? S.talk.k : S.doomDone ? 9 : -1;
+      game.doomTick(S.phaseT);
+      if (renderer.doomLine >= 2) renderer.doomDragT = (renderer.doomDragT || 0) + dt;
       if (at(0.05)) A.play('alarm');
-      if (at(0.45)) { A.play('squeak'); setTimeout(() => A.play('squeak'), 140); }
-      if (at(1.3)) { A.play('mboom'); S.players.forEach((p, k) => rumble(k, 1, 1, 700)); (game.doomTanks || []).forEach((q) => renderer.onEvents([{ e: 'blast', x: q.x, y: q.y, r: 1.6 }])); }
-      if (at(3.6)) {
+      if (at(D.hatch)) { A.play('clunk'); setTimeout(() => A.play('clunk'), 180); }
+      if (at(D.hop)) { A.play('squeak'); setTimeout(() => A.play('squeak'), 180); }
+      if (at(D.run)) { A.play('patter'); setTimeout(() => A.play('patter'), 450); }
+      if (at(D.dive)) { A.play('poof'); setTimeout(() => A.play('poof'), 180); }
+      if (at(D.boom)) boom(list[0]);
+      if (at(D.boom + 0.28)) boom(list[1]);
+      if (at(D.close)) { A.play('fire'); rumbleAll(0.5, 0.7, 1400); }
+      if (at(D.dark)) A.play('dampf');
+      if (at(D.peek)) { A.play('squeak'); setTimeout(() => A.play('squeak'), 300); }
+      if (renderer.doomHook) { renderer.doomHook = false; A.play('kette'); }
+      if (at(D.talk)) {
         commitCheese(ST.CHEESE.room); const r = S.room; S.room++; saveStory(); S.room--;
         const tk = ST.TALK[ST.ROOMS[r].name];
-        talk(tk && tk.doom, () => { renderer.doomT = undefined; if (S.room === r) goNext(r); });
+        talk(tk && tk.doom, () => { S.doomDone = { r, t: S.phaseT }; });
       }
+      // weiter geht es erst, wenn die Füchse die Wracks am Haken haben
+      if (S.doomDone && !S.talk && (renderer.doomReady || S.phaseT - S.doomDone.t > 7 || !(tkDoomLines(S.doomDone.r) > 2))) { const r = S.doomDone.r; S.doomDone = null; if (S.room === r) goNext(r); }
     } else if (S.phase === 'fail') {
       if (S.phaseT > 3.2) {
         if (S.lives > 0) { if (S.mode === 'story') startRoom(S.room); else startLevel(S.level); }
@@ -1122,7 +1136,7 @@
         A.loop('bohrer', game.players.some((gp) => gp.drill && gp.tank && gp.tank.alive) ? 1 : 0);
         const hel = game.tanks.filter((t) => t.alive && t.heli); A.rotor(hel.length, hel.length ? Math.min(1, Math.max(...hel.map((t) => (t.moving || 0) / (t.speed || 1)))) : 0);
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
-      } else { A.engine(0, 0); A.loop('foes', 0); A.loop('boss', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
+      } else { A.engine(0, 0); A.loop('foes', S.phase === 'doom' && !S.paused ? (renderer.doomFox || 0) * 0.45 : 0); A.loop('boss', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
     A.loop('baron', game && !S.paused ? renderer.cameoLevel() * 0.8 : 0); // der Baron ist zu hören, solange er im Raum steht oder davonfährt
     if (S.phase === 'play' || S.phase === 'intro') hud();

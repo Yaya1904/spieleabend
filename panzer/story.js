@@ -537,7 +537,7 @@
     'Hügelkette': { start: [['b', 'Hahaha! Ihr kleinen Nager kriegt mich nie!'], ['f', 'Da vorne war er! Gib Gas, Krümel!']] },
     'Brombeerpfad': { start: [['k', 'Er fährt zu seiner Burg. Wir müssen bis zur Flagge durchkommen!'], ['f', 'Autsch, Dornen. Gut, dass ich in einem Panzer sitze.']] },
     'Waldbrand!': { start: [['f', 'Riechst du das? Rauch!'], ['k', 'Der Baron hat den Wald angezündet! Schnell, nach rechts!']],
-      doom: [['f', 'Unsere Panzer … einfach weg.'], ['k', 'Zum Glück sind wir rechtzeitig rausgesprungen.'], ['f', 'Schau mal! Die Fuchs-Wächter vom Baron schleppen die Wracks weg!'], ['k', 'Hinterher. Aber leise. Ohne Panzer sind wir nur zwei kleine Mäuse.']] },
+      doom: [['f', 'Unsere Panzer … völlig ausgebrannt.'], ['k', 'Zum Glück war da das Mauseloch. Das war knapp!'], ['f', 'Runter! Die Fuchs-Wächter vom Baron schleppen die Wracks weg!'], ['k', 'Hinterher. Aber leise. Ohne Panzer sind wir nur zwei kleine Mäuse.']] },
     'Fuchsbau': { start: [['k', 'Psst! Im hohen Gras sehen sie uns nicht.'], ['f', 'Und wenn doch?'], ['k', 'Dann laufen wir. Sehr schnell. Und fangen von vorne an.']],
       end: [['f', 'Da! Unsere Panzer! Die Schrauber haben sie sogar repariert.'], ['k', 'Und alles, was wir eingebaut haben, ist noch dran. Einsteigen!']] },
     'Schrauberwerkstatt': { start: [['f', 'Oha. Die Schrauber haben gemerkt, dass wir unsere Panzer zurückgeholt haben.'], ['k', 'Die reparieren sich gegenseitig. Wir schalten die Schrauber zuerst aus.']] },
