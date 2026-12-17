@@ -29,7 +29,7 @@ window.TankAudio = (() => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
     probe = ctx.createAnalyser(); probe.fftSize = 256; probeBuf = new Float32Array(probe.fftSize); comp.connect(probe);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
-    scoreBus = null; scBus = null; for (const n in LOOPS) delete LOOPS[n]; if (sc) { clearInterval(sc.timer); sc = null; }
+    scoreBus = null; scBus = null; for (const n in LOOPS) delete LOOPS[n]; for (const n in MV) delete MV[n]; if (sc) { clearInterval(sc.timer); sc = null; }
     musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
     songBus = ctx.createGain(); songBus.connect(musBus); revOut = null; for (const k in tailBuses) delete tailBuses[k];
     if (hv) { clearInterval(hv.timer); hv = null; } hvBus = ctx.createGain(); hvBus.gain.value = sfxOn || musicOn ? HV_GAIN : 0; hvBus.connect(comp);
@@ -97,7 +97,8 @@ window.TankAudio = (() => {
   }
   // ---------- Fahrgeräusch (Kettenrasseln + Motor) ----------
   let eng = null;
-  function engine(level, pitch) {
+  function engine(level, pitch) { if (ctx) motor('maus', level, pitch); }
+  function engineOld(level, pitch) {
     if (!ctx) return;
     if (!eng) {
       const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
@@ -567,7 +568,8 @@ window.TankAudio = (() => {
   // Dauergeräusche mit Regler: schwerer Diesel des Barons, kleine Motoren der Mäuse, Bohrer.
   // level 0..1 = wie stark (Gas); wird jedes Bild neu gesetzt und gleitet weich.
   const LOOPS = {};
-  function loop(name, level) {
+  function loop(name, level) { if (!ctx) return; if (MOTOR_OF[name]) motor(name, level, isFinite(level) ? Math.min(1, level) : 0); else loopOld(name, level); }
+  function loopOld(name, level) {
     if (!ctx) return; level = isFinite(level) ? Math.max(0, Math.min(1.2, level)) : 0;
     let L = LOOPS[name];
     if (!L) {
@@ -575,7 +577,7 @@ window.TankAudio = (() => {
       const t0 = ctx.currentTime, out = ctx.createGain(); out.gain.value = 0; out.connect(sceneBus());
       const nsrc = (type, f, q, vol, am, amForm) => { const s = ctx.createBufferSource(); s.buffer = bedBuf(); s.loop = true; const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ctx.createGain(); g.gain.value = vol; s.connect(b); let last = b, l = null; if (am) { const tg = ctx.createGain(); tg.gain.value = 0.5; l = ctx.createOscillator(); l.type = amForm || 'square'; l.frequency.value = am; const lg = ctx.createGain(); lg.gain.value = 0.5; l.connect(lg); lg.connect(tg.gain); l.start(t0); b.connect(tg); last = tg; } last.connect(g); g.connect(out); s.start(t0, Math.random() * 5); return { l, am0: am }; };
       const osrc = (type, f, lp, vol, am) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = lp; const g = ctx.createGain(); g.gain.value = vol; o.connect(b); let last = b, l = null; if (am) { const tg = ctx.createGain(); tg.gain.value = 0.6; l = ctx.createOscillator(); l.type = 'sawtooth'; l.frequency.value = am; const lg = ctx.createGain(); lg.gain.value = 0.4; l.connect(lg); lg.connect(tg.gain); l.start(t0); b.connect(tg); last = tg; } last.connect(g); g.connect(out); o.start(t0); return { o, f0: f, l, am0: am }; };
-      if (name === 'baron') L = { out, vol: 0.19, parts: [osrc('sawtooth', 41, 230, 0.55, 9), osrc('square', 20.5, 120, 0.4, 0), nsrc('lowpass', 95, 0.5, 0.9, 0), nsrc('bandpass', 1500, 1.2, 0.16, 12.5), nsrc('bandpass', 420, 1.4, 0.2, 9)] };
+      if (name === 'baron' || name === 'boss') L = { out, vol: 0.19, parts: [osrc('sawtooth', 41, 230, 0.55, 9), osrc('square', 20.5, 120, 0.4, 0), nsrc('lowpass', 95, 0.5, 0.9, 0), nsrc('bandpass', 1500, 1.2, 0.16, 12.5), nsrc('bandpass', 420, 1.4, 0.2, 9)] };
       else if (name === 'foes') L = { out, vol: 0.15, parts: [osrc('sawtooth', 47, 250, 0.55, 10.5), osrc('square', 23.5, 130, 0.35, 0), nsrc('lowpass', 100, 0.5, 0.8, 0), nsrc('bandpass', 1650, 1.2, 0.18, 14), nsrc('bandpass', 460, 1.4, 0.2, 10.5)] };
       else if (name === 'mice') L = { out, vol: 0.16, parts: [osrc('sawtooth', 96, 520, 0.5, 17), nsrc('bandpass', 2300, 1.4, 0.12, 21), nsrc('bandpass', 520, 1.4, 0.3, 15)] };
       else if (name === 'bohrer') L = { out, vol: 0.26, parts: [osrc('sawtooth', 236, 1500, 0.4, 58), osrc('sawtooth', 241, 1500, 0.3, 0), osrc('sine', 1850, 4000, 0.035, 0), nsrc('bandpass', 2900, 2, 0.16, 58, 'sawtooth'), nsrc('highpass', 5000, 0.5, 0.03, 0)] };
@@ -586,7 +588,84 @@ window.TankAudio = (() => {
     L.out.gain.setTargetAtTime(L.vol * Math.min(1.2, level), t, 0.12);
     L.parts.forEach((p) => { if (p.o) p.o.frequency.setTargetAtTime(p.f0 * k, t, 0.15); if (p.l) p.l.frequency.setTargetAtTime(p.am0 * k, t, 0.15); }); // mehr Gas = höhere Drehzahl
   }
-  function loopsOff() { for (const n in LOOPS) { try { LOOPS[n].out.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch (e) {} } }
+  function loopsOff() { for (const n in LOOPS) { try { LOOPS[n].out.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch (e) {} } for (const k in MV) { try { MV[k].out.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch (e) {} } }
+
+  // ---------- Motoren je Panzertyp ----------
+  // Jeder Panzertyp hat einen eigenen Motor-Platz mit mehreren Varianten: der bisherige Klang ({ old }), neue eigene Motoren aus
+  // einzelnen Zündungen ({ p }: Zündfolge, Rohrton, Abklingen – so blubbert ein V8 anders als ein Zweitakter) und Aufnahmen ({ f }, Schleife aus sounds/neu/).
+  // Welche Variante läuft: def (fest) oder die Auswahl aus dem Klang-Studio (bp_motorpick).
+  const MOTORS = {
+    maus: { de: 'Motor: eure Mäusepanzer', who: 'beim Fahren', def: 0, v: [
+      ['Surren (bisher)', { old: 1 }],
+      ['Zweitakt-Knattern', { p: { fire: 34, pattern: [1, 0.7, 0.95, 0.6, 0.9, 0.75], f0: 240, dec: 0.007, noise: 0.6 }, lp: 3200, vol: 1.8, r0: 0.8, r1: 0.9 }],
+      ['Kleiner Viertakter', { p: { fire: 22, pattern: [1, 0.85, 0.95, 0.8], f0: 150, dec: 0.012, noise: 0.35 }, lp: 1800, vol: 1.8, r0: 0.85, r1: 0.8 }],
+    ] },
+    gegner: { de: 'Motor: Gegner-Panzer', who: 'alle normalen Gegner, wenn sie fahren', def: 0, v: [
+      ['Diesel (bisher)', { old: 1 }],
+      ['Diesel nagelnd', { p: { fire: 30, pattern: [1, 0.9, 0.95, 0.85], f0: 110, dec: 0.012, noise: 0.7 }, lp: 2200, vol: 1.9, r0: 0.85, r1: 0.5 }],
+      ['Schwerer Zwölfzylinder', { p: { fire: 60, pattern: [1, 0.85, 0.95, 0.8, 1, 0.9, 0.8, 0.95, 0.85, 1, 0.8, 0.9], f0: 85, dec: 0.02, noise: 0.35 }, lp: 1000, vol: 1.35, r0: 0.8, r1: 0.5 }],
+    ] },
+    boss: { de: 'Motor: Bosse und Baron Krawall', who: 'jeder Boss im Raum, der Baron in den Szenen', def: 1, v: [
+      ['Schwerer Diesel (bisher)', { old: 1 }],
+      ['V8 blubbernd', { p: { fire: 43, pattern: [1, 0.35, 0.8, 0.9, 0.3, 1, 0.45, 0.75], f0: 75, dec: 0.022, noise: 0.25, jit: 0.07 }, lp: 900, vol: 1.9, r0: 0.82, r1: 0.55 }],
+      ['V8 grollend', { p: { fire: 56, pattern: [1, 0.5, 0.85, 0.6, 1, 0.7, 0.45, 0.9], f0: 95, dec: 0.016, noise: 0.4, jit: 0.05 }, lp: 1400, vol: 1.7, r0: 0.82, r1: 0.6 }],
+      ['Schiffsdiesel', { p: { fire: 11, pattern: [1, 0.8, 0.9, 0.75], f0: 55, dec: 0.05, noise: 0.3 }, lp: 500, vol: 1.7, r0: 0.85, r1: 0.5 }],
+    ] },
+  };
+  for (const k in MOTORS) ((window.TANK_SFX_NEU || {})['motor_' + k] || []).forEach(([f, title, len], n) => MOTORS[k].v.push(['Aufnahme ' + (n + 1) + ' · ' + title, { f, len, vol: 1, r0: 0.9, r1: 0.4 }]));
+  const MOTOR_OF = { maus: 'maus', foes: 'gegner', baron: 'boss', boss: 'boss' }, MOTOR_VOL = { maus: 0.15, foes: 0.15, baron: 0.19, boss: 0.19 }, MOTOR_ROLL = 0.15;
+  const MV = {}, pbufs = {}; let motorPick = {};
+  try { motorPick = JSON.parse(localStorage.getItem('bp_motorpick') || '{}') || {}; } catch (e) { motorPick = {}; }
+  // Schleife aus einzelnen Zündungen: jede ein kurzer, abklingender Stoß im Rohrton plus etwas Rauschen; die Zündfolge gibt den Rhythmus
+  function pulseBuf(o) {
+    const sr = ctx.sampleRate, n = o.pattern.length, per = 1 / o.fire, reps = Math.max(2, Math.round(1.2 / (per * n))), len = Math.floor(sr * per * n * reps), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+    let seed = 7 + n * 31 + Math.round(o.fire); const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const dur = Math.min(0.16, o.dec * 7), N = Math.floor(dur * sr);
+    for (let r = 0; r < reps; r++) for (let i = 0; i < n; i++) {
+      const s0 = Math.floor(((r * n + i) * per + (rnd() - 0.5) * per * (o.jit || 0.04)) * sr), a = o.pattern[i] * (0.88 + rnd() * 0.24), ph = rnd() * 0.5;
+      for (let k = 0; k < N; k++) { const t = k / sr, env = Math.exp(-t / o.dec) * Math.min(1, t / 0.0015); d[(s0 + k + len) % len] += a * env * (Math.sin(2 * Math.PI * o.f0 * t * (1 - t * 2) + ph) + o.noise * (rnd() * 2 - 1) * Math.exp(-t / (o.dec * 0.45))); }
+    }
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i])); for (let i = 0; i < len; i++) d[i] *= 0.9 / (pk || 1);
+    return b;
+  }
+  function motorOld(key, level, pitch) {
+    if (key === 'maus') { if (level > 0 || eng) engineOld(level, pitch); }
+    else if (key === 'demo') { /* Vorschau des bisherigen Klangs läuft über den Platz selbst */ }
+    else if (level > 0 || LOOPS[key]) loopOld(key, level);
+  }
+  function motorKill(key) { const m = MV[key]; if (!m) return; delete MV[key]; try { m.out.gain.setTargetAtTime(0, ctx.currentTime, 0.06); m.src.stop(ctx.currentTime + 0.4); } catch (e) {} }
+  // key: 'maus' (eure Panzer), 'foes' (Gegner), 'boss' (Bosse im Raum), 'baron' (Baron in Szenen und als Zuschauer), 'demo' (Klang-Studio)
+  function motorRun(key, slot, i, level, pitch) {
+    const M = MOTORS[slot], V = (M.v[i] || M.v[M.def])[1];
+    level = isFinite(level) ? Math.max(0, Math.min(1.6, level)) : 0; pitch = isFinite(pitch) ? Math.max(0, Math.min(1, pitch)) : 0;
+    let m = MV[key]; if (m && m.V !== V) { motorKill(key); m = null; }
+    if (V.old || (V.f && !sbuf[V.f])) { if (V.f) loadNeu(V.f); if (m) motorKill(key); return motorOld(key, level, pitch); }
+    motorOld(key, 0, 0);
+    if (!m) {
+      if (level <= 0) return;
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(key === 'maus' || key === 'demo' ? sfxBus : sceneBus());
+      const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6; lp.frequency.value = V.lp || 6000;
+      if (V.f) { src.buffer = sbuf[V.f].b; src.loop = true; src.loopStart = MOTOR_ROLL / 2; src.loopEnd = MOTOR_ROLL / 2 + (V.len || src.buffer.duration - MOTOR_ROLL); }
+      else { const id = slot + i; src.buffer = pbufs[id] || (pbufs[id] = pulseBuf(V.p)); src.loop = true; }
+      src.connect(lp); lp.connect(out); src.start(ctx.currentTime, V.f ? MOTOR_ROLL / 2 : 0);
+      m = MV[key] = { out, src, lp, V };
+    }
+    const t = ctx.currentTime, base = MOTOR_VOL[key] || MOTOR_VOL[slot === 'maus' ? 'maus' : slot === 'boss' ? 'boss' : 'foes'];
+    m.out.gain.setTargetAtTime(Math.min(base * 2.6, base * (V.vol || 1) * (V.gain || 1) * level), t, 0.1);
+    m.src.playbackRate.setTargetAtTime((V.r0 || 0.9) + pitch * (V.r1 || 0.45), t, 0.12);
+    if (!V.f) m.lp.frequency.setTargetAtTime((V.lp || 6000) * (0.8 + pitch * 0.9), t, 0.12);
+  }
+  function motor(key, level, pitch) { const slot = MOTOR_OF[key], M = MOTORS[slot]; let i = motorPick[slot]; if (i === undefined || !M.v[i]) i = M.def; motorRun(key, slot, i, level, pitch); }
+  // Klang-Studio: eine Variante 4 Sekunden lang vorführen (Standgas, Gas geben, ausrollen)
+  let demoT = 0;
+  function motorDemo(slot, i) {
+    clearInterval(demoT); motorKill('demo'); motorOld('maus', 0, 0); ['foes', 'boss'].forEach((k) => { if (LOOPS[k]) loopOld(k, 0); });
+    const M = MOTORS[slot], V = (M.v[i] || M.v[M.def])[1], t0 = performance.now(), okey = slot === 'maus' ? 'maus' : slot === 'boss' ? 'boss' : 'foes';
+    const run = (lv, pt) => { if (V.old) motorOld(okey, slot === 'maus' ? lv * 1.3 : lv, pt); else { if (V.f && !sbuf[V.f]) { loadNeu(V.f); return; } motorRun('demo', slot, i, lv, pt); } };
+    demoT = setInterval(() => { const t = (performance.now() - t0) / 1000;
+      if (t > 4.4) { clearInterval(demoT); if (V.old) motorOld(okey, 0, 0); else motorKill('demo'); return; }
+      const gas = t < 1.2 ? 0 : t < 2.6 ? (t - 1.2) / 1.4 : Math.max(0, 1 - (t - 2.6) / 1.2); run(0.55 + 0.45 * gas, gas); }, 40);
+  }
 
 
   // ---------- Musik: eigene Marsch-Stücke mit Trommel und Flöte ----------
@@ -1450,6 +1529,12 @@ window.TankAudio = (() => {
     get musicOn() { return musicOn; },
     setMuted(m) { muted = m; localStorage.setItem('bp_muted', m ? '1' : '0'); if (master) master.gain.value = m ? 0 : 0.8; },
     get sfxOn() { return sfxOn; },
+    // Motoren je Panzertyp: Plätze und Varianten fürs Klang-Studio, Auswahl je Gerät, 4-Sekunden-Vorführung
+    get motorSlots() { const o = {}; for (const k in MOTORS) o[k] = { de: MOTORS[k].de, who: MOTORS[k].who, def: MOTORS[k].def, names: MOTORS[k].v.map((x) => x[0]) }; return o; },
+    get motorPick() { return Object.assign({}, motorPick); },
+    get motorOn() { return Object.keys(MV).concat(Object.keys(LOOPS).map((k) => 'alt:' + k)); },
+    setMotorPick(slot, i) { if (i === null || i === undefined || i === MOTORS[slot].def) delete motorPick[slot]; else motorPick[slot] = i; localStorage.setItem('bp_motorpick', JSON.stringify(motorPick)); },
+    motorAs(slot, i) { try { if (!ctx) init(); motorDemo(slot, i); } catch (e) { console.warn(e); } },
     // Nachhall im Freien an/aus (Klang-Studio, zum Vergleichen)
     get tail() { return tailOn; }, setTail(on) { tailOn = !!on; localStorage.setItem('bp_tail', on ? '1' : '0'); },
     setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; if (jSend) jSend.gain.value = on ? 0.25 : 0; if (hvBus) hvBus.gain.value = sfxOn || musicOn ? HV_GAIN : 0; },
