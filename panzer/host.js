@@ -418,13 +418,13 @@
   const CHEESE_SVG = '<svg viewBox="0 0 64 52"><path d="M4 34L44 6c10 3 16 12 16 24v16H4z" fill="#ffd34d" stroke="#9a6f16" stroke-width="2.5" stroke-linejoin="round"/><path d="M4 34h56" stroke="#9a6f16" stroke-width="2.5"/><path d="M4 34L44 6c10 3 16 12 16 24z" fill="#ffe680"/><circle cx="20" cy="41" r="3.6" fill="#e0a82a"/><circle cx="40" cy="42" r="2.6" fill="#e0a82a"/><circle cx="50" cy="38" r="1.8" fill="#e0a82a"/><ellipse cx="40" cy="22" rx="4.5" ry="3" fill="#f2c14e"/><ellipse cx="50" cy="28" rx="2.6" ry="1.8" fill="#f2c14e"/></svg>';
   function ultBand(i) {
     const el = $('ultBand');
-    if (i < 0) { el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) el.classList.add('hidden'); }, 420); return; }
+    if (i < 0) { if (el.classList.contains('hidden') || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) el.classList.add('hidden'); }, 260); return; }
     const furs = ['#cfc7cc', '#dcb48e', '#b9a89a', '#f2e6da', '#8d8791', '#e0c3a0'], M = ST.MICE[i] || ST.MICE[0];
     const row = (o) => `<div class="ub-row">${Array.from({ length: 44 }, (_, k) => MOUSE_SVG(furs[(k + o) % furs.length], -((k * 0.13) % 0.4))).join('')}</div>`;
     el.style.setProperty('--pc', pc(i));
     // Band in der Bildmitte – steht der Panzer selbst dort, rückt es nach oben oder unten, damit die Bahn frei bleibt
     const uy = game && game.ultRun ? game.ultRun.y / game.H : 0; el.style.top = uy > 0.3 && uy < 0.7 ? (uy < 0.5 ? '78%' : '24%') : '50%';
-    el.innerHTML = `<div class="ub-rib"><div class="ub-shine"></div>${row(0)}<div class="ub-main"><span class="ub-ch">${CHEESE_SVG}</span><div class="ub-tx"><small>${esc(M.name)} pfeift – alle Freunde kommen!</small><b>MAUSFREUNDE!</b><i>Zielt mit dem rechten Stick</i></div><span class="ub-ch r">${CHEESE_SVG}</span></div>${row(3)}</div>`;
+    el.innerHTML = `<div class="ub-rib"><div class="ub-speed"></div><div class="ub-shine"></div>${row(0)}<div class="ub-main"><span class="ub-ch">${CHEESE_SVG}</span><div class="ub-tx"><small>${esc(M.name)} pfeift – alle Freunde kommen!</small><b>${'MAUSFREUNDE!'.split('').map((ch, k) => `<span style="animation-delay:${(0.2 + k * 0.03).toFixed(2)}s">${ch}</span>`).join('')}</b><i>Zielt mit dem rechten Stick</i></div><span class="ub-ch r">${CHEESE_SVG}</span></div>${row(3)}</div>`;
     el.classList.remove('hidden', 'out', 'go'); void el.offsetWidth; el.classList.add('go');
   }
   // Kapitel-Titel: groß, kinoartig, blendet von selbst aus
@@ -787,8 +787,8 @@
       const cp = S.cp && S.cp.wallet ? S.cp : null;
       S.room = cp ? cp.room : storyCheckpoint(S.room); S.lives = storyLives();
       if (cp) { // zurück auf den Stand vom Rastplatz
-        S.cpLoss = S.players.map((p, i) => ({ up: Math.max(0, shopCount(p.shop) - shopCount(cp.shop[i])), w: cp.wallet[i] || 0 }));
-        S.players.forEach((p, i) => { p.wallet = cp.wallet[i] || 0; p.shop = Object.assign({}, cp.shop[i] || {}); });
+        S.cpLoss = S.players.map((p, i) => ({ up: Math.max(0, shopCount(p.shop) - shopCount(cp.shop[i])), w: p.wallet || 0 }));
+        S.players.forEach((p, i) => { p.wallet = 0; p.shop = Object.assign({}, cp.shop[i] || {}); }); // Käse ist weg, Ausbauten wie am Rastplatz
         S.ult = cp.ult || 0;
       } else S.cpLoss = null;
       S.gain = null; S.gainCarry = null; S.arrived = false;
@@ -929,7 +929,7 @@
     } else if (S.phase === 'fail') {
       h = `<div class="card-ov fail"><h1>${story ? 'Raum gescheitert' : 'Mission gescheitert'}</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> Leben – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
     } else if (S.phase === 'over') {
-      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>${story ? `Zurück zum Rastplatz: <b>Raum ${S.room + 1}</b> – ${esc(ST.ROOMS[S.room].name)}${S.cpLoss ? `<br><span class="cp-loss">Käse und Ausbauten seit dem Rastplatz sind verloren.</span><span class="cp-rows">${S.cpLoss.map((l, i) => S.players[i] ? `<span style="--pc:${pc(i)}">${esc((ST.MICE[i] || {}).name || S.players[i].name)}: 🧀 ${l.w}${l.up ? ` · −${l.up} ${l.up === 1 ? 'Ausbau' : 'Ausbauten'}` : ''}</span>` : '').join('')}</span>` : ''}` : `Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}`}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
+      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>${story ? `Zurück zum Rastplatz: <b>Raum ${S.room + 1}</b> – ${esc(ST.ROOMS[S.room].name)}${S.cpLoss ? `<br><span class="cp-loss">Der Käse ist weg, und alle Ausbauten seit dem Rastplatz auch.</span><span class="cp-rows">${S.cpLoss.map((l, i) => S.players[i] ? `<span style="--pc:${pc(i)}">${esc((ST.MICE[i] || {}).name || S.players[i].name)}: −${l.w} 🧀${l.up ? ` · −${l.up} ${l.up === 1 ? 'Ausbau' : 'Ausbauten'}` : ''}</span>` : '').join('')}</span>` : ''}` : `Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}`}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
     } else if (S.phase === 'victory') {
       const mins = story ? fmtTime(S.storyT) : Math.round((Date.now() - S.campaign.t0) / 60000) + ' Min';
       if (!endMenu.page() || endMenu.page().v !== 1) endMenu.open({ v: 1, title: '', items: () => [{ icon: '🏠', label: 'Hauptmenü', act: () => toMenu() }, { icon: '↺', label: story ? 'Story nochmal' : 'Nochmal spielen', act: () => (story ? startStory(0, null) : startCampaign(0)) }] });
@@ -1027,6 +1027,7 @@
       acc += dt;
       while (acc >= STEP) { game.update(STEP); acc -= STEP; }
       handleEvents(game.events); game.events.length = 0;
+      if (game.ultRun && game.ultRun.hold > 0 && game.ultRun.hold < 0.3) ultBand(-1); // das Band schießt hinaus, kurz bevor die Mäuse loslaufen
     } else { acc = 0; if (game && game.ultRun && !S.paused && S.phase !== 'intro') game.updateUlt(dt); } // die Mausfreunde laufen auch nach dem Sieg zu Ende
     if (game) {
       const aims = [];
@@ -1074,8 +1075,8 @@
     let hudDirty = false;
     for (const ev of evs) {
       switch (ev.e) {
-        case 'shot': A.play(ev.rocket ? 'rocket' : 'shot'); hudDirty = true; break;
-        case 'mg': rumble(ev.p, 0.12, 0.3, 45); A.play('mg'); if (Math.random() < 0.5) setTimeout(() => A.play('casing'), 260 + Math.random() * 120); break;
+        case 'shot': A.gun(ev.k || (ev.rocket ? 'rakete' : 'maus')); hudDirty = true; break;
+        case 'mg': rumble(ev.p, 0.12, 0.3, 45); A.gun('mg'); if (Math.random() < 0.5) setTimeout(() => A.play('casing'), 260 + Math.random() * 120); break;
         case 'mghit': A.play('mghit'); break;
         case 'bomb': A.play('bombdrop'); rumble(ev.p, 0.2, 0.2, 90); break;
         case 'bounce': A.play('bounce'); break;
@@ -1133,7 +1134,7 @@
         case 'guardend': A.play('guardend'); hudDirty = true; break;
         case 'noguard': A.play('empty'); break;
         case 'deflect': A.play('deflect'); rumble(ev.p, 0.2, 0.5, 80); break;
-        case 'lob': A.play('lob'); break;
+        case 'lob': A.gun('moerser'); break;
         case 'empthrow': A.play('empthrow'); hudDirty = true; break;
         case 'shellboom': A.play('shellboom'); if (ev.x != null) rumbleAt(ev.x, ev.y, 7, 0.7, 0.8, 260); else rumbleAll(0.3, 0.5, 200); break;
         case 'emp': A.play('emp'); if (ev.x != null) rumbleAt(ev.x, ev.y, 8, 0.3, 0.9, 260); break;

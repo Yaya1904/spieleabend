@@ -697,6 +697,94 @@ window.TankAudio = (() => {
     const got = playSfx(name, variant);
     if (!got || mode === 'both') playSyn(name);
   }
+  // ---------- Schussklänge je Waffe und Panzertyp ----------
+  // Jeder Platz hat mehrere eigene, kurze Varianten. Welche im Spiel läuft, steht in def (fest) oder kommt aus dem Klang-Studio (bp_gunpick).
+  // Bausteine: zap = zwei verstimmte Sägezähne durch ein mitlaufendes Filter (Blaster), dazu tone() als Stoß und noise() als Knall.
+  function zap(f0, f1, dur, vol, o = {}) {
+    const t0 = ctx.currentTime + (o.at || 0), out = jBus || sfxBus;
+    const f = ctx.createBiquadFilter(); f.type = o.filter || 'bandpass'; f.Q.value = o.q || 7; f.frequency.setValueAtTime(o.ff0 || f0 * 2.1, t0); f.frequency.exponentialRampToValueAtTime(o.ff1 || f1 * 3, t0 + dur * 0.9);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + (o.attack || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    (o.det || [0, 11]).forEach((det) => { const os = ctx.createOscillator(); os.type = o.type || 'sawtooth'; os.detune.value = det * 10; os.frequency.setValueAtTime(f0, t0); if (o.up) { os.frequency.exponentialRampToValueAtTime(o.up, t0 + dur * 0.2); os.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.95); } else os.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.92); os.connect(f); os.start(t0); os.stop(t0 + dur + 0.04); });
+    f.connect(g); g.connect(out);
+  }
+  function playBuf(nm, vol, rate) { const e = sbuf[nm]; if (!e) return false; const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(sfxBus); src.start(ctx.currentTime, e.off); return true; }
+  const rec = (nm, vol, rate, fb) => (v) => { if (!playBuf(nm, vol, (rate || 1) * v)) fb(v); };
+  const blaster = (v) => { zap(1500 * v, 140, 0.2, 0.42, { ff0: 3200 * v, ff1: 420 }); tone(120 * v, 0.16, { to: 38, vol: 0.5 }); noise(0.035, { filter: 'highpass', freq: 2500, vol: 0.14 }); };
+  const blasterTief = (v) => { zap(1050 * v, 100, 0.22, 0.46, { ff0: 2300 * v, ff1: 300, q: 5 }); tone(98 * v, 0.2, { to: 32, vol: 0.58 }); noise(0.04, { filter: 'bandpass', freq: 1500, q: 1.2, vol: 0.16 }); };
+  const GUNS = {
+    maus: { de: 'Mäusepanzer', who: 'eure Panzer', def: 0, v: [
+      ['Blaster (bisher)', blaster],
+      ['Blaster, tiefer und satter', blasterTief],
+      ['Rohr-Plopp', (v) => { tone(430 * v, 0.07, { to: 150, vol: 0.34, type: 'triangle' }); noise(0.05, { filter: 'bandpass', freq: 900 * v, q: 3, vol: 0.3 }); tone(92 * v, 0.14, { to: 40, vol: 0.5 }); }],
+      ['Zisch-Blaster', (v) => { zap(900 * v, 190, 0.17, 0.36, { up: 2300 * v, type: 'square', q: 4, ff0: 3600, ff1: 600 }); noise(0.07, { filter: 'highpass', freq: 4200, vol: 0.1 }); tone(130 * v, 0.12, { to: 46, vol: 0.4 }); }],
+      ['Aufnahme 1', rec('shot_1', 0.75, 1, blaster)], ['Aufnahme 3', rec('shot_3', 0.75, 1, blaster)],
+    ] },
+    doppel: { de: 'Doppelrohr', who: 'eure Panzer mit Doppelrohr', def: 0, v: [
+      ['Doppel-Blaster', (v) => { blaster(v); zap(1750 * v, 170, 0.17, 0.3, { ff0: 3600 * v, ff1: 480, at: 0.05 }); }],
+      ['Doppelt, tief', (v) => { blasterTief(v); zap(1200 * v, 120, 0.18, 0.32, { ff0: 2500 * v, ff1: 340, q: 5, at: 0.055 }); tone(110 * v, 0.14, { to: 40, vol: 0.34, at: 0.055 }); }],
+      ['Zwilling, hell', (v) => { zap(1900 * v, 260, 0.13, 0.34, { ff0: 4000, ff1: 700 }); zap(2400 * v, 320, 0.13, 0.3, { ff0: 4600, ff1: 800, at: 0.045 }); tone(140 * v, 0.14, { to: 50, vol: 0.42 }); }],
+    ] },
+    gross: { de: 'Großer Panzer und Kampfroboter', who: 'eure Panzer ab Ausbau 2', def: 0, v: [
+      ['Kanone', (v) => { tone(84 * v, 0.3, { to: 27, vol: 0.7 }); noise(0.2, { filter: 'lowpass', freq: 1400, to: 160, vol: 0.4 }); tone(520 * v, 0.12, { to: 380, vol: 0.09, type: 'triangle' }); noise(0.03, { filter: 'highpass', freq: 3000, vol: 0.14 }); }],
+      ['Donnerrohr', (v) => { zap(300 * v, 48, 0.28, 0.46, { filter: 'lowpass', q: 2, ff0: 900, ff1: 120 }); tone(70 * v, 0.32, { to: 24, vol: 0.54 }); noise(0.09, { filter: 'bandpass', freq: 700, q: 1, vol: 0.3 }); }],
+      ['Schwerer Blaster', (v) => { zap(900 * v, 80, 0.28, 0.48, { ff0: 2000 * v, ff1: 240, q: 6 }); tone(88 * v, 0.26, { to: 28, vol: 0.62 }); noise(0.05, { filter: 'bandpass', freq: 1200, q: 1, vol: 0.2 }); }],
+    ] },
+    leicht: { de: 'Leichte Gegner', who: 'Rosti, Kiesel, Maulwurf, Mini, Matrjoschka, Schrauber, Lauerer, Wiesel', def: 0, v: [
+      ['Pak', (v) => { noise(0.04, { filter: 'bandpass', freq: 1600 * v, q: 1.5, vol: 0.34 }); tone(260 * v, 0.08, { to: 88, vol: 0.4 }); }],
+      ['Blech-Pak', (v) => { noise(0.035, { filter: 'bandpass', freq: 2100 * v, q: 2, vol: 0.3 }); tone(230 * v, 0.09, { to: 80, vol: 0.4 }); tone(940 * v, 0.07, { to: 620, vol: 0.09, type: 'triangle' }); }],
+      ['Erbsenkanone', (v) => { zap(1800 * v, 480, 0.09, 0.36, { ff0: 3400, ff1: 1000, q: 5 }); tone(190 * v, 0.07, { to: 90, vol: 0.3 }); }],
+      ['Blaster wie die Mäuse', blaster],
+    ] },
+    salve: { de: 'Salven', who: 'Hornisse, Funke', def: 0, v: [
+      ['Schnattern', (v) => { tone(700 * v, 0.05, { to: 300, vol: 0.2, type: 'square' }); noise(0.035, { filter: 'highpass', freq: 3200, vol: 0.2 }); tone(170 * v, 0.06, { to: 80, vol: 0.3 }); }],
+      ['Zwitschern', (v) => { tone(2400 * v, 0.055, { to: 1150, vol: 0.2 }); tone(3200, 0.012, { vol: 0.06, type: 'square' }); tone(180 * v, 0.06, { to: 90, vol: 0.26 }); }],
+      ['Trocken', (v) => { noise(0.035, { filter: 'bandpass', freq: 2200 * v, q: 2, vol: 0.34 }); tone(150 * v, 0.07, { to: 66, vol: 0.4 }); }],
+    ] },
+    schwer: { de: 'Schwere Gegner', who: 'Brummer, Ritter', def: 0, v: [
+      ['Wumms', (v) => { tone(112 * v, 0.25, { to: 30, vol: 0.66 }); noise(0.18, { filter: 'lowpass', freq: 520, vol: 0.4 }); noise(0.03, { filter: 'highpass', freq: 2600, vol: 0.1 }); }],
+      ['Stahlhammer', (v) => { tone(104 * v, 0.22, { to: 32, vol: 0.6 }); tone(310 * v, 0.2, { to: 290, vol: 0.12, type: 'triangle' }); tone(467 * v, 0.14, { vol: 0.06, type: 'triangle' }); noise(0.05, { filter: 'bandpass', freq: 1100, q: 1.5, vol: 0.28 }); }],
+      ['Dampfstoß', (v) => { noise(0.14, { filter: 'lowpass', freq: 300, to: 1700, q: 1.4, vol: 0.36, attack: 0.02 }); tone(96 * v, 0.24, { to: 30, vol: 0.6 }); }],
+    ] },
+    quer: { de: 'Bandenschützen', who: 'Querschläger, Phantom', def: 0, v: [
+      ['Zing', (v) => { tone(2600 * v, 0.12, { to: 900, vol: 0.2, type: 'triangle' }); tone(3900 * v, 0.05, { vol: 0.06 }); tone(150 * v, 0.08, { to: 70, vol: 0.28 }); }],
+      ['Laser', (v) => { zap(2200 * v, 300, 0.14, 0.52, { q: 10, ff0: 4200, ff1: 700 }); tone(140 * v, 0.08, { to: 60, vol: 0.26 }); }],
+      ['Saite', (v) => { tone(1400 * v, 0.16, { vol: 0.2, type: 'triangle' }); tone(2800 * v, 0.07, { vol: 0.07 }); noise(0.015, { filter: 'highpass', freq: 5000, vol: 0.12 }); tone(160 * v, 0.07, { to: 80, vol: 0.24 }); }],
+    ] },
+    kroete: { de: 'Schnappkröte', who: 'spuckt aus dem Wasser', def: 0, v: [
+      ['Blubb-Spuck', (v) => { tone(300 * v, 0.06, { to: 720, vol: 0.44 }); noise(0.09, { filter: 'bandpass', freq: 1200, to: 400, q: 2, vol: 0.38, at: 0.03 }); }],
+      ['Platsch', (v) => { noise(0.11, { filter: 'bandpass', freq: 950 * v, to: 300, q: 1.6, vol: 0.58 }); tone(240 * v, 0.08, { to: 520, vol: 0.32 }); }],
+      ['Quak-Schuss', (v) => { zap(180 * v, 120, 0.1, 0.62, { filter: 'lowpass', q: 4, ff0: 1300, ff1: 500 }); tone(420 * v, 0.05, { to: 820, vol: 0.26, at: 0.05 }); }],
+    ] },
+    boss: { de: 'Bosse', who: 'alle Zwischen- und Endgegner', def: 0, v: [
+      ['Großkaliber', (v) => { tone(72 * v, 0.4, { to: 24, vol: 0.72 }); zap(220 * v, 50, 0.3, 0.4, { filter: 'lowpass', q: 2, ff0: 800, ff1: 140 }); noise(0.16, { filter: 'lowpass', freq: 900, to: 140, vol: 0.34 }); }],
+      ['Orgelrohr', (v) => { zap(110 * v, 62, 0.32, 0.4, { filter: 'lowpass', q: 3, ff0: 1100, ff1: 220, det: [0, 6] }); zap(165 * v, 92, 0.3, 0.3, { filter: 'lowpass', q: 3, ff0: 1300, ff1: 260, det: [0, -7] }); tone(60 * v, 0.34, { to: 26, vol: 0.55 }); }],
+      ['Blech-Donner', (v) => { noise(0.34, { filter: 'lowpass', freq: 1800, to: 80, vol: 0.5 }); tone(66 * v, 0.38, { to: 24, vol: 0.66 }); tone(182 * v, 0.24, { vol: 0.08, type: 'triangle' }); }],
+    ] },
+    rakete: { de: 'Raketenpanzer', who: 'Blitz, Kommandant', def: 0, v: [
+      ['Raketenstart (bisher)', () => fx.rocket()],
+      ['Kurzes Fauchen', (v) => { noise(0.28, { filter: 'bandpass', freq: 420, to: 3000, q: 1.4, vol: 0.34, attack: 0.02 }); tone(120 * v, 0.3, { to: 44, vol: 0.55 }); }],
+      ['Pfeifer', (v) => { tone(700 * v, 0.22, { to: 2600, vol: 0.09, attack: 0.03 }); noise(0.2, { filter: 'highpass', freq: 2600, vol: 0.12, attack: 0.03 }); tone(105 * v, 0.24, { to: 40, vol: 0.5 }); }],
+      ['Aufnahme', rec('rocket_1', 0.5, 1, () => fx.rocket())],
+    ] },
+    moerser: { de: 'Mörser', who: 'Plumpser und die Bomben der Bosse', def: 1, v: [
+      ['Wurf mit fallendem Pfiff (bisher)', () => fx.lob()],
+      ['Rohr-Plopp', (v) => { tone(190 * v, 0.14, { to: 68, vol: 0.55 }); noise(0.1, { filter: 'bandpass', freq: 420 * v, q: 4, vol: 0.4 }); noise(0.05, { filter: 'lowpass', freq: 900, vol: 0.22, at: 0.02 }); tone(840 * v, 0.05, { to: 600, vol: 0.05, type: 'triangle', at: 0.01 }); }],
+      ['Plopp mit steigendem Pfiff', (v) => { tone(180 * v, 0.14, { to: 64, vol: 0.52 }); noise(0.1, { filter: 'bandpass', freq: 400 * v, q: 4, vol: 0.38 }); tone(620 * v, 0.5, { to: 1750, vol: 0.045, attack: 0.08, at: 0.1 }); }],
+      ['Dumpfer Mörser', (v) => { tone(104 * v, 0.3, { to: 34, vol: 0.66 }); noise(0.24, { filter: 'lowpass', freq: 320, vol: 0.4 }); tone(240 * v, 0.2, { vol: 0.05, type: 'square' }); }],
+    ] },
+    mg: { de: 'Helikopter-MG', who: 'euer Helikopter', def: 0, v: [
+      ['MG (bisher)', () => fx.mg()],
+      ['Trocken und tief', (v) => { tone(125 * v, 0.07, { to: 50, vol: 0.44 }); noise(0.05, { filter: 'bandpass', freq: 1800 * v, q: 1.4, vol: 0.3 }); }],
+      ['Hell und schnell', (v) => { tone(240 * v, 0.05, { to: 90, vol: 0.34 }); noise(0.04, { filter: 'bandpass', freq: 3400 * v, q: 1.6, vol: 0.28 }); tone(3600, 0.012, { vol: 0.05, type: 'square' }); }],
+    ] },
+  };
+  let gunPick = {}; const gunAt = {};
+  try { gunPick = JSON.parse(localStorage.getItem('bp_gunpick') || '{}') || {}; } catch (e) { gunPick = {}; }
+  function gun(slot, i) {
+    const G = GUNS[slot] || GUNS.maus, now = ctx.currentTime;
+    if (i === undefined) { if (now - (gunAt[slot] || 0) < 0.03) return; gunAt[slot] = now; i = gunPick[slot] === undefined ? G.def : gunPick[slot]; }
+    (G.v[i] || G.v[G.def])[1](0.94 + Math.random() * 0.12);
+  }
   function makeReverb() { // kleiner Saal: generierte Impulsantwort
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
@@ -1215,6 +1303,12 @@ window.TankAudio = (() => {
     get scoreNames() { return ['intro', 'cliff:berg', 'cliff:sumpf', 'cliff:nacht', 'cliff:fluss', 'cliff:burg', 'outro']; },
     play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
+    // Schussklang eines Waffen-Platzes (maus, doppel, gross, leicht, salve, schwer, quer, kroete, boss, rakete, moerser, mg)
+    gun(slot) { try { if (!ctx) return; gun(slot); } catch (e) {} },
+    gunAs(slot, i) { try { if (!ctx) init(); gun(slot, i); } catch (e) {} },
+    get gunSlots() { const o = {}; for (const k in GUNS) o[k] = { de: GUNS[k].de, who: GUNS[k].who, def: GUNS[k].def, names: GUNS[k].v.map((x) => x[0]) }; return o; },
+    get gunPick() { return gunPick; },
+    setGunPick(slot, i) { if (i === null || i === undefined || i === GUNS[slot].def) delete gunPick[slot]; else gunPick[slot] = i; localStorage.setItem('bp_gunpick', JSON.stringify(gunPick)); },
     playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },
     sfxReady() { return loadSfx(); },
     get sfxSlots() { return SFX; },
