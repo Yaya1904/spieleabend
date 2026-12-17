@@ -1,10 +1,13 @@
-// Blechpanzer – Zwischensequenzen in 3D (Three.js, alles selbst modelliert)
+// Blechpanzer – Zwischensequenzen in 3D (Three.js; Figuren und Fahrzeuge selbst modelliert,
+// Bäume, Büsche, Farne und Felsen aus Quaternius „Stylized Nature MegaKit“, CC0 – siehe models/LIZENZ.md)
 // Wald-Lichtung mit Mama Reh, Rehkitz Pünktchen, Baron Krawall in seinem Panzer und zwei kleinen Mäusen,
 // die alles beobachten und dann in ihre Blechpanzer springen.
 // API: Cut3D.ok · Cut3D.init(canvas) · Cut3D.render('intro'|'outro', t, colors) · Cut3D.still(which, t, w, h, colors) -> Canvas
 (() => {
   const T = window.THREE;
-  const api = { ok: false, init, render, still, warm, overlaps };
+  let wald = null, waldP = null;
+  const HERE = ((document.currentScript && document.currentScript.src) || location.href).replace(/[^/]*$/, '');
+  const api = { ok: false, init, render, still, warm, overlaps, ready: () => (waldP || Promise.resolve(false)), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles } : null) };
   window.Cut3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -263,16 +266,19 @@
     for (let i = 0; i < 500; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 10, fx = Math.cos(a) * r - 1, fz = Math.sin(a) * r * 0.8 + 1; mm.makeTranslation(fx, 0.13 + rnd() * 0.08, fz); if (Math.hypot(fx + 3.3, fz - 2.7) < 1.3 || (fz > 2 && fz < 3.55 && fx > -4.8)) mm.makeScale(0, 0, 0); fl.setMatrixAt(i, mm); fl.setColorAt(i, cc.set([0xffffff, 0xffe15a, 0xff8ab0, 0xb79bff, 0xffb347][i % 5])); }
     scene.add(fl);
     // Bäume
-    const bark = mat(0x5a3d26, 0.95), nearTrees = [], riverTrees = [];
+    const bark = mat(0x5a3d26, 0.95), nearTrees = [], riverTrees = [], backTrees = [], trees = [], stones = [];
+    // Fahrspur des Barons (kommt von links, fährt nach rechts hinten ab): Bäume rücken zur Seite
+    const lane = (x, z) => (x < -7.5 && z > -2.9 && z < 0.9) ? (z > -1 ? 1.6 : -3.6) : (x > 7.5 && z > -5.6 && z < -1.0) ? (z > -3.2 ? -0.1 : -6.4) : z;
     for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 3;
+      const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z0 = Math.sin(a) * r * 0.85 - 3, z = lane(x, z0);
       if (z > 6 && Math.abs(x) < 8) continue; // Blick der Kamera frei lassen
       const h = 2.4 + rnd() * 2.6, tr = new T.Group(); tr.position.set(x, 0, z); scene.add(tr);
       const trunk = mesh(new T.CylinderGeometry(0.12, 0.22, h, 10), bark, tr, 0, h / 2, 0);
       const leafC = new T.Color().setHSL(0.24 + rnd() * 0.08, 0.5, 0.2 + rnd() * 0.1);
       const leaf = new T.MeshStandardMaterial({ color: leafC, roughness: 0.85 });
       for (let k = 0; k < 4; k++) mesh(blob(1, 3, 0.18, rnd() * 10), leaf, tr, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7);
-      trunk.castShadow = true;
+      trunk.castShadow = true; tr.userData = { h, ph: i * 1.7 }; trees.push(tr);
+      if (z < -6.5 && Math.abs(x) < 13) backTrees.push(tr); // verdecken in den Cliffhangern Berge, Burg und Fluss
       if (z > 3 && z < 8 && Math.abs(x) < 5) nearTrees.push(tr); // stehen beim Tanzfest der Kamera im Weg
       if (z > -13.5 && z < -8.5 && Math.abs(x) < 16) riverTrees.push(tr); // stünden im Fluss (Cliffhanger)
     }
@@ -281,10 +287,11 @@
       mesh(new T.CylinderGeometry(0.15, 0.25, h, 8), bark, tr, 0, h / 2, 0);
       const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(0.25 + rnd() * 0.06, 0.45, 0.22), roughness: 0.9 });
       for (let k = 0; k < 2; k++) mesh(blob(1.4, 2, 0.15, rnd() * 10), leaf, tr, (rnd() - 0.5), h + k * 0.8, (rnd() - 0.5), 1.1, 1, 1.1);
+      tr.userData = { h, far: true, ph: i * 2.3 }; trees.push(tr);
       if (z > -13.5 && z < -8.5 && Math.abs(x) < 16) riverTrees.push(tr);
     }
     // Steine, Farne, Pilze
-    for (let i = 0; i < 18; i++) { const a = rnd() * 6.283, r = 5.5 + rnd() * 5; if (Math.sin(a) * r * 0.7 - 1 > 1.4) continue; mesh(blob(0.25 + rnd() * 0.3, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), scene, Math.cos(a) * r, 0.05, Math.sin(a) * r * 0.7 - 1, 1, 0.6, 1); }
+    for (let i = 0; i < 18; i++) { const a = rnd() * 6.283, r = 5.5 + rnd() * 5; if (Math.sin(a) * r * 0.7 - 1 > 1.4) continue; const sr = 0.25 + rnd() * 0.3, st = mesh(blob(sr, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), scene, Math.cos(a) * r, 0.05, Math.sin(a) * r * 0.7 - 1, 1, 0.6, 1); st.userData = { r: sr }; stones.push(st); }
     function mushroom(x, z, s, col) {
       const m = new T.Group(); m.position.set(x, 0, z); m.scale.setScalar(s); scene.add(m);
       mesh(new T.CylinderGeometry(0.07, 0.09, 0.28, 16), mat(0xf3ead8, 0.8), m, 0, 0.14, 0);
@@ -298,7 +305,7 @@
     mesh(blob(0.7, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.5, 0, 1.2, 0.8, 1);
 
     // Figuren
-    world = { nearTrees, riverTrees };
+    world = { nearTrees, riverTrees, backTrees, trees, stones, bush };
     world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
     world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
     world.mice = [makeMouse(0xc9c3c8, 0x2f6dff), makeMouse(0xd8b08a, 0xff4f9a)];
@@ -353,10 +360,75 @@
     world.confetti.castShadow = false; world.confetti.visible = false; scene.add(world.confetti);
     world.party = [0xff4f9a, 0x4fc3ff, 0xffd34d].map((c) => { const l = new T.PointLight(c, 0, 7, 1.4); scene.add(l); return l; });
     buildCliff();
+    if (wald) applyWald(); else loadWald();
     world.dust = Array.from({ length: 40 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,250,220,.9)', 'rgba(255,250,220,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 })); s.scale.setScalar(0.03); s.userData = { x: (rnd() - 0.5) * 8, y: 0.3 + rnd() * 2.5, z: (rnd() - 0.5) * 5, p: rnd() * 6 }; scene.add(s); return s; });
   }
 
   // ---------- Cliffhanger-Kulissen (Kapitelende): Berge, Pumpen, Eulenbaum, Fluss mit Dampfer, Burg ----------
+  // ---------- Wald aus Modellen: eine kleine GLB mit Bäumen, Busch, Farn, Blumen und Felsen ----------
+  // Die selbst gebauten Kugelbäume bleiben stehen, bis die Datei geladen ist (und falls sie fehlt).
+  function loadWald() {
+    if (waldP) return waldP;
+    if (!T.GLTFLoader) { waldP = Promise.resolve(false); return waldP; }
+    waldP = new Promise((res) => {
+      try {
+        new T.GLTFLoader().load(HERE + 'models/wald.glb?v=1', (g) => {
+          const lib = {};
+          g.scene.updateMatrixWorld(true);
+          g.scene.children.slice().forEach((o) => {
+            const bb = new T.Box3().setFromObject(o);
+            o.traverse((m) => {
+              if (!m.isMesh) return;
+              m.castShadow = true; m.receiveShadow = true;
+              const mt = m.material; if (mt.userData.bp) return; mt.userData.bp = 1;
+              mt.roughness = 0.9; mt.metalness = 0; mt.envMapIntensity = 0.6;
+              if (/Lea|Gras|Flow/.test(mt.name)) mt.color.setRGB(1.55, 1.6, 1.35); // Blattwerk aufhellen, es ist sonst sehr dunkel
+            });
+            lib[o.name] = { o, h: bb.max.y - bb.min.y, w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), y0: bb.min.y };
+          });
+          wald = lib; if (world) { applyWald(); try { if (R && R.compileAsync) R.compileAsync(scene, cam).catch(() => {}); } catch (e) {} } // Shader im Hintergrund übersetzen, damit die Szene nicht stockt
+          res(true);
+        }, undefined, () => res(false));
+      } catch (e) { res(false); }
+    });
+    return waldP;
+  }
+  function applyWald() {
+    if (!wald || !world || world.waldOn) return;
+    const need = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_2', 'Pine_4', 'Pine_5', 'Rock_Medium_1', 'Bush_Common_Flowers'];
+    if (need.some((n) => !wald[n])) return;
+    world.waldOn = true;
+    let sd = 11; const rd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; // eigener Zufall: die Szene bleibt, wie sie ist
+    const put = (name, parent, height, ground) => {
+      const t = wald[name], w = new T.Group(), s = height / t.h;
+      w.add(t.o.clone()); w.scale.setScalar(s); w.rotation.y = rd() * 6.283; if (ground) w.position.y = -t.y0 * s - height * 0.04;
+      parent.add(w); return w;
+    };
+    const empty = (g) => g.children.slice().forEach((c) => { g.remove(c); if (c.geometry) c.geometry.dispose(); });
+    const LAUB = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5'], NADEL = ['Pine_2', 'Pine_4', 'Pine_5'];
+    world.trees.forEach((tr, i) => {
+      const d = tr.userData, pine = d.far ? i % 3 !== 0 : i % 5 < 2, nm = d.far ? (pine ? 'Pine_5' : 'CommonTree_5') : (pine ? NADEL : LAUB)[Math.floor(rd() * 3)];
+      empty(tr); put(nm, tr, d.h + (d.far ? 2.4 : 1.7) + rd() * 0.8);
+    });
+    world.stones.forEach((st, i) => {
+      st.visible = false; const g = new T.Group(); g.position.set(st.position.x, 0, st.position.z); scene.add(g);
+      put('Rock_Medium_' + (1 + i % 3), g, st.userData.r * 1.5, true);
+    });
+    empty(world.bush); put('Bush_Common_Flowers', world.bush, 1.25, true).scale.multiply(V(1.25, 1, 1.15));
+    // Unterholz hinter der Lichtung (nicht dort, wo Figuren laufen oder Panzer fahren)
+    const deco = world.deco = new T.Group(); scene.add(deco);
+    const kinds = [['Fern_1', 0.34, 0.5], ['Plant_1_Big', 0.45, 0.8], ['Flower_3_Group', 0.3, 0.42], ['Flower_4_Group', 0.3, 0.42], ['Grass_Wispy_Tall', 0.38, 0.55], ['Bush_Common_Flowers', 0.8, 1.15], ['Fern_1', 0.3, 0.45], ['Mushroom_Common', 0.14, 0.2]];
+    for (let i = 0, n = 0; i < 400 && n < 54; i++) {
+      const x = (rd() - 0.5) * 19, z = -6.7 - rd() * 3.0, k = kinds[n % kinds.length];
+      if (!wald[k[0]] || Math.hypot(x - 5.6, z + 5.4) < 1.7) continue;
+      const g = new T.Group(); g.position.set(x, 0, z); deco.add(g); put(k[0], g, k[1] + rd() * (k[2] - k[1]), true); n++;
+    }
+  }
+  // sanfter Wind: die nahen Bäume wiegen sich ganz leicht
+  function sway(t) {
+    if (!world || !world.waldOn) return;
+    for (const tr of world.trees) { const d = tr.userData; if (d.far) continue; tr.rotation.z = Math.sin(t * 0.9 + d.ph) * 0.011; tr.rotation.x = Math.cos(t * 0.7 + d.ph * 1.3) * 0.008; }
+  }
   function buildCliff() {
     const C = world.cliff = {};
     // Berge mit Schneekappen, weit hinten
@@ -435,6 +507,7 @@
     sky.material.uniforms.top.value.set(M.top); sky.material.uniforms.hor.value.set(M.hor); sky.material.uniforms.sunDir.value.set(...M.dir).normalize();
     mama.root.visible = kitz.root.visible = false; mice.forEach((m) => { m.root.visible = false; }); mtanks.forEach((tk) => { tk.root.visible = false; });
     C[v].visible = true; world.nearTrees.forEach((tr) => { tr.visible = false; });
+    if (v === 'berg' || v === 'burg' || v === 'fluss') world.backTrees.forEach((tr) => { tr.visible = false; }); // Blick auf die Kulisse frei
     scene.environmentIntensity = v === 'nacht' ? 0.06 : v === 'burg' ? 0.15 : v === 'sumpf' ? 0.2 : 0.35; R.toneMappingExposure = v === 'nacht' ? 0.85 : 1.05;
     if (v === 'berg') {
       C.snow.visible = true; const mm = new T.Matrix4(), one = V(1, 1, 1), q = new T.Quaternion();
@@ -511,7 +584,7 @@
     world.puffs.forEach((p) => { p.material.opacity = 0; }); world.stars.forEach((s) => { s.visible = false; }); world.tears.forEach((s) => { s.visible = false; });
     world.birds.forEach((b) => { b.visible = false; }); world.mud.visible = false; world.berries.visible = false; world.kitz.band.visible = false;
     world.hosp.visible = world.bed.visible = false; world.hearts.forEach((h) => { h.visible = false; }); world.confetti.visible = false; world.party.forEach((l) => { l.intensity = 0; });
-    world.mice.forEach((m) => m.root.scale.setScalar(1)); world.nearTrees.forEach((tr) => { tr.visible = true; }); world.riverTrees.forEach((tr) => { tr.visible = true; });
+    world.mice.forEach((m) => m.root.scale.setScalar(1)); world.nearTrees.forEach((tr) => { tr.visible = true; }); world.riverTrees.forEach((tr) => { tr.visible = true; }); world.backTrees.forEach((tr) => { tr.visible = true; });
     const C = world.cliff; ['berg', 'sumpf', 'nacht', 'fluss', 'burg'].forEach((k) => { C[k].visible = false; }); C.snow.visible = C.moon.visible = false; world.mtanks.forEach((tk) => { tk.root.visible = true; }); world.dust.forEach((d) => { d.visible = true; }); world.kitz.root.visible = world.mama.root.visible = world.btank.root.visible = true; world.kitz.body.rotation.z = world.mama.body.rotation.z = 0; world.mice.forEach((m) => { m.root.visible = true; m.root.rotation.set(0, 0, 0); m.body.scale.setScalar(1); });
   }
   function setLight(evening) {
@@ -687,13 +760,18 @@
   }
 
   function resetBaron() { const { btank, baron } = world; if (baron.g.parent !== btank.tur) { scene.remove(baron.g); btank.tur.add(baron.g); } baron.g.position.set(-0.12, 0.06, 0); baron.g.scale.setScalar(0.55); baron.g.rotation.set(0, 0, 0); btank.root.rotation.z = 0; }
+  function pose(which, t, v) {
+    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
+    if (world.deco) world.deco.visible = which !== 'cliff';
+    sway(t);
+  }
   function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
   function render(which, t, colors, v) {
     if (!R) return;
     const w = cvs.clientWidth || innerWidth || 1280, h = cvs.clientHeight || innerHeight || 720;
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(w, h);
     tint(colors);
-    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
+    pose(which, t, v);
     R.render(scene, cam);
   }
   // Vorwärmen im Menü: Shader übersetzen und einmal in voller Größe zeichnen, damit der Start der Szene nicht hängt
@@ -706,7 +784,7 @@
   // Für das Szenen-Studio: welche Figuren stecken ineinander? (Hüllquader, leicht verkleinert)
   function overlaps(which, t, v) {
     if (!R) return [];
-    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
+    pose(which, t, v);
     scene.updateMatrixWorld(true);
     const { mice, mtanks, btank, mama, kitz } = world, out = [];
     const box = (o, sh) => { const b = new T.Box3().setFromObject(o); b.expandByScalar(-(sh || 0.012)); return b; };
@@ -724,7 +802,7 @@
   function still(which, t, w, h, colors, v) {
     if (!R) return null;
     R.setPixelRatio(1); size(w, h); tint(colors);
-    if (which === 'outro') outro(t); else if (which === 'cliff') { resetBaron(); cliff(t, v); } else { resetBaron(); intro(t); }
+    pose(which, t, v);
     R.render(scene, cam);
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(R.domElement, 0, 0, w, h);
     sizeKey = ''; return c;

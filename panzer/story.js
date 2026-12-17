@@ -827,5 +827,23 @@
     if (t > 3.6 && t < 6.2) bubble(c, bx, gy - s * 1.9, 'Hahaha!', W);
     const b = beatAt(CLIFF[v], t); caption(c, W, H, b.cap, t - b.t);
   }
-  window.TANK_STORY = { COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 60, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  // Geräusche und Controller-Rumpeln zu den Zwischensequenzen – ein Zeitplan für Spiel und Szenen-Studio.
+  // t = Szenenzeit nach diesem Schritt, dt = Länge des Schritts; play(name) spielt einen Klang, rumble(stark, schwach, ms) ist optional.
+  function cutSound(which, v, t, dt, play, rumble) {
+    const at = (x) => t >= x && t - dt < x, every = (a, b, step) => t > a && t < b && Math.floor(t / step) !== Math.floor((t - dt) / step), rb = rumble || (() => {});
+    if (which === 'intro') {
+      if (at(21.5)) play('summon'); if (at(30.22)) { play('shot'); rb(0.9, 0.9, 200); } if (at(30.58)) { play('mboom'); rb(1, 1, 600); }
+      if (every(21.5, 25.6, 0.2)) { const q = (t - 21.5) / 4.1; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
+      if (at(48.5) || at(49.0)) rb(0.1, 0.4, 70); if (at(49.6) || at(50.1)) rb(0.35, 0.2, 110); if (at(52.4)) rb(0.1, 0.5, 900); if (at(53.4)) rb(0.5, 0.4, 500);
+      if (every(46.6, 48.7, 0.11)) play('patter'); // Mäusefüßchen
+      if (at(48.5) || at(49.0)) play('clunk'); if (at(49.0) || at(49.5) || at(49.85) || at(50.35)) play('squeak');
+      if (at(52.4)) play('drillon'); if (at(53.4)) play('respawn');
+    } else if (which === 'cliff') {
+      if (at(0.2)) play('summon'); if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210);
+      if (at(6.2)) { rb(0.6, 0.5, 400); play(v === 'nacht' ? 'hoot' : v === 'sumpf' ? 'croak' : v === 'burg' ? 'thunder' : v === 'berg' ? 'avwarn' : 'splash'); }
+    } else {
+      if (at(16)) play('won'); if (at(22)) play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); }
+    }
+  }
+  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 60, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

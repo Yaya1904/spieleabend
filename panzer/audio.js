@@ -508,11 +508,12 @@ window.TankAudio = (() => {
       .then(decode).then((b) => { sbuf[nm] = { b, off: leadIn(b) }; }).catch(() => {})));
     return sfxP;
   }
-  function playSfx(name) { // true = Aufnahme gespielt
+  function playSfx(name, variant) { // true = Aufnahme gespielt
     const d = SFX[name]; if (!d || !d.f) return false;
     const ok = d.f.filter((n) => sbuf[n]); if (!ok.length) return false;
     let nm = ok[Math.floor(Math.random() * ok.length)];
     if (ok.length > 1 && nm === d.last) nm = ok[(ok.indexOf(nm) + 1) % ok.length]; // nie zweimal dieselbe Variante
+    if (variant && sbuf[variant]) nm = variant;
     d.last = nm;
     const e = sbuf[nm], src = ctx.createBufferSource(), g = ctx.createGain(), r = d.rate || [0.96, 1.04];
     src.buffer = e.b; src.playbackRate.value = r[0] + Math.random() * (r[1] - r[0]);
@@ -521,6 +522,15 @@ window.TankAudio = (() => {
     if (d.wet && rev) { const w = ctx.createGain(); w.gain.value = d.wet; g.connect(w); w.connect(rev); }
     src.start(ctx.currentTime, e.off);
     return true;
+  }
+  // Aufnahmen an/aus (Optionen) und Auswahl je Platz aus dem Klang-Studio: 'syn' = bisheriger Klang, 'rec' = nur Aufnahme, 'both' = beides
+  let recOn = localStorage.getItem('bp_rec') !== '0', sfxPick = {};
+  try { sfxPick = JSON.parse(localStorage.getItem('bp_sfxpick') || '{}') || {}; } catch (e) { sfxPick = {}; }
+  function playSyn(name) { if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); }
+  function playMode(name, mode, variant) {
+    if (mode === 'syn' || !SFX[name]) { playSyn(name); return; }
+    const got = playSfx(name, variant);
+    if (!got || mode === 'both' || (mode === 'auto' && SFX[name].also)) playSyn(name);
   }
   function makeReverb() { // kleiner Saal: generierte Impulsantwort
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -844,7 +854,16 @@ window.TankAudio = (() => {
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },
-    play(name) { try { if (!ctx) return; if (playSfx(name) && !SFX[name].also) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
+    play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
+    // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
+    playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },
+    sfxReady() { return loadSfx(); },
+    get sfxSlots() { return SFX; },
+    get fxNames() { return Object.keys(fx); },
+    get recOn() { return recOn; },
+    setRec(on) { recOn = on; localStorage.setItem('bp_rec', on ? '1' : '0'); },
+    get sfxPick() { return sfxPick; },
+    setPick(name, mode) { if (mode) sfxPick[name] = mode; else delete sfxPick[name]; localStorage.setItem('bp_sfxpick', JSON.stringify(sfxPick)); },
     get ready() { return loaded; },
     testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
     get muted() { return muted; },

@@ -222,6 +222,7 @@
       { icon: '🎯', label: 'Eigenbeschuss', hide: () => inGame, val: () => onOff(S.ff), change: () => { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }, info: () => '<h2>Eigenbeschuss</h2><p>Wenn an, können eigene Abpraller und der Partner euch treffen.</p>' },
       { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
       { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
+      { icon: '🔊', label: 'Geräusche', val: () => A.recOn ? 'Aufnahmen' : 'Klassisch', change: () => { A.setRec(!A.recOn); setTimeout(() => A.play('shot'), 120); setTimeout(() => A.play('boom'), 520); }, info: () => '<h2>Geräusche</h2><p><b>Aufnahmen:</b> Schüsse, Einschläge, Explosionen und Menü-Klicks kommen aus aufgenommenen Geräuschen.<br><b>Klassisch:</b> die bisherigen, selbst erzeugten Klänge.</p><p class="muted">Beim Umschalten hört ihr zum Vergleich einen Schuss und eine Explosion.</p>' },
       { icon: '📳', label: 'Vibration', val: () => ['Aus', 'Sanft', 'Normal', 'Stark'][S.rumble], change: (d) => { S.rumble = (S.rumble + (d < 0 ? 3 : 1)) % 4; localStorage.setItem('bp_rumble', S.rumble); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 220)); }, info: () => '<h2>Vibration</h2><p>Der Controller rumpelt bei Schüssen, Treffern, Explosionen, beim Fahren und in besonderen Story-Momenten.</p><p class="muted">Klappt am PC und Mac in Chrome oder Edge. Das iPad kann im Browser leider nicht vibrieren.</p>' },
       { icon: '🗣️', label: 'Brabbel-Stimmen', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Brabbel-Stimmen</h2><p>Figuren und Erzähler brabbeln in ihrer eigenen Fantasiesprache, der Text steht dazu im Bild.</p>' },
       { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
@@ -256,7 +257,10 @@
   }
   function drawInfoArt(cv) { // kleines Standbild aus der Story
     const c = cv.getContext('2d');
-    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) { try { const s = Cut3D.still('intro', 42.2, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); } }
+    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) {
+      if (!Cut3D.wald && !cv.dataset.again) { cv.dataset.again = '1'; Cut3D.ready().then((ok) => { if (ok && cv.isConnected) drawInfoArt(cv); }); } // Wald-Modelle noch unterwegs: danach neu zeichnen
+      try { const s = Cut3D.still('intro', 42.2, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); }
+    }
     try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
   }
@@ -435,16 +439,7 @@
       if (S.cut3d) $('cutCap').innerHTML = b.cap === 'ENDE' ? '<div class="cc-end">Ende</div>' : b.cap ? `<div class="cc-tx ${b.say === 'baron' ? 'baron' : ''}">${esc(b.cap)}</div>` : '';
     }
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
-    if (S.cutWhich === 'intro') { // Geräusche zur Szene
-      const at = (t) => S.cutT >= t && S.cutT - dt < t;
-      if (at(21.5)) A.play('summon'); if (at(30.22)) { A.play('shot'); rumbleAll(0.9, 0.9, 200); } if (at(30.58)) { A.play('mboom'); rumbleAll(1, 1, 600); }
-      if (S.cutT > 21.5 && S.cutT < 25.6 && Math.floor(S.cutT / 0.2) !== Math.floor((S.cutT - dt) / 0.2)) { const q = (S.cutT - 21.5) / 4.1; rumbleAll(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
-      if (at(48.5) || at(49.0)) rumbleAll(0.1, 0.4, 70); if (at(49.6) || at(50.1)) rumbleAll(0.35, 0.2, 110); if (at(52.4)) rumbleAll(0.1, 0.5, 900); if (at(53.4)) rumbleAll(0.5, 0.4, 500);
-      if (S.cutT > 46.6 && S.cutT < 48.7 && Math.floor(S.cutT / 0.11) !== Math.floor((S.cutT - dt) / 0.11)) A.play('patter'); // Mäusefüßchen
-      if (at(48.5) || at(49.0)) A.play('clunk'); if (at(49.0) || at(49.5) || at(49.85) || at(50.35)) A.play('squeak');
-      if (at(52.4)) A.play('drillon'); if (at(53.4)) A.play('respawn');
-    } else if (cl) { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(0.2)) A.play('summon'); if (S.cutT < 3.4 && Math.floor(S.cutT / 0.2) !== Math.floor((S.cutT - dt) / 0.2)) rumbleAll(0.3, 0.1, 210); if (at(6.2)) rumbleAll(0.6, 0.5, 400); if (at(6.2)) A.play(S.cutVar === 'nacht' ? 'hoot' : S.cutVar === 'sumpf' ? 'croak' : S.cutVar === 'burg' ? 'thunder' : S.cutVar === 'berg' ? 'avwarn' : 'splash');
-    } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { A.play('firework'); rumbleAll(0.3, 0.6, 180); } }
+    ST.cutSound(S.cutWhich, S.cutVar, S.cutT, dt, (n) => A.play(n), rumbleAll); // Geräusche und Rumpeln zur Szene (Zeitplan in story.js, auch fürs Szenen-Studio)
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
