@@ -446,6 +446,76 @@
       }
       c.restore();
     }
+    // Verstecke (Wiesengras, Gemüsebeet): kleine Kacheln mit Überstand, einmal gemalt und dann nur noch gestempelt
+    coverTile(kind, v, gone) {
+      const ts = Math.round(this.ts), key = kind + v + (gone ? 'x' : '') + '_' + ts; this.coverCache = this.coverCache || {};
+      if (this.coverCache[key]) return this.coverCache[key];
+      const pad = Math.ceil(ts * 0.16), cv = document.createElement('canvas'); cv.width = cv.height = ts + pad * 2;
+      const c = cv.getContext('2d'); c.translate(pad, pad);
+      let seed = (kind.charCodeAt(0) * 131 + v * 977 + (gone ? 7 : 0)) >>> 0; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      if (kind === 'gras') {
+        if (!gone) {
+          c.fillStyle = '#2c6a2b'; rrect(c, -pad * 0.5, -pad * 0.5, ts + pad, ts + pad, ts * 0.22); c.fill();
+          const greens = ['#3f8f3a', '#58a845', '#2e7030', '#76bd52', '#4a9a3e', '#8fd063'];
+          c.lineCap = 'round';
+          for (let i = 0; i < 90; i++) { // Halme, von hinten nach vorn
+            const x = R() * (ts + pad) - pad * 0.5, y = (i / 90) * (ts + pad) - pad * 0.3, len = ts * (0.16 + R() * 0.16), lean = (R() - 0.5) * ts * 0.14;
+            c.strokeStyle = greens[(R() * greens.length) | 0]; c.lineWidth = Math.max(1, ts * (0.02 + R() * 0.02));
+            c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + lean * 0.3, y - len * 0.6, x + lean, y - len); c.stroke();
+          }
+          for (let i = 0; i < 4; i++) { const x = R() * ts, y = R() * ts; c.fillStyle = i % 2 ? '#fff6c9' : '#ffffff'; c.beginPath(); c.arc(x, y, ts * 0.028, 0, TAU); c.fill(); c.fillStyle = '#f2b632'; c.beginPath(); c.arc(x, y, ts * 0.012, 0, TAU); c.fill(); }
+        } else { // platt gewalzt: Erde, Kettenabdrücke, ein paar geknickte Halme
+          c.fillStyle = '#6f5334'; rrect(c, -pad * 0.35, -pad * 0.35, ts + pad * 0.7, ts + pad * 0.7, ts * 0.2); c.fill();
+          for (let i = 0; i < 26; i++) { c.fillStyle = i % 3 ? 'rgba(60,42,24,.5)' : 'rgba(140,110,74,.5)'; c.beginPath(); c.ellipse(R() * ts, R() * ts, ts * (0.03 + R() * 0.05), ts * 0.025, R() * 3, 0, TAU); c.fill(); }
+          c.lineCap = 'round';
+          for (let i = 0; i < 16; i++) { const x = R() * ts, y = R() * ts, a = R() * TAU; c.strokeStyle = i % 2 ? '#7f9a48' : '#a3ae5c'; c.lineWidth = Math.max(1, ts * 0.025); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * ts * 0.13, y + Math.sin(a) * ts * 0.06); c.stroke(); }
+        }
+      } else { // Gemüsebeet: v 0/1 = Möhren, 2/3 = Tomaten
+        c.fillStyle = gone ? '#58391f' : '#5f3f25'; c.fillRect(0, 0, ts, ts);
+        for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(40,24,12,.35)'; c.fillRect(0, ts * (0.1 + i * 0.25), ts, ts * 0.05); } // Furchen
+        for (let i = 0; i < 18; i++) { c.fillStyle = i % 2 ? 'rgba(120,88,56,.5)' : 'rgba(40,26,14,.4)'; c.beginPath(); c.arc(R() * ts, R() * ts, ts * (0.012 + R() * 0.02), 0, TAU); c.fill(); }
+        const carrot = v < 2;
+        if (!gone) {
+          for (let k = 0; k < 4; k++) {
+            const x = ts * (0.25 + (k % 2) * 0.5) + (R() - 0.5) * ts * 0.08, y = ts * (0.27 + ((k / 2) | 0) * 0.5) + (R() - 0.5) * ts * 0.06;
+            if (carrot) { // Möhrenkraut: gefiederte Büschel, darunter schaut es orange hervor
+              c.fillStyle = '#e8862a'; c.beginPath(); c.arc(x, y + ts * 0.03, ts * 0.055, 0, TAU); c.fill(); c.fillStyle = '#f3a54a'; c.beginPath(); c.arc(x - ts * 0.015, y + ts * 0.015, ts * 0.02, 0, TAU); c.fill();
+              c.lineCap = 'round';
+              for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.42 + (R() - 0.5) * 0.2, len = ts * (0.13 + R() * 0.07); c.strokeStyle = i % 2 ? '#4fa63f' : '#6cc04f'; c.lineWidth = Math.max(1, ts * 0.03); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); c.stroke(); }
+            } else { // Tomatenstaude am Stab mit roten Früchten
+              c.fillStyle = '#2f7a35'; c.beginPath(); c.arc(x, y, ts * 0.15, 0, TAU); c.fill();
+              c.fillStyle = '#48a04a'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(x + (R() - 0.5) * ts * 0.2, y + (R() - 0.5) * ts * 0.2, ts * 0.06, 0, TAU); c.fill(); }
+              c.fillStyle = '#c9a36a'; c.fillRect(x - ts * 0.012, y - ts * 0.17, ts * 0.024, ts * 0.2);
+              for (let i = 0; i < 3; i++) { const fx = x + Math.cos(i * 2.2 + k) * ts * 0.09, fy = y + Math.sin(i * 2.2 + k) * ts * 0.09; c.fillStyle = '#d8322b'; c.beginPath(); c.arc(fx, fy, ts * 0.042, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(fx - ts * 0.012, fy - ts * 0.014, ts * 0.012, 0, TAU); c.fill(); }
+            }
+          }
+        } else { // zerquetscht: Kettenspur, Matsch in Orange oder Rot, plattes Grün
+          c.fillStyle = 'rgba(30,18,8,.35)'; c.fillRect(0, ts * 0.12, ts, ts * 0.2); c.fillRect(0, ts * 0.68, ts, ts * 0.2);
+          for (let i = 0; i < 9; i++) { c.fillStyle = carrot ? (i % 2 ? '#e8862a' : '#c96a1c') : (i % 2 ? '#d8322b' : '#a82520'); c.beginPath(); c.ellipse(R() * ts, R() * ts, ts * (0.03 + R() * 0.04), ts * 0.022, R() * 3, 0, TAU); c.fill(); }
+          c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const x = R() * ts, y = R() * ts, a = R() * TAU; c.strokeStyle = '#4f8a3c'; c.lineWidth = Math.max(1, ts * 0.03); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * ts * 0.1, y + Math.sin(a) * ts * 0.05); c.stroke(); }
+        }
+      }
+      cv.pad = pad; this.coverCache[key] = cv; return cv;
+    }
+    drawCovers(c, G) {
+      const ts = this.ts;
+      for (const pass of [1, 0]) for (const [i, cv] of G.cover) { // erst Plattgewalztes, dann das, was noch steht (überlappt die Ränder)
+        if ((cv.gone ? 1 : 0) !== pass) continue;
+        const x = i % W, y = (i / W) | 0, im = this.coverTile(cv.kind, cv.kind === 'beet' ? (y % 2) * 2 + (x % 2) : (x * 3 + y * 5) % 4, cv.gone);
+        c.drawImage(im, Math.round(x * ts) - im.pad, Math.round(y * ts) - im.pad);
+      }
+      // Holzrahmen um das Beet
+      c.save(); c.lineCap = 'square';
+      for (const [i, cv] of G.cover) {
+        if (cv.kind !== 'beet') continue; const x = i % W, y = (i / W) | 0;
+        for (const [dx, dy, x0, y0, x1, y1] of [[0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1]]) {
+          const nb = G.cover.get((y + dy) * W + x + dx); if (nb && nb.kind === 'beet') continue;
+          c.strokeStyle = '#3d2a17'; c.lineWidth = ts * 0.12; c.beginPath(); c.moveTo((x + x0) * ts, (y + y0) * ts); c.lineTo((x + x1) * ts, (y + y1) * ts); c.stroke();
+          c.strokeStyle = '#9a6f3f'; c.lineWidth = ts * 0.07; c.beginPath(); c.moveTo((x + x0) * ts, (y + y0) * ts); c.lineTo((x + x1) * ts, (y + y1) * ts); c.stroke();
+        }
+      }
+      c.restore();
+    }
     // Bodenplatten, offene Tür, Zielflagge
     drawFloorFx(c) {
       const ts = this.ts, G = this.game, t = this.time;
@@ -458,6 +528,7 @@
         c.fillStyle = g; rrect(c, x * ts + ts * 0.14, y * ts + ts * (on ? 0.17 : 0.12), ts * 0.72, ts * 0.72, ts * 0.1); c.fill();
         if (!on && !solved) { c.globalAlpha = 0.4 + 0.3 * Math.sin(t * 3); c.strokeStyle = '#ffd34d'; c.lineWidth = ts * 0.04; rrect(c, x * ts + ts * 0.1, y * ts + ts * 0.1, ts * 0.8, ts * 0.8, ts * 0.12); c.stroke(); c.globalAlpha = 1; }
       }
+      if (G.cover && G.cover.size) this.drawCovers(c, G);
       if (G.doorsOpen) for (const i of G.doors) { // offene Tür: Durchgang mit leuchtenden Pfeilen nach außen
         const x = i % W, y = (i / W) | 0, dx = x === 0 ? -1 : x === W - 1 ? 1 : 0, dy = y === 0 ? -1 : y === H - 1 ? 1 : 0;
         const g = c.createLinearGradient((x + 0.5 - dx * 0.5) * ts, (y + 0.5 - dy * 0.5) * ts, (x + 0.5 + dx * 0.5) * ts, (y + 0.5 + dy * 0.5) * ts);
@@ -1146,6 +1217,15 @@
             break;
           case 'wrong':
             this.burst(ev.x, ev.y, 16, { colors: ['#ff3030', '#ff8080'], speed: 3, life: 0.5, size: 0.08 });
+            break;
+          case 'uncover':
+            if (ev.kind === 'gras') this.burst(ev.x, ev.y, 12, { colors: ['#58a845', '#3f8f3a', '#8fd063', '#6f5334'], speed: 2.2, life: 0.6, size: 0.07, kind: 'chunk' });
+            else this.burst(ev.x, ev.y, 12, { colors: ['#e8862a', '#d8322b', '#4fa63f', '#5f3f25'], speed: 2.4, life: 0.65, size: 0.07, kind: 'chunk' });
+            if (ev.plate) { this.burst(ev.x, ev.y, 26, { colors: ['#ffffff', '#fff2a0', '#ffd34d'], speed: 3.2, life: 0.9, size: 0.06 }); this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.5, t: 0, size: 1.1, kind: 'ring', color: '#ffd34d', drag: 0, grow: 0 }); }
+            break;
+          case 'coverhint': // es blitzt gelb unter dem Grün
+            for (let i = 0; i < 7; i++) this.parts.push({ x: ev.x + (Math.random() - 0.5) * 0.5, y: ev.y + (Math.random() - 0.5) * 0.5, vx: 0, vy: -0.5 - Math.random() * 0.5, life: 0.9 + Math.random() * 0.5, t: 0, size: 0.045, color: i % 2 ? '#fff2a0' : '#ffd34d', drag: 0.5, grow: 0, kind: 'dot' });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.6, t: 0, size: 0.6, kind: 'ring', color: '#ffe27a', drag: 0, grow: 0 });
             break;
           case 'solved':
             this.burst(ev.x, ev.y, 60, { colors: ['#ffffff', '#fff2a0', '#7ee0a0', '#9fe8ff'], speed: 5, life: 1.1, size: 0.08 });
