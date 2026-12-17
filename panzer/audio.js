@@ -345,6 +345,18 @@ window.TankAudio = (() => {
       for (let i = 0; i < 92; i++) { const at = i * 0.036 + Math.random() * 0.02, k = Math.sin(Math.min(1, at / 3.4) * Math.PI); noise(0.022, { filter: 'bandpass', freq: 2400 + Math.random() * 1600, q: 2, vol: 0.025 + 0.05 * k, at }); }
       noise(3.2, { filter: 'lowpass', freq: 240, vol: 0.1, attack: 0.6 });
       for (let i = 0; i < 9; i++) setTimeout(() => fx.squeak(), 150 + i * 330 + Math.random() * 150); },
+    // Bienennest platzt: dumpfes Knacken und Schmatzen; danach summt der Schwarm fünf Sekunden lang wütend
+    hive() { noise(0.12, { filter: 'bandpass', freq: 900, q: 1.2, vol: 0.3 }); tone(210, 0.18, { to: 70, vol: 0.3 }); noise(0.3, { filter: 'lowpass', freq: 500, to: 160, vol: 0.2, at: 0.05 }); },
+    bees() {
+      const t0 = ctx.currentTime, dur = 5, out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(0.2, t0 + 0.25); out.gain.setValueAtTime(0.2, t0 + dur - 1.2); out.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.7; bp.connect(out); out.connect(sfxBus);
+      [0, 1, 2, 3, 4].forEach((i) => { // fünf Bienen, jede mit eigenem Flügelschlag (um 200–260 Hz), der ständig schwankt
+        const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), l2 = ctx.createOscillator(), l2g = ctx.createGain(), am = ctx.createOscillator(), ag = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.value = 205 + i * 13; l.frequency.value = 5.3 + i * 1.9; lg.gain.value = 16 + i * 3; l.connect(lg); lg.connect(o.frequency); l2.frequency.value = 0.6 + i * 0.23; l2g.gain.value = 22; l2.connect(l2g); l2g.connect(o.frequency);
+        g.gain.value = 0.5; am.frequency.value = 0.9 + i * 0.37; ag.gain.value = 0.4; am.connect(ag); ag.connect(g.gain); o.connect(g); g.connect(bp);
+        [o, l, l2, am].forEach((n) => { n.start(t0); n.stop(t0 + dur + 0.05); });
+      });
+    },
     // Gewehrschuss im Intro (Ersatz, falls die Aufnahme fehlt): harter Knall, tiefer Stoß, zwei Echos vom Waldrand
     schuss() { noise(0.09, { filter: 'highpass', freq: 1800, vol: 0.55 }); noise(0.5, { filter: 'lowpass', freq: 900, to: 180, vol: 0.5 }); tone(140, 0.3, { to: 38, vol: 0.7 }); [0.24, 0.52].forEach((d, k) => setTimeout(() => { try { noise(0.4, { filter: 'bandpass', freq: 700 - k * 250, q: 0.8, vol: 0.16 - k * 0.07 }); } catch (e) {} }, d * 1000)); },
     poof() { noise(0.25, { filter: 'bandpass', freq: 1200, to: 2600, vol: 0.12 }); tone(900, 0.12, { to: 1500, type: 'sine', vol: 0.06 }); },
@@ -594,13 +606,14 @@ window.TankAudio = (() => {
   // Jeder Panzertyp hat einen eigenen Motor-Platz mit mehreren Varianten: der bisherige Klang ({ old }), neue eigene Motoren aus
   // einzelnen Zündungen ({ p }: Zündfolge, Rohrton, Abklingen – so blubbert ein V8 anders als ein Zweitakter) und Aufnahmen ({ f }, Schleife aus sounds/neu/).
   // Welche Variante läuft: def (fest) oder die Auswahl aus dem Klang-Studio (bp_motorpick).
+  // Yanniks Wahl vom 17.12., 22:50: Mäusepanzer = Kleiner Viertakter, Gegner = Diesel nagelnd, Bosse = V8 blubbernd.
   const MOTORS = {
-    maus: { de: 'Motor: eure Mäusepanzer', who: 'beim Fahren', def: 0, v: [
+    maus: { de: 'Motor: eure Mäusepanzer', who: 'beim Fahren', def: 2, v: [
       ['Surren (bisher)', { old: 1 }],
       ['Zweitakt-Knattern', { p: { fire: 34, pattern: [1, 0.7, 0.95, 0.6, 0.9, 0.75], f0: 240, dec: 0.007, noise: 0.6 }, lp: 3200, vol: 1.8, r0: 0.8, r1: 0.9 }],
       ['Kleiner Viertakter', { p: { fire: 22, pattern: [1, 0.85, 0.95, 0.8], f0: 150, dec: 0.012, noise: 0.35 }, lp: 1800, vol: 1.8, r0: 0.85, r1: 0.8 }],
     ] },
-    gegner: { de: 'Motor: Gegner-Panzer', who: 'alle normalen Gegner, wenn sie fahren', def: 0, v: [
+    gegner: { de: 'Motor: Gegner-Panzer', who: 'alle normalen Gegner, wenn sie fahren', def: 1, v: [
       ['Diesel (bisher)', { old: 1 }],
       ['Diesel nagelnd', { p: { fire: 30, pattern: [1, 0.9, 0.95, 0.85], f0: 110, dec: 0.012, noise: 0.7 }, lp: 2200, vol: 1.9, r0: 0.85, r1: 0.5 }],
       ['Schwerer Zwölfzylinder', { p: { fire: 60, pattern: [1, 0.85, 0.95, 0.8, 1, 0.9, 0.8, 0.95, 0.85, 1, 0.8, 0.9], f0: 85, dec: 0.02, noise: 0.35 }, lp: 1000, vol: 1.35, r0: 0.8, r1: 0.5 }],

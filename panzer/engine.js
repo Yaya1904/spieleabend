@@ -18,6 +18,9 @@
   const GUARD_TIME = 4, GUARD_R = 0.72, GUARD_MAX = 2;
   // Zielen: Turm folgt dem Stick weich (Trägheit), leichte Zielhilfe zu sichtbaren Gegnern in der Nähe der Zielrichtung
   const AIM_K = 13, AIM_MAX = 8.5, ASSIST_PULL = 0.7;
+  // Goldenes Bienennest '&': Wer es trifft, hat die Bienen am Hals. Treffen es die Spieler, sind beide 5 s ohne Schild und können nicht schießen;
+  // trifft es ein Gegner, stürzen sich die Bienen auf etwa die Hälfte der Gegner: 5 s kein Fahren, kein Schießen (Bosse lassen sie in Ruhe).
+  const BEE_T = 5;
   // Sprengfass 'x': explodiert bei Treffer, trifft alle Panzer im Umkreis, löst Kettenreaktionen aus
   const BARREL_BLAST = 1.75;
   // Bomben (Plumpser, Propeller, Baron): fliegen im Bogen, Landeplatz rot markiert
@@ -159,7 +162,7 @@
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
       if (this.ult === undefined) this.ult = this.opts.ult || 0;
       this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.raft = !!level.raft; this.current = level.current || [0, 0]; this.buoys = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false; this.deer = null;
-      this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = [];
+      this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = []; this.hives = [];
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           let c = (rows[y] || '')[x] || '.';
@@ -176,8 +179,9 @@
           else if (c === 'd') { this.deer = { x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, a: 0, st: 'idle', t: 0, net: 0, wait: 6 }; c = '.'; } // Mama Reh (Verbündete)
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
+          else if (c === '&') { this.hives.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, gone: false }); }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim || TYPES[LETTER[c]].boat ? '~' : '.'; } // Kröten sitzen im Wasser
-          this.grid.push('#b~wxETYVRzL'.includes(c) ? c : '.');
+          this.grid.push('#b~wxETYVRzL&'.includes(c) ? c : '.');
         }
       }
       // Missionsziel: alle besiegen (clear), Flagge erreichen (goal) oder durch die Tür (exit)
@@ -238,6 +242,21 @@
         }
       }
       this.cheeses = this.cheeses.filter((k) => !k.gone);
+    }
+    // Bienennest getroffen: Die Bienen merken sich, wer es war
+    hiveHit(tx, ty, owner) {
+      const i = ty * W + tx; if (this.grid[i] !== '&') return;
+      this.grid[i] = '.'; const hv = this.hives.find((h) => h.i === i); if (hv) hv.gone = true;
+      const own = this.tanks.find((o) => o.id === owner), byP = own ? own.team === 'p' : this.ownerP.has(owner);
+      let hit;
+      if (byP) { hit = this.tanks.filter((t) => t.alive && t.team === 'p' && !t.mouse); hit.forEach((t) => { if (t.shield) { t.shield = false; t.shieldHit = 1; } t.guardT = 0; }); }
+      else { // etwa die Hälfte der Gegner, die nächsten zuerst; Bosse und alles unter Wasser lassen die Bienen in Ruhe
+        const foes = this.tanks.filter((t) => t.alive && t.team === 'e' && !(t.T && (t.T.boss || t.T.pump)) && !t.sub).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+        hit = foes.slice(0, Math.ceil(foes.length / 2));
+      }
+      hit.forEach((t) => { t.beeT = BEE_T; if (t.ai) t.ai.burst = 0; });
+      this.players.forEach((p) => { if (byP && p.charging) { p.charging = false; p.charge = 0; } });
+      this.events.push({ e: 'bees', x: tx + 0.5, y: ty + 0.5, byP, ids: hit.map((t) => t.id), n: hit.length });
     }
     crateBroken(x, y) { this.events.push({ e: 'crate', x, y }); this.dropCheese(x, y, 3); }
     dropPickup(kind, x, y, life) {
@@ -301,11 +320,11 @@
     solidT(tx, ty) { const c = this.cell(tx, ty); if (c === '~' && this.gondolas && this.gondolas.length && this.gondolaCover(tx, ty)) return false; return c !== '.' && c !== 'O'; }
     gondolaCover(tx, ty) { for (const g of this.gondolas) if (g.wait > 0 && tx >= Math.round(g.x) && tx < Math.round(g.x) + g.w && ty >= g.y && ty < g.y + g.h) return g; return null; }
     gondolaAt(x, y) { for (const g of this.gondolas) if (x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h) return g; return null; }
-    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z' || c === 'L'; }
+    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z' || c === 'L' || c === '&'; }
     // Schuss bleibt stecken und löst etwas aus (Klangstein, Schalter)
     sticky(tx, ty) { const c = this.cell(tx, ty); return c === 'T' || c === 'Y' || c === 'L'; }
     // Zerbrechlich: Holzzaun oder goldene Extra-Kiste (je 2 Treffer)
-    breakable(tx, ty) { const c = this.cell(tx, ty); return c === 'w' || c === 'x' || (c === 'b' && this.hidden.has(ty * W + tx)); }
+    breakable(tx, ty) { const c = this.cell(tx, ty); return c === 'w' || c === 'x' || c === '&' || (c === 'b' && this.hidden.has(ty * W + tx)); }
     hitWall(x, y, owner) {
       // Zerbrechliche Wand an Stelle (x,y)? -> Schaden
       const tx = Math.floor(x), ty = Math.floor(y);
@@ -319,6 +338,7 @@
       }
       if (!this.breakable(tx, ty)) return false;
       if (this.cell(tx, ty) === 'x') { this.explodeBarrel(tx, ty, owner); return true; }
+      if (this.cell(tx, ty) === '&') { this.hiveHit(tx, ty, owner); return true; }
       const i = ty * W + tx, hp = (this.whp.get(i) ?? 2) - 1;
       if (this.grid[i] === 'b') {
         if (hp <= 0) {
@@ -347,6 +367,7 @@
       const t = p.tank; if (!t || !t.alive || t.mouse) return false;
       if (typeof aim === 'number' && isFinite(aim)) { p.aim = aim; t.ta = this.assistAim(t, aim); } // Handy: Schuss genau dorthin, wo der Finger zielte
       if (t.cd > 0) return false;
+      if (t.beeT > 0) { if (!(t.beeNo > 0)) { t.beeNo = 0.5; this.events.push({ e: 'beeno', p: i }); } return false; } // Bienen im Rohr: kein Schuss
       if (t.heli) { // Maschinengewehr: Feuerstoß aus drei kleinen Kugeln (drei Treffer = ein Panzerschuss)
         const rounds = this.bullets.filter((b) => b.owner === t.id).length + (p.burst ? p.burst.n : 0);
         if (rounds + 3 > t.maxB * 3) { this.events.push({ e: 'empty', p: i }); return false; }
@@ -370,6 +391,7 @@
     chargeMissile(i, on) {
       const p = this.players[i]; if (!p) return;
       if (on && (!p.missiles || !p.tank || !p.tank.alive || this.state !== 'play')) { if (on && !p.charging) this.events.push({ e: 'nomissile', p: i }); return; }
+      if (on && p.tank && p.tank.beeT > 0) return; // Bienen: auch keine Rakete
       if (on && !p.charging) { p.charging = true; p.charge = 0; this.events.push({ e: 'charge', p: i }); }
       if (!on && p.charging) { p.charging = false; p.charge = 0; this.events.push({ e: 'chargeoff', p: i }); }
     }
@@ -427,6 +449,7 @@
         const k = this.cell(tx, ty);
         if (k === 'w') { this.grid[ty * W + tx] = '.'; this.whp.delete(ty * W + tx); this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (k === 'x') this.queueBarrel(tx, ty, owner);
+        if (k === '&') this.hiveHit(tx, ty, owner);
         if (k === 'b') {
           this.grid[ty * W + tx] = '.';
           this.crateBroken(tx + 0.5, ty + 0.5);
@@ -738,6 +761,7 @@
         if (Math.hypot(xx - tx, yy - ty) > R + 0.2) continue;
         const k = this.cell(xx, yy), j = yy * W + xx;
         if (k === 'x') this.queueBarrel(xx, yy, owner);
+        if (k === '&') this.hiveHit(xx, yy, owner);
         if (k === 'w') { this.grid[j] = '.'; this.whp.delete(j); this.events.push({ e: 'wallbreak', x: xx + 0.5, y: yy + 0.5 }); }
         if (k === 'b') {
           this.grid[j] = '.'; this.crateBroken(xx + 0.5, yy + 0.5);
@@ -779,6 +803,7 @@
       const r = Math.ceil(MINE_BLAST);
       for (let ty = Math.floor(m.y) - r; ty <= Math.floor(m.y) + r; ty++) for (let tx = Math.floor(m.x) - r; tx <= Math.floor(m.x) + r; tx++) {
         if (this.cell(tx, ty) === 'x' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.queueBarrel(tx, ty, m.owner);
+        if (this.cell(tx, ty) === '&' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.hiveHit(tx, ty, m.owner);
         if (this.cell(tx, ty) === 'w' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) { this.grid[ty * W + tx] = '.'; this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (this.cell(tx, ty) === 'b' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) {
           this.grid[ty * W + tx] = '.';
@@ -797,6 +822,7 @@
       if (this.ultRun && this.updateUlt(dt)) return; // Mausfreunde: kurze Pause, alles steht
       if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.updateMissiles(dt); this.players.forEach((p) => { p.charging = false; p.charge = 0; }); this.time += dt; return; }
       this.time += dt;
+      for (const t of this.tanks) { if (t.beeT > 0) t.beeT = Math.max(0, t.beeT - dt); if (t.beeNo > 0) t.beeNo -= dt; }
       // Spieler
       for (const p of this.players) {
         const t = p.tank;
@@ -866,6 +892,7 @@
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
+        if (t.beeT > 0) { t.moving = 0; continue; } // Bienen: kein Fahren, kein Schießen
         if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else if (t.T.boat) this.aiBoat(t, dt); else { if (t.T.hunter) this.aiHunter(t, dt); this.ai(t, dt); }
       }
       this.updateShells(dt);
@@ -1032,6 +1059,7 @@
         const k = this.cell(tx, ty);
         if (k === 'w') { this.grid[ty * W + tx] = '.'; this.whp.delete(ty * W + tx); this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (k === 'x') this.queueBarrel(tx, ty, s.owner);
+        if (k === '&') this.hiveHit(tx, ty, s.owner);
       }
       for (const o of this.mines) if (!o.gone && Math.hypot(o.x - x, o.y - y) < r + 0.3) o.trig = 0.12;
     }
@@ -1508,7 +1536,7 @@
     // freie Sichtlinie (nur Mauern/Kisten blockieren, Wasser nicht)
     los(ax, ay, bx, by) {
       const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.2);
-      for (let i = 1; i < n; i++) { const k = i / n; if (this.solidBAt(ax + (bx - ax) * k, ay + (by - ay) * k)) return false; }
+      for (let i = 1; i < n; i++) { const k = i / n, x = ax + (bx - ax) * k, y = ay + (by - ay) * k; if (this.solidBAt(x, y) && this.cell(Math.floor(x), Math.floor(y)) !== '&') return false; } // das Bienennest verdeckt nichts: Gegner schießen hindurch – und treffen es
       return true;
     }
     seenBy(x, y) { return this.tanks.find((p) => p.team === 'p' && p.alive && !p.mouse && this.los(p.x, p.y, x, y)) || null; }
@@ -1781,6 +1809,7 @@
           maxB: p.tank ? p.tank.maxB : P_MAXB, maxM: p.mods.mines,
           down: !!p.down, revive: Math.round(p.reviveP * 100), cheese: p.cheese,
           shield: !!(p.tank && p.tank.alive && p.tank.shield),
+          bees: p.tank && p.tank.alive && p.tank.beeT > 0 ? Math.ceil(p.tank.beeT) : 0,
           missiles: p.missiles, charge: p.charging ? Math.round(p.charge * 100) : 0,
           emp: p.abilities.includes('emp') ? Math.ceil(p.empCd) : null, drill: p.abilities.includes('drill') ? p.drill : null,
           guards: p.guards, guard: p.tank && p.tank.alive && p.tank.guardT > 0 ? Math.ceil(p.tank.guardT) : 0,

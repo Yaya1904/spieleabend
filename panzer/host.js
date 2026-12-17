@@ -924,7 +924,7 @@
         ${game && game.mice ? `<span class="ticon pmouse">${mouseFace(i, 44)}</span>` : tankIcon(pc(i), null, 44)}
         <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span>${story ? `<span class="pcheese">🧀 ${(p.wallet || 0) + (ps ? ps.cheese || 0 : 0)}</span>` : ''}<span class="pkills">${p.stats.kills} ✕</span></div>
         <div class="prow">${game && game.mice ? '<span class="pstate burnt">🔥 Panzer ausgebrannt · zu Fuß</span></div><div class="prow" hidden>' : ''}${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
-        <div class="pperks">${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
+        <div class="pperks">${ps.bees ? `<span class="buff bees" title="Bienen: kein Schuss">🐝<small>${ps.bees}</small></span>` : ''}${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
       </div>`;
     });
   }
@@ -1188,6 +1188,11 @@
         case 'mlaunch': A.play('mlaunch'); rumble(ev.p, 0.9, 0.9, 380); hudDirty = true; break;
         case 'mboom': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 500)); hudDirty = true; break;
         case 'wallbreak': A.play('crate'); break;
+        case 'bees': A.play('hive'); A.play('bees'); hudDirty = true;
+          if (ev.byP) { rumbleAll(0.4, 0.7, 500); toast('🐝 Autsch! Ihr habt das Bienennest getroffen: 5 Sekunden kein Schuss, Schilde weg!'); }
+          else toast(ev.n ? `🐝 Volltreffer der Gegner: Die Bienen stürzen sich auf ${ev.n === 1 ? 'einen von ihnen' : ev.n + ' von ihnen'}!` : '🐝 Das Bienennest ist geplatzt!');
+          break;
+        case 'beeno': A.play('nope'); break;
         case 'barrel': A.play('barrel'); if (ev.x != null) rumbleAt(ev.x, ev.y, 9, 0.9, 1, 360); else rumbleAll(0.5, 0.8, 300); hudDirty = true; break;
         case 'ring': A.play('ring'); break;
         case 'shield': A.play('shieldbreak'); if (ev.p !== undefined) rumble(ev.p, 0.4, 0.9, 160); break;

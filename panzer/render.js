@@ -587,8 +587,8 @@
       c.shadowColor = 'rgba(20,12,4,.5)'; c.shadowBlur = ts * 0.55; c.shadowOffsetX = ts * 0.32; c.shadowOffsetY = ts * 0.4; // Sonne von links oben
       c.fillStyle = 'rgba(0,0,0,.25)';
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const k = G.cell(x, y); if (!'#bwxETYVRz'.includes(k)) continue;
-        if (k === 'x' || k === 'T' || k === 'Y' || k === 'R' || (k === '#' && th.blockStyle === 'tree')) { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h, ts * 0.42, 0, TAU); c.fill(); continue; }
+        const k = G.cell(x, y); if (!'#bwxETYVRz&'.includes(k)) continue;
+        if (k === 'x' || k === '&' || k === 'T' || k === 'Y' || k === 'R' || (k === '#' && th.blockStyle === 'tree')) { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h, ts * 0.42, 0, TAU); c.fill(); continue; }
         c.fillRect(x * ts, y * ts - h, ts, ts + h);
       }
       c.restore();
@@ -597,6 +597,7 @@
         const px = x * ts, py = y * ts - h + h; // Oberseite um h nach oben versetzt (über offset im Canvas)
         if (k === '#') this.drawBlock(c, x, y, px, py, h);
         else if (k === 'x') this.drawBarrel(c, px, py - h, h);
+        else if (k === '&') this.drawHive(c, px, py - h, h);
         else if (k === 'E' || k === 'V') this.drawGate(c, x, y, px, py - h, h, k);
         else if (k === 'T') this.drawToneStone(c, x, y, px, py - h, h, false);
         else if (k === 'Y') this.drawSwitch(c, x, y, px, py - h, h, false);
@@ -618,6 +619,63 @@
       }
     }
     // Sprengfass von oben (rot mit Warnzeichen)
+    // Goldenes Bienennest auf einem Baumstumpf: glänzt und lockt (das Glitzern und die Bienen malt drawBees jedes Bild neu)
+    drawHive(c, px, top, h) {
+      const ts = this.ts, cx = px + ts / 2, cy = top + ts / 2, r = ts * 0.4;
+      c.fillStyle = '#5a3d22'; c.fillRect(cx - r, cy, r * 2, h + 1); c.beginPath(); c.ellipse(cx, cy + h, r, r * 0.35, 0, 0, Math.PI); c.fill();
+      c.fillStyle = '#8a6238'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(60,38,18,.55)'; c.lineWidth = ts * 0.018; for (const q of [0.82, 0.6]) { c.beginPath(); c.arc(cx, cy, r * q, 0, TAU); c.stroke(); }
+      const gl = c.createRadialGradient(cx, cy - ts * 0.06, r * 0.2, cx, cy - ts * 0.06, r * 1.5); gl.addColorStop(0, 'rgba(255,220,110,.5)'); gl.addColorStop(1, 'rgba(255,220,110,0)');
+      c.fillStyle = gl; c.beginPath(); c.arc(cx, cy - ts * 0.06, r * 1.5, 0, TAU); c.fill();
+      // der Korb: Wülste von unten nach oben, jede etwas kleiner und heller
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1), rr = r * (0.9 - k * 0.62), yy = cy - ts * 0.04 - k * ts * 0.2;
+        const g = c.createLinearGradient(cx - rr, yy, cx + rr, yy); g.addColorStop(0, '#ffe58a'); g.addColorStop(0.45, '#f6b91f'); g.addColorStop(1, '#b97a0a');
+        c.fillStyle = g; c.beginPath(); c.ellipse(cx, yy, rr, rr * 0.62, 0, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(120,70,5,.6)'; c.lineWidth = ts * 0.016; c.stroke();
+      }
+      c.fillStyle = '#3a2206'; c.beginPath(); c.ellipse(cx + r * 0.05, cy + r * 0.22, r * 0.2, r * 0.14, 0, 0, TAU); c.fill(); // Flugloch
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(cx - r * 0.28, cy - ts * 0.17, r * 0.2, r * 0.08, -0.5, 0, TAU); c.fill();
+    }
+    drawBee(c, x, y, a, s, al) {
+      c.save(); c.translate(x, y); c.rotate(a); c.globalAlpha = al;
+      c.fillStyle = 'rgba(255,255,255,.75)'; const f = Math.sin((this.time || 0) * 90 + x) * 0.3;
+      c.beginPath(); c.ellipse(-s * 0.1, -s * 0.75, s * 0.55, s * (0.32 + f * 0.2), -0.5, 0, TAU); c.ellipse(-s * 0.1, s * 0.75, s * 0.55, s * (0.32 - f * 0.2), 0.5, 0, TAU); c.fill();
+      c.fillStyle = '#ffcf2a'; c.beginPath(); c.ellipse(0, 0, s, s * 0.6, 0, 0, TAU); c.fill();
+      c.fillStyle = '#2a1c08'; c.fillRect(-s * 0.35, -s * 0.6, s * 0.3, s * 1.2); c.fillRect(s * 0.2, -s * 0.5, s * 0.25, s); c.beginPath(); c.arc(s * 0.95, 0, s * 0.36, 0, TAU); c.fill();
+      c.restore();
+    }
+    // Bienen: Glitzern und ein paar Wächterinnen am Nest; nach einem Treffer fliegt je ein Schwarm zu jedem Opfer und umschwirrt es
+    drawBees(c, G, dt) {
+      const ts = this.ts, tm = this.time || 0, hv = G.hives || [];
+      if (!hv.length && !(this.swarms && this.swarms.length)) return;
+      const h = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+      for (const q of hv) {
+        if (q.gone) continue;
+        const cx = q.x * ts, cy = q.y * ts - ts * 0.3;
+        for (let i = 0; i < 4; i++) { // Glitzern: vierzackige Sterne, die aufblitzen
+          const ph = (tm * 0.55 + i * 0.27 + h(q.i + i)) % 1, k = Math.sin(ph * Math.PI); if (ph > 0.55) continue;
+          const sx = cx + (h(q.i * 3 + i + Math.floor(tm * 0.55 + i * 0.27)) - 0.5) * ts * 0.6, sy = cy + (h(q.i * 7 + i * 5 + Math.floor(tm * 0.55 + i * 0.27)) - 0.6) * ts * 0.5, r = ts * 0.13 * Math.sin(ph / 0.55 * Math.PI);
+          c.fillStyle = 'rgba(255,250,210,' + (0.95 * k).toFixed(2) + ')'; c.beginPath();
+          for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, rr = j % 2 ? r * 0.22 : r; c.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+          c.closePath(); c.fill();
+        }
+        for (let i = 0; i < 3; i++) { const a = tm * (1.6 + i * 0.5) + i * 2.1, rr = ts * (0.5 + 0.12 * Math.sin(tm * 2 + i)); this.drawBee(c, cx + Math.cos(a) * rr, cy + ts * 0.12 + Math.sin(a) * rr * 0.7, a + Math.PI / 2, ts * 0.05, 1); }
+      }
+      if (!this.swarms) return;
+      for (const sw of this.swarms) {
+        const t = G.tanks.find((o) => o.id === sw.id), on = t && t.alive && t.beeT > 0;
+        if (on) { const dx = t.x - sw.x, dy = t.y - sw.y, d = Math.hypot(dx, dy), st = Math.min(d, 11 * dt); if (d > 0.01) { sw.x += dx / d * st; sw.y += dy / d * st; } sw.near = d < 0.6; }
+        else sw.out = (sw.out || 0) + dt;
+        const fade = sw.out ? Math.max(0, 1 - sw.out / 0.9) : 1, spread = 0.42 + (sw.out || 0) * 2.2;
+        for (let i = 0; i < 11; i++) {
+          const a = tm * (5 + h(i + sw.id) * 4) * (i % 2 ? 1 : -1) + i * 1.7, rr = spread * (0.5 + 0.6 * h(i * 3 + sw.id)) * (1 + 0.25 * Math.sin(tm * 7 + i));
+          this.drawBee(c, (sw.x + Math.cos(a) * rr) * ts, (sw.y + Math.sin(a) * rr * 0.8) * ts - ts * 0.25, a + (i % 2 ? 1 : -1) * Math.PI / 2, ts * 0.05, fade);
+        }
+      }
+      this.swarms = this.swarms.filter((sw) => !(sw.out > 0.9));
+    }
     drawBarrel(c, px, top, h) {
       const ts = this.ts, cx = px + ts / 2, cy = top + ts / 2, r = ts * 0.42;
       c.fillStyle = '#8a1f16'; c.fillRect(cx - r, cy, r * 2, h + 1); c.beginPath(); c.ellipse(cx, cy + h, r, r * 0.35, 0, 0, Math.PI); c.fill();
@@ -989,6 +1047,15 @@
             this.burst(ev.x, ev.y, ev.boss ? 16 : 10, { colors: ['#ffffff', '#ffd36b', '#ff9a4d'], speed: 3, life: 0.4, size: 0.1 });
             this.shake = Math.max(this.shake, ev.boss ? 0.12 : 0.06);
             break;
+          case 'bees': { // das Nest platzt: Honig spritzt, die Schwärme fliegen los
+            this.burst(ev.x, ev.y, 26, { colors: ['#ffd75a', '#f6b91f', '#fff1b0', '#b97a0a'], speed: 3.2, life: 0.9, size: 0.11, kind: 'chunk' });
+            this.burst(ev.x, ev.y, 14, { colors: ['#ffe58a', '#ffcf2a'], speed: 1.6, life: 0.7, size: 0.07 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.45, t: 0, size: 1.5, kind: 'ring', color: '#ffe58a', drag: 0, grow: 0 });
+            const dc = this.decal.getContext('2d'), ts = this.ts; dc.fillStyle = 'rgba(246,185,31,.6)';
+            for (let i = 0; i < 9; i++) { const a = i * 2.4, d = (0.1 + (i % 4) * 0.13) * ts; dc.beginPath(); dc.ellipse(ev.x * ts + Math.cos(a) * d, ev.y * ts + Math.sin(a) * d, ts * (0.16 - i * 0.012), ts * (0.11 - i * 0.008), a, 0, TAU); dc.fill(); }
+            this.swarms = (this.swarms || []).concat((ev.ids || []).map((id) => ({ id, x: ev.x, y: ev.y })));
+            this.buildBlocks();
+            break; }
           case 'wallhit': case 'wallbreak':
             this.burst(ev.x, ev.y, ev.e === 'wallbreak' ? 18 : 7, { colors: ['#e2bf86', '#c9a26a', '#f1d9ae'], speed: 2.6, life: 0.8, size: 0.1, kind: 'chunk' });
             this.buildBlocks();
@@ -2496,6 +2563,7 @@
         }
       }
       for (const m of G.missiles || []) this.drawMissile(c, m); // Raketen fliegen über die Klötze
+      this.drawBees(c, G, dt);
       this.drawAmbient(c);
       this.drawWeather(c, dt);
       if (th.dark) this.drawDark(c, dt);
