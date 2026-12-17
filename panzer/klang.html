@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217v';
+  var V = '20261217w';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -60,8 +60,11 @@
   <p class="lead">Alles, was knallt (Explosionen, Raketen, Mörser, Boss-Kanone), hallt jetzt im Freien nach: zwei, drei Echos vom Waldrand, nach etwa zwei Sekunden ist es verklungen. Zum Vergleichen kannst du den Nachhall hier aus- und einschalten und unten dieselben Klänge noch einmal anhören.</p>
   <div class="rest"><button id="tail"></button> <button id="hvgo">▶ Mausfreunde-Musik (7 Sekunden)</button> <button id="hvlong">▶ lang (14 Sekunden)</button> <button id="hvstop">■ Stopp</button></div>
   <h2>Neu: Motoren je Panzertyp</h2>
-  <p class="lead">Jeder Panzertyp hat jetzt seinen eigenen Motor. ▶ spielt vier Sekunden: Standgas, Gas geben, ausrollen. Mit den Nummern rechts legst du fest, welcher im Spiel läuft. Die Bosse blubbern ab jetzt mit dem V8, sag gern, welcher dir am besten gefällt.</p>
+  <p class="lead">Jeder Panzertyp hat jetzt seinen eigenen Motor. ▶ spielt vier Sekunden: Standgas, Gas geben, ausrollen. Mit den Nummern rechts legst du fest, welcher im Spiel läuft. Deine Auswahl ist fest eingebaut (Kleiner Viertakter, Diesel nagelnd, V8 blubbernd). Neu dazugekommen sind je vier aufgenommene Motoren („Aufnahme 1–4“).</p>
   <div id="motors"></div>
+  <h2>Neu: 25 weitere Geräusche mit echten Aufnahmen</h2>
+  <p class="lead">Für diese Plätze gab es bisher nur den eigenen Klang. Jetzt stehen je vier bis fünf Aufnahmen zur Wahl (alle gemeinfrei, CC0). Im Spiel läuft weiter der bisherige Klang, bis du hier etwas anderes auswählst. Bei den Motoren oben sind zusätzlich je vier aufgenommene Motoren dazugekommen.</p>
+  <div id="slots2"></div>
   <h2>Schussklänge je Waffe und Panzer</h2>
   <p class="lead">Jede Waffe hat mehrere eigene Varianten. Mit ▶ hörst du sie, mit den Nummern rechts legst du fest, welche im Spiel läuft.</p>
   <div id="guns"></div>
@@ -72,9 +75,9 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217v"></script>
-<script src="sfx.js?v=20261217v"></script>
-<script src="audio.js?v=20261217v"></script>
+<script src="samples.js?v=20261217w"></script>
+<script src="sfx.js?v=20261217w"></script>
+<script src="audio.js?v=20261217w"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
@@ -109,7 +112,7 @@
       list.forEach((i, n) => { const b = el('button', cur === i ? 'on' : '', i === d.def ? 'Jetzt' : (/^Neu \d+/.exec(d.names[i]) || ['Neu ' + n])[0]); b.title = d.names[i]; b.onclick = () => { A.setGunPick(k, i); A.gunAs(k, i); draw(); }; pick.append(b); });
       row.append(pick); gb.append(row);
     }
-    const box = $('slots'); box.textContent = '';
+    const box = $('slots'), box2 = $('slots2'); box.textContent = ''; box2.textContent = '';
     for (const k in SFX) {
       if (k === 'shot' || k === 'rocket') continue; // stehen oben bei den Schussklängen
       const d = SFX[k], row = el('div', 'slot'), neu = NEU[k] || [], cur = neuOf(k);
@@ -122,7 +125,7 @@
       const pick = el('div', 'row pick');
       const b0 = el('button', cur ? '' : 'on', 'Jetzt'); b0.onclick = () => { A.setPick(k, ''); A.playAs(k, 'auto'); draw(); }; pick.append(b0);
       neu.forEach(([f, title], i) => { if ('n:' + f === d.use) return; const b = el('button', cur === f ? 'on' : '', 'Neu ' + (i + 1)); b.title = title; b.onclick = () => { A.setPick(k, 'n:' + f); A.playAs(k, 'n:' + f, 'wait'); draw(); }; pick.append(b); });
-      row.append(pick); box.append(row);
+      row.append(pick); (d.f && !d.f.length && k !== 'schuss' ? box2 : box).append(row);
     }
     const rest = $('rest'); rest.textContent = '';
     A.fxNames.filter((n) => !SFX[n]).sort().forEach((n) => { const b = el('button', '', '▶ ' + n); b.onclick = () => A.playAs(n, 'syn'); rest.append(b); });

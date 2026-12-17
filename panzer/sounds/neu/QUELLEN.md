@@ -180,3 +180,119 @@ Alle Dateien stammen von freesound.org oder opengameart.org und stehen unter **C
 | gate_n2.mp3 | swinging metal gate closed.mp3 | FartMuffin | CC0 1.0 | https://freesound.org/people/FartMuffin/sounds/571419/ |
 | gate_n3.mp3 | gate.ogg | saha213131 | CC0 1.0 | https://freesound.org/people/saha213131/sounds/691474/ |
 | gate_n4.mp3 | Creaking Metal Wire of Wooden Gate | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/861827/ |
+| emp_n1.mp3 | EMP Blast.wav | 2887679652 | CC0 1.0 | https://freesound.org/people/2887679652/sounds/110564/ |
+| emp_n2.mp3 | Energy Weapon.wav | WillFitch1 | CC0 1.0 | https://freesound.org/people/WillFitch1/sounds/144887/ |
+| emp_n3.mp3 | Electrical Shock (Zap).wav | BigKahuna360 | CC0 1.0 | https://freesound.org/people/BigKahuna360/sounds/160421/ |
+| emp_n4.mp3 | SciFi Gun - Plasma Hyper Lance 1 | dpren | CC0 1.0 | https://freesound.org/people/dpren/sounds/440145/ |
+| stun_n1.mp3 | Civilian Stun Gun 1/10s zap | AnthonyChan0 | CC0 1.0 | https://freesound.org/people/AnthonyChan0/sounds/264779/ |
+| stun_n2.mp3 | taser.wav | birdswkaren | CC0 1.0 | https://freesound.org/people/birdswkaren/sounds/540012/ |
+| stun_n3.mp3 | Tesla Tower Zap - Electric Zap Short - Game SFX | el_boss | CC0 1.0 | https://freesound.org/people/el_boss/sounds/853286/ |
+| stun_n4.mp3 | Spark.wav | BMacZero | CC0 1.0 | https://freesound.org/people/BMacZero/sounds/94132/ |
+| stun_n5.mp3 | Long Crackle 04.wav | ironcross32 | CC0 1.0 | https://freesound.org/people/ironcross32/sounds/582631/ |
+| drillhit_n1.mp3 | drill - 3 short | AlaskaRobotics | CC0 1.0 | https://freesound.org/people/AlaskaRobotics/sounds/551505/ |
+| drillhit_n2.mp3 | drill.flac | Streety | CC0 1.0 | https://freesound.org/people/Streety/sounds/26344/ |
+| drillhit_n3.mp3 | drill.aif | alcovebaron | CC0 1.0 | https://freesound.org/people/alcovebaron/sounds/322475/ |
+| drillhit_n4.mp3 | Drill 4.wav | jedg | CC0 1.0 | https://freesound.org/people/jedg/sounds/505826/ |
+| repair_n1.mp3 | Ratchet.wav | KenRT | CC0 1.0 | https://freesound.org/people/KenRT/sounds/319996/ |
+| repair_n2.mp3 | Socket wrench.wav | Loinnats | CC0 1.0 | https://freesound.org/people/Loinnats/sounds/616628/ |
+| repair_n3.mp3 | wrench_impact.wav | Mihacappy | CC0 1.0 | https://freesound.org/people/Mihacappy/sounds/835173/ |
+| repair_n4.mp3 | Ratchet strap-8 | nikerk | CC0 1.0 | https://freesound.org/people/nikerk/sounds/812058/ |
+| mine_n1.mp3 | c4armed.ogg | insanity54 | CC0 1.0 | https://freesound.org/people/insanity54/sounds/349662/ |
+| mine_n2.mp3 | Setting Electronic Timer Multiple Beeps | Rudmer_Rotteveel | CC0 1.0 | https://freesound.org/people/Rudmer_Rotteveel/sounds/536421/ |
+| mine_n3.mp3 | Digital Watch Alarm | Qvantor | CC0 1.0 | https://freesound.org/people/Qvantor/sounds/882926/ |
+| mine_n4.mp3 | Countdown Start | stomachache | CC0 1.0 | https://freesound.org/people/stomachache/sounds/680825/ |
+| casing_n1.mp3 | bullet case release.wav | martian | CC0 1.0 | https://freesound.org/people/martian/sounds/182266/ |
+| casing_n2.mp3 | Shell Casing 5.wav | NicJonesAudio | CC0 1.0 | https://freesound.org/people/NicJonesAudio/sounds/347604/ |
+| casing_n3.mp3 | Bullet Shell Thrown On Table.wav | LilMati | CC0 1.0 | https://freesound.org/people/LilMati/sounds/370805/ |
+| casing_n4.mp3 | 12 guage shotgun shell drop | MrGungus | CC0 1.0 | https://freesound.org/people/MrGungus/sounds/773860/ |
+| bombdrop_n1.mp3 | falling whistle swish 1.wav | blukotek | CC0 1.0 | https://freesound.org/people/blukotek/sounds/268914/ |
+| bombdrop_n2.mp3 | Bomb Falling Whistle | Qvantor | CC0 1.0 | https://freesound.org/people/Qvantor/sounds/882286/ |
+| bombdrop_n3.mp3 | Falling Bomb.wav | Daleonfire | CC0 1.0 | https://freesound.org/people/Daleonfire/sounds/506313/ |
+| bombdrop_n4.mp3 | Bomb Dropping.wav | morganpurkis | CC0 1.0 | https://freesound.org/people/morganpurkis/sounds/398255/ |
+| fizzle_n1.mp3 | Sizzle | roboroo | CC0 1.0 | https://freesound.org/people/roboroo/sounds/436791/ |
+| fizzle_n2.mp3 | Sizzle.wav | CHEATSman115 | CC0 1.0 | https://freesound.org/people/CHEATSman115/sounds/234124/ |
+| fizzle_n3.mp3 | Match Sizzle 02 | squareal | CC0 1.0 | https://freesound.org/people/squareal/sounds/237407/ |
+| fizzle_n4.mp3 | fuse_out1.wav | Mihacappy | CC0 1.0 | https://freesound.org/people/Mihacappy/sounds/880995/ |
+| pickup_n1.mp3 | coin.wav | rigor789 | CC0 1.0 | https://freesound.org/people/rigor789/sounds/341979/ |
+| pickup_n2.mp3 | item-pickup-v1.wav | DeltaCode | CC0 1.0 | https://freesound.org/people/DeltaCode/sounds/678384/ |
+| pickup_n3.mp3 | Item Pickup Chime | Irolan | CC0 1.0 | https://freesound.org/people/Irolan/sounds/735168/ |
+| pickup_n4.mp3 | inspect item.wav | niamhd00145229 | CC0 1.0 | https://freesound.org/people/niamhd00145229/sounds/422709/ |
+| squeak_n1.mp3 | mouse squek.mp3 | FairCashew | CC0 1.0 | https://freesound.org/people/FairCashew/sounds/684866/ |
+| squeak_n2.mp3 | Mouse | AntumDeluge | CC0 1.0 | https://freesound.org/people/AntumDeluge/sounds/188043/ |
+| squeak_n3.mp3 | Cartoon - Bat / Mouse Squeak | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/445958/ |
+| squeak_n4.mp3 | Mouse Rodent Squeak Whistle | SecureSubset | CC0 1.0 | https://freesound.org/people/SecureSubset/sounds/800274/ |
+| squeak_n5.mp3 | Rat.ogg | egomassive | CC0 1.0 | https://freesound.org/people/egomassive/sounds/536753/ |
+| splash_n1.mp3 | Big Splash.wav | Bird_man | CC0 1.0 | https://freesound.org/people/Bird_man/sounds/316744/ |
+| splash_n2.mp3 | Big Water Splash | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/442773/ |
+| splash_n3.mp3 | Waboba Moon Ball Water Splash 1 | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/867456/ |
+| splash_n4.mp3 | water splash.wav | VacekH | CC0 1.0 | https://freesound.org/people/VacekH/sounds/189504/ |
+| thunder_n1.mp3 | Closeup Thunder Strike 01 | loganzsound | CC0 1.0 | https://freesound.org/people/loganzsound/sounds/840628/ |
+| thunder_n2.mp3 | Thunder Clap2 | roboroo | CC0 1.0 | https://freesound.org/people/roboroo/sounds/436794/ |
+| thunder_n3.mp3 | Thunder Clap | DaniloSFX | CC0 1.0 | https://freesound.org/people/DaniloSFX/sounds/672776/ |
+| thunder_n4.mp3 | Thunderclap | Fission9 | CC0 1.0 | https://freesound.org/people/Fission9/sounds/534023/ |
+| firework_n1.mp3 | Firework Explosion 4 | deleted_user_3544904 | CC0 1.0 | https://freesound.org/people/deleted_user_3544904/sounds/212684/ |
+| firework_n2.mp3 | Burst Fireworks - Nova Sound.wav | NovaSoundTechnology | CC0 1.0 | https://freesound.org/people/NovaSoundTechnology/sounds/347119/ |
+| firework_n3.mp3 | FRWKRec_Single Firework With City Reverb_Jaku5.wav | jakubp.jp | CC0 1.0 | https://freesound.org/people/jakubp.jp/sounds/552699/ |
+| firework_n4.mp3 | fireworks exploding 1.wav | soundmary | CC0 1.0 | https://freesound.org/people/soundmary/sounds/117616/ |
+| hoot_n1.mp3 | Birds of Prey - Great Horned Owl Hooting; Distant, Reverberant | TheKingOfGeeks360 | CC0 1.0 | https://freesound.org/people/TheKingOfGeeks360/sounds/863463/ |
+| hoot_n2.mp3 | owl_hooting_000102_0145S3 002-070 000-002 007-015.wav | Gerent | CC0 1.0 | https://freesound.org/people/Gerent/sounds/558398/ |
+| hoot_n3.mp3 | Owl Hoot | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/465697/ |
+| hoot_n4.mp3 | owl.wav | Anthousai | CC0 1.0 | https://freesound.org/people/Anthousai/sounds/398734/ |
+| croak_n1.mp3 | frog.mp3 | BinaryMonkFlint | CC0 1.0 | https://freesound.org/people/BinaryMonkFlint/sounds/251938/ |
+| croak_n2.mp3 | Frog Ribbit | Jerimee | CC0 1.0 | https://freesound.org/people/Jerimee/sounds/527528/ |
+| croak_n3.mp3 | Frog.ogg | egomassive | CC0 1.0 | https://freesound.org/people/egomassive/sounds/536759/ |
+| croak_n4.mp3 | Frog Croak | willcarpenter3 | CC0 1.0 | https://freesound.org/people/willcarpenter3/sounds/716959/ |
+| croak_n5.mp3 | frog_quak.mp3 | katzlbt | CC0 1.0 | https://freesound.org/people/katzlbt/sounds/361117/ |
+| hiss_n1.mp3 | Steam/hiss | wubitog | CC0 1.0 | https://freesound.org/people/wubitog/sounds/234782/ |
+| hiss_n2.mp3 | Steam_trap_short_burst.wav | Engineer_815 | CC0 1.0 | https://freesound.org/people/Engineer_815/sounds/520071/ |
+| hiss_n3.mp3 | Weapon Overheat Vent | Qvantor | CC0 1.0 | https://freesound.org/people/Qvantor/sounds/881270/ |
+| hiss_n4.mp3 | R19-39-Steam Hiss.wav | craigsmith | CC0 1.0 | https://freesound.org/people/craigsmith/sounds/479296/ |
+| net_n1.mp3 | Foley_Whoosh_Rope_Mono.wav | Nox_Sound | CC0 1.0 | https://freesound.org/people/Nox_Sound/sounds/473583/ |
+| net_n2.mp3 | Lasso rope being spun, spinning through air then throw | zapsplat.com | CC0 1.0 | https://freesound.org/people/zapsplat.com/sounds/719638/ |
+| net_n3.mp3 | Rope - Quick snatch | Vrymaa | CC0 1.0 | https://freesound.org/people/Vrymaa/sounds/802697/ |
+| net_n4.mp3 | swinging rope | ssierra1202 | CC0 1.0 | https://freesound.org/people/ssierra1202/sounds/391968/ |
+| alarm_n1.mp3 | Siren.ogg | egomassive | CC0 1.0 | https://freesound.org/people/egomassive/sounds/536773/ |
+| alarm_n2.mp3 | Warning Beep | Qvantor | CC0 1.0 | https://freesound.org/people/Qvantor/sounds/882941/ |
+| alarm_n3.mp3 | Alarm No.3 | Vendarro | CC0 1.0 | https://freesound.org/people/Vendarro/sounds/345815/ |
+| alarm_n4.mp3 | Large digital alarm | lfyaudio | CC0 1.0 | https://freesound.org/people/lfyaudio/sounds/848858/ |
+| kette_n1.mp3 | Chain.ogg | egomassive | CC0 1.0 | https://freesound.org/people/egomassive/sounds/536737/ |
+| kette_n2.mp3 | Hard steel chain plate drop | ani_music | CC0 1.0 | https://freesound.org/people/ani_music/sounds/167917/ |
+| kette_n3.mp3 | Metal chain set down on hard floor .wav | 99021905683 | CC0 1.0 | https://freesound.org/people/99021905683/sounds/571332/ |
+| kette_n4.mp3 | metal_chain_pickup2 | funkysandwich | CC0 1.0 | https://freesound.org/people/funkysandwich/sounds/871036/ |
+| poof_n1.mp3 | Puff of Smoke | qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/714257/ |
+| poof_n2.mp3 | poof.wav | AuDRoger | CC0 1.0 | https://freesound.org/people/AuDRoger/sounds/471204/ |
+| poof_n3.mp3 | Smoke Poof | sushiman2000 | CC0 1.0 | https://freesound.org/people/sushiman2000/sounds/643876/ |
+| poof_n4.mp3 | Poof of Smoke | Planman | CC0 1.0 | https://freesound.org/people/Planman/sounds/208111/ |
+| poof_n5.mp3 | Poof in cloud | Mateusz_Chenc | CC0 1.0 | https://freesound.org/people/Mateusz_Chenc/sounds/512217/ |
+| lockon_n1.mp3 | Radar | unfa | CC0 1.0 | https://freesound.org/people/unfa/sounds/584179/ |
+| lockon_n2.mp3 | Blip 7 | deleted_user_2906614 | CC0 1.0 | https://freesound.org/people/deleted_user_2906614/sounds/262859/ |
+| lockon_n3.mp3 | Target Acquired Lock Beeps | Qvantor | CC0 1.0 | https://freesound.org/people/Qvantor/sounds/883522/ |
+| lockon_n4.mp3 | Sonar Ping | SamsterBirdies | CC0 1.0 | https://freesound.org/people/SamsterBirdies/sounds/539957/ |
+| bees_n1.mp3 | Bee Buzzing | JonCon_Library | CC0 1.0 | https://freesound.org/people/JonCon_Library/sounds/481647/ |
+| bees_n2.mp3 | Agressive Bees | dlp_coasters | CC0 1.0 | https://freesound.org/people/dlp_coasters/sounds/462867/ |
+| bees_n3.mp3 | Bees swarming | Frederik_Sunne | CC0 1.0 | https://freesound.org/people/Frederik_Sunne/sounds/421726/ |
+| bees_n4.mp3 | 20170823: MS Stereo: Aspen tree bees 2 | chromakei | CC0 1.0 | https://freesound.org/people/chromakei/sounds/400393/ |
+| avwarn_n1.mp3 | Rocks.wav | adamgryu | CC0 1.0 | https://freesound.org/people/adamgryu/sounds/336023/ |
+| avwarn_n2.mp3 | Bricks/Stones/Rocks/Gravel Falling | iwanPlays | CC0 1.0 | https://freesound.org/people/iwanPlays/sounds/567249/ |
+| avwarn_n3.mp3 | Avalanche Hit | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/457528/ |
+| avwarn_n4.mp3 | Tumbling Rocks | Fission9 | CC0 1.0 | https://freesound.org/people/Fission9/sounds/488660/ |
+| empthrow_n1.mp3 | FX - Swoosh Swirl | Breviceps | CC0 1.0 | https://freesound.org/people/Breviceps/sounds/445963/ |
+| empthrow_n2.mp3 | Swoosh 1 | D4XX | CC0 1.0 | https://freesound.org/people/D4XX/sounds/607252/ |
+| empthrow_n3.mp3 | Swoosh 2 | D4XX | CC0 1.0 | https://freesound.org/people/D4XX/sounds/607251/ |
+| empthrow_n4.mp3 | hi speed electronic whoosh 1.wav | martian | CC0 1.0 | https://freesound.org/people/martian/sounds/19307/ |
+| deer_n1.mp3 | Horse Gallop - Loopable.mp3 | HebronTheatre | CC0 1.0 | https://freesound.org/people/HebronTheatre/sounds/197212/ |
+| deer_n2.mp3 | gallop.wav | SGAK | CC0 1.0 | https://freesound.org/people/SGAK/sounds/467749/ |
+| deer_n3.mp3 | R13-19-Muffled Hooves.wav | craigsmith | CC0 1.0 | https://freesound.org/people/craigsmith/sounds/479691/ |
+| deer_n4.mp3 | clatter of hooves.wav | specrad1 | CC0 1.0 | https://freesound.org/people/specrad1/sounds/571296/ |
+| motor_maus_n1.mp3 (Schleife) | Mower_Close_Startup_Idle_Shutoff | KieranKeegan | CC0 1.0 | https://freesound.org/people/KieranKeegan/sounds/431478/ |
+| motor_maus_n2.mp3 (Schleife) | Engine startup-idle-shutdown.wav | ainst | CC0 1.0 | https://freesound.org/people/ainst/sounds/702514/ |
+| motor_maus_n3.mp3 (Schleife) | Quad Bike_ATV Engine.wav | Alex_hears_things | CC0 1.0 | https://freesound.org/people/Alex_hears_things/sounds/379915/ |
+| motor_maus_n4.mp3 (Schleife) | lawn mower.wav | bsumusictech | CC0 1.0 | https://freesound.org/people/bsumusictech/sounds/84764/ |
+| motor_gegner_n1.mp3 (Schleife) | engine3_idle_loop.wav | ReadeOnly | CC0 1.0 | https://freesound.org/people/ReadeOnly/sounds/186940/ |
+| motor_gegner_n2.mp3 (Schleife) | Truck-Diesel 10dodge idle.mp3 | canucklovingbrit | CC0 1.0 | https://freesound.org/people/canucklovingbrit/sounds/478130/ |
+| motor_gegner_n3.mp3 (Schleife) | engine_idle_loop.wav | ReadeOnly | CC0 1.0 | https://freesound.org/people/ReadeOnly/sounds/186935/ |
+| motor_gegner_n4.mp3 (Schleife) | Diesel idle 2.wav | C-V | CC0 1.0 | https://freesound.org/people/C-V/sounds/565597/ |
+| motor_boss_n1.mp3 (Schleife) | Engine Idle | microman502 | CC0 1.0 | https://freesound.org/people/microman502/sounds/818291/ |
+| motor_boss_n2.mp3 (Schleife) | Ford Mustang Engine (1985).wav | lmbubec | CC0 1.0 | https://freesound.org/people/lmbubec/sounds/119449/ |
+| motor_boss_n3.mp3 (Schleife) | SFX_Car_Engine_Outside_Idle.wav | GiocoSound | CC0 1.0 | https://freesound.org/people/GiocoSound/sounds/401552/ |
+| motor_boss_n4.mp3 (Schleife) | car_idle_ext_loop.wav | AndrewAlexander | CC0 1.0 | https://freesound.org/people/AndrewAlexander/sounds/369054/ |
