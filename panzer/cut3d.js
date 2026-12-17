@@ -340,10 +340,11 @@
     { t: 33, d: 3.5, from: [1.2, 2.0, 7.6, -3, 1.2, -1.3], to: [3.0, 2.2, 7.6, 7, 1.0, -1.6] },                             // der Baron fährt lachend davon
     { t: 36.5, d: 5, from: [2.5, 0.2, -1.75, 3.4, 0.2, -3.35], to: [2.72, 0.22, -2.05, 3.4, 0.21, -3.35], fov: 30 },        // zwei Mäuse haben alles gesehen
     { t: 41.5, d: 3.3, from: [4.9, 1.3, 5.0, 3.8, 0.7, -0.6], to: [3.4, 1.1, 4.4, 1.9, 0.55, 0.5] },                        // Mama kommt mit dem Beerenzweig zurück
-    { t: 44.8, d: 2.7, on: () => world.mama.head.getWorldPosition(wp), from: [-0.95, -0.14, 0.95, 0.05, -0.05, 0], to: [-0.8, -0.12, 0.8, 0.05, -0.05, 0], fov: 26, lin: true }, // Tränen
+    { t: 44.8, d: 2.7, on: () => world.mama.head.getWorldPosition(wp), from: [-0.95, -0.26, 0.95, 0.04, -0.03, 0], to: [-0.78, -0.24, 0.78, 0.04, -0.03, 0], fov: 26, lin: true }, // Tränen
     { t: 47.5, d: 4.5, from: [2.62, 0.42, -2.0, 3.4, 0.3, -3.3], to: [2.8, 0.4, -2.25, 3.4, 0.3, -3.3], fov: 30 },          // „Das lassen wir nicht zu!“
     { t: 52, d: 5.5, from: [6.8, 0.95, -3.25, 4.8, 0.12, -4.75], to: [6.45, 0.8, -3.5, 4.9, 0.16, -4.85], fov: 36 },           // zu den Blechpanzern, Klappe auf und rein
-    { t: 57.5, d: 6.5, from: [6.45, 0.8, -3.5, 4.9, 0.16, -4.85], to: [9.0, 1.1, 0.4, 15.5, 0.3, -1.9], fov: 38 },          // die Verfolgung beginnt
+    { t: 57.5, d: 3.1, on: () => world.mtanks[0].root.getWorldPosition(wp), from: [1.6, 0.7, 1.0, 0.1, 0.15, -0.2], to: [1.95, 0.62, 0.85, -0.1, 0.15, -0.35], fov: 36, fov2: 40 }, // die Verfolgung beginnt: Kamera fährt vor den Panzern her
+    { t: 60.6, d: 3.4, from: [7.3, 0.9, -0.15, 12.5, 0.3, -1.8], to: [9.0, 1.1, 0.4, 16.5, 0.3, -1.9], fov: 38 },            // … und sie brausen den Waldweg hinunter davon
   ];
   const OUTRO_SHOTS = [
     { t: 0, d: 4.5, from: [-0.5, 1.0, 1.3, -1.6, 0.55, -0.9], to: [-0.7, 0.95, 1.1, -1.6, 0.55, -0.9], fov: 38 },
@@ -413,7 +414,8 @@
     if (u >= 6.4 && u < 8.7) { mg = 0.16 * sm(seg(u, 7.0, 7.6)); mo.nod = u > 7.2 ? Math.sin(u * 7) * 0.06 : 0; } // spricht mit Pünktchen
     if (u >= 8.7 && u < 41.5) { const r = route([[8.7, mHome[0], mHome[1]], [9.6, 0.4, -0.75], [10.5, 3.2, -1.45], [12.4, 12.5, -1.75], [12.9, 15, -1.85]], u); mx = r.x; mz = r.z; ma = r.a; mw = r.mov ? 1 : 0; if (u < 9.0) ma = mixA(0.05, r.a, sm(seg(u, 8.7, 9.0))); }
     if (u >= 41.5) { const r = route([[41.5, 13.5, -1.8], [42.5, 7.5, -1.6], [43.4, 3.6, -0.9], [44.0, mStop[0], mStop[1]]], u); mx = r.x; mz = r.z; ma = r.a; mw = r.mov ? 1.15 : 0;
-      const face = Math.atan2(kEnd[1] - mStop[1], kEnd[0] - mStop[0]); if (u >= 44.0) ma = mixA(r.a, face, sm(seg(u, 44.0, 44.35))); mo.sad = u > 44.3; mo.look = u > 44.0 && u <= 44.3 ? 0.1 : 0; }
+      const face = Math.atan2(kEnd[1] - mStop[1], kEnd[0] - mStop[0]); if (u >= 44.0) ma = mixA(r.a, face, sm(seg(u, 44.0, 44.35))); mo.sad = u > 44.3; mo.look = u > 44.0 && u <= 44.3 ? 0.1 : 0;
+      const up = sm(seg(u, 44.75, 45.4)) * (1 - sm(seg(u, 47.3, 47.5))); if (up > 0) { mo.look = 0.3 * up; mo.nod = 0.2 * up + Math.sin(u * 1.7) * 0.02; } } // in der Nahaufnahme hebt sie den Kopf ein Stück: man sieht ihr in die Augen
     mama.root.visible = u < 12.9 || u >= 41.5; mama.root.position.set(mx, 0, mz); mama.root.rotation.y = -ma;
     poseDeer(mama, u, mw, mg, mo);
     if (u >= 41.5) { // Zweig im Maul, fällt vor Schreck herunter
