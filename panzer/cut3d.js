@@ -267,7 +267,10 @@
     { t: 7, d: 5.5, from: [2.7, 1.05, 4.3, 0.15, 0.78, 0.75], to: [3.1, 1.15, 4.7, 0.9, 0.72, 0.4], fov: 38 },     // „Ich hole Beeren“ – Mama geht den Weg entlang davon
     { t: 12.5, d: 4.5, from: [2.5, 0.85, 3.6, 0.9, 0.45, 0.9], to: [2.1, 0.7, 3.2, 0.9, 0.42, 0.9] },           // Pünktchen jagt den Schmetterling
     { t: 17, d: 3, on: () => world.kitz.head.getWorldPosition(wp), from: [-0.42, 0.05, 1.25, 0.03, -0.02, 0], to: [-0.36, 0.04, 1.05, 0.03, -0.02, 0], fov: 28 },     // der Schmetterling landet auf der Nase
-    { t: 20, d: 4.6, from: [5.6, 1.5, 2.6, -4, 1.0, -1.3], to: [5.1, 1.4, 2.3, -4.5, 1.2, -1.3], shake: 0.05, grow: true }, // der Boden bebt, der Baron rollt aus dem Wald
+    // Der Boden bebt: Pünktchen erstarrt und dreht sich um; die Kamera schwenkt ihrem Blick nach – am Waldrand steht längst der Panzer des Barons
+    { t: 20, d: 1.1, from: [0.95, 0.8, 3.45, 1.35, 0.45, 1.0], to: [1.0, 0.82, 3.5, 1.3, 0.45, 1.0], fov: 38, shake: 0.03 },
+    { t: 21.1, d: 2.5, from: [1.0, 0.82, 3.5, 1.3, 0.45, 1.0], to: [2.3, 1.0, 4.2, -1.6, 1.0, -0.6], fov: 38, shake: 0.012 },
+    { t: 23.6, d: 1.0, from: [2.3, 1.0, 4.2, -1.6, 1.0, -0.6], to: [2.26, 1.0, 4.12, -1.7, 1.03, -0.62], fov: 38, shake: 0.012, grow: true },
     { t: 24.6, d: 4.9, from: [-2.5, 2.55, 0.9, -4.85, 2.32, -1.25], to: [-2.9, 2.5, 0.55, -4.85, 2.32, -1.25], fov: 34 }, // „Hahaha! Ein Reh!“
     { t: 29.5, d: 1.8, from: [-6.9, 3.15, -2.6, 1.25, 0.2, 1.1], to: [-6.7, 3.05, -2.55, 1.25, 0.2, 1.1], fov: 36 },      // er legt das Gewehr an
     { t: 31.3, d: 1.7, from: [-0.3, 0.6, 2.9, 1.15, 0.2, 1.15], to: [-0.1, 0.5, 2.7, 1.15, 0.18, 1.15], fov: 34 },             // Pünktchen sinkt ins Gras
@@ -361,6 +364,7 @@
     poseDeer(kitz, u, 0, u < 2 ? 0.35 * (1 - seg(u, 1.2, 2)) : 0, { hop: khop, lift: ky, shuffle: kturn, still: u >= 16.5 && u < 20.3, scared: u > 20.2 && !hit, down, closed: hit ? sm(seg(u, SHOT_AT + 0.5, SHOT_AT + 1.6)) : undefined,
       look: u >= 17 && u < 20 ? -0.12 : u > 7 && u < 8.6 ? 0.12 : 0, headTurn: u > 7 && u < 8.6 ? 0.25 : 0, tilt: u >= 17.6 && u < 20 ? Math.sin((u - 17.6) * 2.2) * 0.12 : 0 });
     if (down > 0.99) kitz.body.position.y += Math.sin(u * 2.6) * 0.006; // atmet: verletzt, nicht tot
+    if (u > 18.7 && u < 20) [[18.7, 19.15, 0], [19.35, 19.95, 1]].forEach(([a, b, e]) => { if (u > a && u < b) kitz.ears[e].rotation.z += Math.sin((u - a) * 30) * 0.26 * Math.sin(seg(u, a, b) * Math.PI); }); // die Ohren zucken: Da brummt etwas im Wald
     // --- Mama: grast, verabschiedet sich, geht den Waldweg entlang davon, kommt mit dem Beerenzweig zurück
     const mHome = M_HOME, mStop = M_STOP;
     let mx = mHome[0], mz = mHome[1], ma = 0.05, mg = u < 6.4 ? 0.5 + 0.5 * Math.sin(u * 0.8 - 0.4) : 0, mo = {};
@@ -404,10 +408,10 @@
     if (u > 20.2 && u < 25) fx.birds.forEach((b, i) => { b.visible = true; const k = u - 20.2 - i * 0.07; b.position.set(-9 + i * 0.9 + k * 2.4, 3.2 + Math.max(0, k) * 1.7 + (i % 3) * 0.3, -6.5 + (i % 4) * 0.7 - k * 0.5); b.rotation.y = 0.3; b.children.forEach((w, j) => { if (j) w.rotation.x = (j === 1 ? 1 : -1) * Math.sin(u * 19 + i) * 0.8; }); });
     // --- Baron Krawall: rollt auf dem Waldweg heran, lacht, legt das Gewehr an, schießt, fährt lachend davon
     let bx = -19, bmov = 0;
-    if (u >= 20.6) { const k = sm(seg(u, 20.6, 24.4)); bx = lerp(-16.5, btx, k); bmov = k < 1 ? 1 : 0; }
+    if (u >= 17.3) { const k = 1 - Math.pow(1 - seg(u, 17.3, 20.3), 2); bx = lerp(-16.5, btx, k); bmov = k < 1 ? 1 : 0; } // rollt heran, während die Kamera noch an Pünktchens Nase hängt: Man hört ihn nur
     if (u >= 33.6) { const k = seg(u, 33.6, 37.6); bx = lerp(btx, 19, k * k); bmov = k > 0 && k < 1 ? 1 : 0; }
     const bang = Math.atan(-0.03);
-    placeTank(btank, bx, trailZ(bx), bang, u, bmov); btank.root.visible = u >= 20.4 && u < 37.7; btank.root.updateMatrixWorld(true);
+    placeTank(btank, bx, trailZ(bx), bang, u, bmov); btank.root.visible = u >= 17.2 && u < 37.7; btank.root.updateMatrixWorld(true);
     btank.gunYaw.getWorldPosition(wp);
     const aimY = Math.atan2(kEnd[1] - wp.z, kEnd[0] - wp.x) - bang, aimP = -Math.atan2(wp.y + 0.2 - 0.35, Math.hypot(kEnd[0] - wp.x, kEnd[1] - wp.z));
     const grab = sm(seg(u, 27.9, 29.4)) * (1 - sm(seg(u, 32.4, 33.4))), rec = u >= SHOT_AT ? Math.exp(-(u - SHOT_AT) * 7) : 0;
@@ -421,7 +425,7 @@
     if (u >= SHOT_AT && u < SHOT_AT + 0.07) { const tr = fx.tracer; tr.visible = true; wq.set(kEnd[0], 0.42, kEnd[1]); const len = wp.distanceTo(wq); tr.position.copy(wp).lerp(wq, 0.5); tr.scale.set(0.012, len, 0.012); tr.quaternion.setFromUnitVectors(V(0, 1, 0), wq.clone().sub(wp).normalize()); }
     for (let i = 0; i < 5; i++) { const k = seg(u, SHOT_AT + i * 0.04, SHOT_AT + 1.3 + i * 0.1); if (k > 0 && k < 1) puff(16 + i, wp.x + k * 0.5 + Math.sin(i * 2) * 0.05, wp.y + 0.02, wp.z + Math.cos(i * 3) * 0.06, k, 0.55, 0.6, 0xe8e4dc); }
     for (let i = 0; i < 4; i++) { const k = seg(u, SHOT_AT + 0.05 + i * 0.03, SHOT_AT + 1.2 + i * 0.05); if (k > 0 && k < 1) puff(21 + i, kEnd[0] + Math.sin(i * 2.1) * 0.22, 0.15, kEnd[1] + Math.cos(i * 1.7) * 0.2, k, 0.45, 0.5, 0xd8d0b8); }
-    if (btank.root.visible) bossSmoke(u, bmov, u > 24.4 && u < 33.6);
+    if (btank.root.visible) bossSmoke(u, bmov, u > 20.3 && u < 33.6);
     const w = u < LIE_AT ? u : u < LIE_AT + LIE_LEN ? LIE_AT - 0.001 : u - LIE_LEN; // Uhr der Mäuse: steht still, während Mama sich hinlegt
     // --- Blechpanzer der Mäuse: stehen hinter dem Busch am Versteck; Luke springt auf, Mäuse hüpfen hinein, dann dem Baron hinterher
     const hatchAt = [53.7, 54.15], jumpAt = [54.2, 54.65], tw = new T.Vector3();

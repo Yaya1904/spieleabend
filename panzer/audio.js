@@ -1,6 +1,7 @@
 // Blechpanzer – eigene Sounds (Web Audio) und Marschmusik mit echten Instrumenten-Samples (CC0, siehe samples.js)
 window.TankAudio = (() => {
   let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
+  let outBus = null, revOut = null, songBus = null, hvBus = null, hv = null; const tailBuses = {}; // Nachhall im Freien, Lied-Bus (wird für die Mausfreunde leiser), Mausfreunde-Musik
   let muted = localStorage.getItem('bp_muted') === '1';
   let musicOn = localStorage.getItem('bp_music') !== '0';
   let sfxOn = localStorage.getItem('bp_sfx') !== '0';
@@ -30,12 +31,15 @@ window.TankAudio = (() => {
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
     scoreBus = null; scBus = null; for (const n in LOOPS) delete LOOPS[n]; if (sc) { clearInterval(sc.timer); sc = null; }
     musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
+    songBus = ctx.createGain(); songBus.connect(musBus); revOut = null; for (const k in tailBuses) delete tailBuses[k];
+    if (hv) { clearInterval(hv.timer); hv = null; } hvBus = ctx.createGain(); hvBus.gain.value = sfxOn || musicOn ? HV_GAIN : 0; hvBus.connect(comp);
     // Hall für Musik und Jingles
     try {
       rev = makeReverb(); const rg = ctx.createGain(); rg.gain.value = 0.9; rev.connect(rg); rg.connect(comp);
       const ms = ctx.createGain(); ms.gain.value = 0.28; musBus.connect(ms); ms.connect(rev);
       jBus = ctx.createGain(); jBus.gain.value = 0.55; jBus.connect(sfxBus);
       jSend = ctx.createGain(); jSend.gain.value = sfxOn ? 0.25 : 0; jBus.connect(jSend); jSend.connect(rev);
+      const hs = ctx.createGain(); hs.gain.value = 0.5; hvBus.connect(hs); hs.connect(rev);
     } catch (e) { jBus = sfxBus; }
   }
   // Wächter: hängt der Kontext (iPad unterbricht Ton z. B. bei AirPlay-Aussetzern) oder steckt ein ungültiger Wert im Signalweg,
@@ -73,7 +77,7 @@ window.TankAudio = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t0 + (o.attack || 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(o.bus || sfxBus);
+    osc.connect(g); g.connect(o.bus || outBus || sfxBus);
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
   function noise(dur, o = {}) {
@@ -88,7 +92,7 @@ window.TankAudio = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(o.vol || 0.3, t0 + (o.attack || 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(f); f.connect(g); g.connect(o.bus || sfxBus);
+    src.connect(f); f.connect(g); g.connect(o.bus || outBus || sfxBus);
     src.loop = true; src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
   }
   // ---------- Fahrgeräusch (Kettenrasseln + Motor) ----------
@@ -333,9 +337,8 @@ window.TankAudio = (() => {
     alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
     avwarn() { noise(1.1, { filter: 'lowpass', freq: 220, to: 600, vol: 0.35, attack: 0.3 }); tone(60, 1, { to: 45, vol: 0.2 }); },
     snowpuff() { noise(0.35, { filter: 'highpass', freq: 1800, vol: 0.18 }); noise(0.25, { filter: 'lowpass', freq: 500, vol: 0.2 }); },
-    ultimate() { // Mausfreunde gerufen: Pfiff auf zwei Fingern, kleine Fanfare, tiefer Schub (das Spiel hält an)
+    ultimate() { // Mausfreunde gerufen: Pfiff auf zwei Fingern, tiefer Schub (das Spiel hält an); die Musik dazu spielt heaven()
       tone(1900, 0.16, { to: 2900, type: 'sine', vol: 0.11 }); tone(2900, 0.24, { to: 3500, type: 'sine', vol: 0.1, at: 0.2 });
-      [72, 76, 79].forEach((m, i) => tone(n(m), 0.14, { type: 'triangle', vol: 0.11, at: 0.52 + i * 0.11 })); tone(n(84), 0.5, { type: 'triangle', vol: 0.12, at: 0.85 }); tone(n(72), 0.5, { type: 'triangle', vol: 0.07, at: 0.85 });
       tone(92, 0.55, { to: 52, vol: 0.2 }); },
     ultgo() { // der Zug läuft los: Getrappel vieler kleiner Pfoten, dazwischen Quieker
       for (let i = 0; i < 92; i++) { const at = i * 0.036 + Math.random() * 0.02, k = Math.sin(Math.min(1, at / 3.4) * Math.PI); noise(0.022, { filter: 'bandpass', freq: 2400 + Math.random() * 1600, q: 2, vol: 0.025 + 0.05 * k, at }); }
@@ -693,7 +696,7 @@ window.TankAudio = (() => {
     const e = sbuf[nm], src = ctx.createBufferSource(), g = ctx.createGain(), r = d.rate || [0.96, 1.04];
     src.buffer = e.b; src.playbackRate.value = r[0] + Math.random() * (r[1] - r[0]);
     g.gain.value = (d.vol == null ? 0.8 : d.vol) * (0.94 + Math.random() * 0.12);
-    src.connect(g); g.connect(sfxBus);
+    src.connect(g); g.connect(outBus || sfxBus);
     if (d.wet && rev) { const w = ctx.createGain(); w.gain.value = d.wet; g.connect(w); w.connect(rev); }
     src.start(ctx.currentTime, e.off);
     return true;
@@ -702,6 +705,32 @@ window.TankAudio = (() => {
   let recOn = localStorage.getItem('bp_rec') !== '0', sfxPick = {};
   try { sfxPick = JSON.parse(localStorage.getItem('bp_sfxpick') || '{}') || {}; } catch (e) { sfxPick = {}; }
   function playSyn(name) { if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); }
+  // Nachhall im Freien für alles, was knallt: Der Klang geht zusätzlich in ein Echo (Rückwürfe vom Waldrand, dann dunkles Ausrollen).
+  // Anteil je Klang; die Rückkehr läuft über den Geräusch-Bus, „Geräusche aus“ schaltet also auch das Echo stumm.
+  const TAIL = { boom: 0.25, blast: 0.55, mboom: 0.55, shellboom: 0.34, barrel: 0.5, mlaunch: 0.3, rocket: 0.3, bombdrop: 0.3, rockbreak: 0.25, bossdown: 0.5, mega: 0.5, thunder: 0.4, firework: 0.35, rumms: 0.4, donner: 0.4, lawine: 0.3 };
+  const GUN_TAIL = { rakete: 0.34, moerser: 0.4, boss: 0.36, gross: 0.26, schwer: 0.26 };
+  function makeEcho() {
+    const sr = ctx.sampleRate, len = Math.floor(sr * 2.6), ir = ctx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c), taps = [[0.13 + c * 0.017, 0.5], [0.27 - c * 0.02, 0.36], [0.46 + c * 0.03, 0.26], [0.71 - c * 0.025, 0.16]]; let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr; let a = 0.2 * Math.exp(-t / 0.7) * Math.min(1, t / 0.06) * Math.pow(1 - i / len, 0.5);
+        for (const [tt, g] of taps) { const x = (t - tt) / 0.022; if (x > 0 && x < 5) a += g * x * Math.exp(1 - x); }
+        lp += (Math.random() * 2 - 1 - lp) * (0.4 - 0.28 * Math.min(1, t / 2));
+        d[i] = lp * a;
+      }
+    }
+    const cv = ctx.createConvolver(); cv.buffer = ir; return cv;
+  }
+  function tailBus(a) {
+    if (!a || !ctx.createConvolver) return null;
+    if (!revOut) { revOut = makeEcho(); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 130; hp.Q.value = 0.5; const rg = ctx.createGain(); rg.gain.value = 2.5; revOut.connect(hp); hp.connect(rg); rg.connect(sfxBus); } // Rückkehr nach Messung: Echo rund 20 dB unter dem Knall, nach 2 s verklungen
+    if (!tailBuses[a]) { const b = ctx.createGain(); b.connect(sfxBus); const sd = ctx.createGain(); sd.gain.value = a; b.connect(sd); sd.connect(revOut); tailBuses[a] = b; }
+    return tailBuses[a];
+  }
+  let tailOn = localStorage.getItem('bp_tail') !== '0';
+  function withTail(a, fn) { try { outBus = tailOn ? tailBus(a) : null; } catch (e) { outBus = null; } try { fn(); } finally { outBus = null; } }
+  function playOut(name, mode, variant) { if (TAIL[name]) withTail(TAIL[name], () => playMode(name, mode, variant)); else playMode(name, mode, variant); }
   function playMode(name, mode, variant) {
     if (mode === 'auto') mode = (SFX[name] && SFX[name].use) || 'syn'; // im Spiel gilt die feste Auswahl aus sfx.js
     if (mode === 'syn' || !SFX[name]) { playSyn(name); return; }
@@ -722,7 +751,7 @@ window.TankAudio = (() => {
     (o.det || [0, 11]).forEach((det) => { const os = ctx.createOscillator(); os.type = o.type || 'sawtooth'; os.detune.value = det * 10; os.frequency.setValueAtTime(f0, t0); if (o.up) { os.frequency.exponentialRampToValueAtTime(o.up, t0 + dur * 0.2); os.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.95); } else os.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.92); os.connect(f); os.start(t0); os.stop(t0 + dur + 0.04); });
     f.connect(g); g.connect(out);
   }
-  function playBuf(nm, vol, rate) { const e = sbuf[nm]; if (!e) return false; const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(sfxBus); src.start(ctx.currentTime, e.off); return true; }
+  function playBuf(nm, vol, rate) { const e = sbuf[nm]; if (!e) return false; const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(outBus || sfxBus); src.start(ctx.currentTime, e.off); return true; }
   const rec = (nm, vol, rate, fb) => (v) => { if (!playBuf(nm, vol, (rate || 1) * v)) fb(v); };
   const blaster = (v) => { zap(1500 * v, 140, 0.2, 0.42, { ff0: 3200 * v, ff1: 420 }); tone(120 * v, 0.16, { to: 38, vol: 0.5 }); noise(0.035, { filter: 'highpass', freq: 2500, vol: 0.14 }); };
   const blasterTief = (v) => { zap(1050 * v, 100, 0.22, 0.46, { ff0: 2300 * v, ff1: 300, q: 5 }); tone(98 * v, 0.2, { to: 32, vol: 0.58 }); noise(0.04, { filter: 'bandpass', freq: 1500, q: 1.2, vol: 0.16 }); };
@@ -799,15 +828,20 @@ window.TankAudio = (() => {
   const GUN_VOL = { maus: 0.6, doppel: 0.6, gross: 0.8, leicht: 0.5, salve: 0.45, schwer: 0.7, quer: 0.55, kroete: 0.55, boss: 0.9, rakete: 0.6, moerser: 0.65, mg: 0.5 };
   function playNeu(nm, vol, rate, wet) {
     const e = sbuf[nm]; if (!e) return false;
-    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(sfxBus);
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(outBus || sfxBus);
     if (wet && rev) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(rev); }
     src.start(ctx.currentTime); return true;
   }
-  for (const k in GUNS) (NEU[k] || []).forEach(([f, title], n) => { const G = GUNS[k], fb = G.v[G.def][1]; G.v.push(['Neu ' + (n + 1) + ' · ' + title, (v) => { if (!playNeu(f, GUN_VOL[k] || 0.6, 0.97 + (v - 0.94) * 0.5, 0.22)) { loadNeu(f); fb(v); } }, f]); });
+  // Yanniks Auswahl vom 17.12., 22:09: welche neue Aufnahme je Waffe fest im Spiel läuft (Nummer wie im Klang-Studio); ohne Eintrag bleibt der bisherige Klang
+  const GUN_NEU_DEF = { doppel: 1, gross: 3, salve: 2, schwer: 1, kroete: 2, rakete: 5, moerser: 5, mg: 1 };
+  for (const k in GUNS) { const G = GUNS[k], base = G.v.length, fb = G.v[G.def][1];
+    (NEU[k] || []).forEach(([f, title], n) => { G.v.push(['Neu ' + (n + 1) + ' · ' + title, (v) => { if (!playNeu(f, GUN_VOL[k] || 0.6, 0.97 + (v - 0.94) * 0.5, 0.22)) { loadNeu(f); fb(v); } }, f]); });
+    if (GUN_NEU_DEF[k] && G.v[base + GUN_NEU_DEF[k] - 1]) G.def = base + GUN_NEU_DEF[k] - 1; }
   function gun(slot, i) {
     const G = GUNS[slot] || GUNS.maus, now = ctx.currentTime;
     if (i === undefined) { if (now - (gunAt[slot] || 0) < 0.03) return; gunAt[slot] = now; i = gunPick[slot] === undefined ? G.def : gunPick[slot]; }
-    (G.v[i] || G.v[G.def])[1](0.94 + Math.random() * 0.12);
+    const sh = () => (G.v[i] || G.v[G.def])[1](0.94 + Math.random() * 0.12);
+    if (GUN_TAIL[slot]) withTail(GUN_TAIL[slot], sh); else sh();
   }
   function makeReverb() { // kleiner Saal: generierte Impulsantwort
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -954,7 +988,7 @@ window.TankAudio = (() => {
     if (mus && mus.name === name) return;
     stopMusic(); ambient(false);
     const S = SONGS[name]; if (!S) return;
-    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus);
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(songBus || musBus);
     const m = { name, g, timer: null };
     mus = m;
     const go = () => {
@@ -1187,6 +1221,7 @@ window.TankAudio = (() => {
   // aufgerufen und setzt alles ein, was gerade fällig ist. Pausiert die Szene, kommt nichts nach; springt sie, setzt die Musik dort neu ein.
   // Besetzung: Streicherfläche (Synthese), dazu die echten Instrumente der Kapelle (Harfe, Flöte, Klarinette, Horn, Tuba, Pauke …).
   let scoreBus = null, scoreSt = null;
+  const HV_GAIN = 1.3; // Mausfreunde-Musik: eigener Bus am Kompressor (läuft, wenn Musik ODER Geräusche an sind)
   const SCORE_GAIN = 2; // nach Messung: deutlich hörbar, aber unter Stimmen und Geräuschen
   const SCORES = {};
   function scoreOut() { if (!scoreBus) { scoreBus = ctx.createGain(); scoreBus.gain.value = 0; scoreBus.connect(musBus); } return scoreBus; }
@@ -1197,7 +1232,7 @@ window.TankAudio = (() => {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + a); if (o.swell) g.gain.linearRampToValueAtTime(vol * o.swell, T + hold); else g.gain.setValueAtTime(vol, T + hold); g.gain.linearRampToValueAtTime(0.0001, T + hold + rel);
     let out = lp;
     if (o.trem) { const tg = ctx.createGain(); tg.gain.value = 0.62; const l = ctx.createOscillator(), lg = ctx.createGain(); l.type = 'triangle'; l.frequency.value = o.trem; lg.gain.value = 0.38; l.connect(lg); lg.connect(tg.gain); l.start(T); l.stop(end); lp.connect(tg); out = tg; }
-    out.connect(g); g.connect(scoreOut());
+    out.connect(g); g.connect(o.bus || scoreOut());
     const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.9; vg.gain.value = o.vib == null ? 6 : o.vib; vib.connect(vg); vib.start(T); vib.stop(end);
     ms.forEach((m, i) => { for (const det of [-7, 6]) {
       const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = 'sawtooth'; osc.frequency.value = n(m); osc.detune.value = det + (i % 2 ? 3 : -2); vg.connect(osc.detune); og.gain.value = 0.5 / Math.sqrt(ms.length); osc.connect(og);
@@ -1310,6 +1345,70 @@ window.TankAudio = (() => {
     S.t = t; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(SCORE_GAIN, ctx.currentTime, 0.06);
     while (S.i < S.ev.length && S.ev[S.i][0] <= t + 0.14) { const e = S.ev[S.i++]; try { e[1](ctx.currentTime + Math.max(0.012, e[0] - t)); } catch (err) { console.warn(err); } }
   }
+  // ---------- Mausfreunde: himmlische Musik, solange die Mäuse laufen (eigene Komposition, D-Dur mit lydischem Glanz) ----------
+  // heaven(true) beim Rufen: Chor und Harfe schwellen in der Pause an (1,5 s), dann blüht alles auf und läuft taktweise weiter.
+  // heaven(false), sobald die Mäuse durch sind: Schlussakkord klingt aus. Das laufende Lied wird solange leiser.
+  const HV_BAR = 1.6, HV_HOLD = 1.5;
+  // „Aah“-Chor: je Stimme drei verstimmte Sägezähne mit eigenem Vibrato durch vier Formantfilter
+  function choir(ms, T, dur, vol, bus, o = {}) {
+    const a = o.a == null ? 0.35 : o.a, rel = o.rel == null ? 0.8 : o.rel, hold = Math.max(a, dur), end = T + hold + rel + 0.1;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + a); g.gain.setValueAtTime(vol, T + hold); g.gain.linearRampToValueAtTime(0.0001, T + hold + rel); g.connect(bus);
+    const pre = ctx.createGain();
+    [[760, 4, 1], [1150, 5, 0.62], [2750, 7, 0.3], [3500, 8, 0.14]].forEach(([f, q, lv]) => { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const fg = ctx.createGain(); fg.gain.value = lv; pre.connect(bp); bp.connect(fg); fg.connect(g); });
+    const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 520; const lg = ctx.createGain(); lg.gain.value = 0.3; pre.connect(low); low.connect(lg); lg.connect(g); // Brustklang
+    ms.forEach((m, i) => {
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6 + i * 0.37; vg.gain.setValueAtTime(0, T); vg.gain.linearRampToValueAtTime(11, T + 0.5); vib.connect(vg); vib.start(T); vib.stop(end);
+      [-9, 1, 8].forEach((det, k) => { const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = 'sawtooth'; osc.frequency.value = n(m); osc.detune.value = det; vg.connect(osc.detune); og.gain.value = 0.34 / Math.sqrt(ms.length);
+        if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = (k - 1) * 0.5 + (i % 2 ? 0.15 : -0.15); osc.connect(og); og.connect(p); p.connect(pre); } else { osc.connect(og); og.connect(pre); }
+        osc.start(T); osc.stop(end); });
+    });
+  }
+  const hvNote = (inst, m, T, dur, vol, bus, o) => { if (loaded) note(inst, m, T, dur, vol, bus, o); };
+  // vier Takte, die sich im Kreis drehen: D – E/D (lydisch) – h-Moll – G/A; beim zweiten Durchlauf singt der Sopran eine Oktave höher
+  const HV_BARS = [
+    { ch: [62, 66, 69, 76], bass: 38, harp: [50, 57, 62, 66, 69, 74, 78, 81], mel: [[74, 2], [78, 1], [81, 1]] },
+    { ch: [62, 68, 71, 76], bass: 38, harp: [50, 56, 59, 64, 68, 71, 76, 80], mel: [[80, 3], [76, 1]] },
+    { ch: [59, 66, 69, 74], bass: 35, harp: [47, 54, 59, 62, 66, 69, 74, 78], mel: [[78, 2], [74, 1], [71, 1]] },
+    { ch: [59, 62, 67, 74], ch2: [61, 64, 69, 76], bass: 31, bass2: 33, harp: [43, 50, 55, 59, 45, 52, 57, 64], mel: [[74, 2], [76, 2]] },
+  ];
+  function hvBar(k, T) {
+    const B = HV_BARS[k % 4], out = hv.g, hi = k % 8 >= 4, q = HV_BAR / 4;
+    if (B.ch2) { choir(B.ch, T, q * 2 - 0.1, 0.5, out, { a: 0.12, rel: 0.5 }); choir(B.ch2, T + q * 2, q * 2 - 0.1, 0.55, out, { a: 0.12, rel: 0.6 }); }
+    else choir(hi ? B.ch.concat(B.ch[3] + 12) : B.ch, T, HV_BAR - 0.1, 0.52, out, { a: k ? 0.12 : 0.05, rel: 0.6 });
+    pad([B.bass, B.bass + 12], T, B.bass2 ? q * 2 : HV_BAR, 0.1, { a: 0.1, rel: 0.5, lp: 700, bus: out }); if (B.bass2) pad([B.bass2, B.bass2 + 12], T + q * 2, q * 2, 0.11, { a: 0.1, rel: 0.5, lp: 700, bus: out });
+    B.harp.forEach((m, i) => hvNote('harp', m + (hi ? 12 : 0), T + i * q / 2, 0.5, 0.34 + i * 0.02, out, { pan: -0.5 + i * 0.14 }));
+    let at = 0; B.mel.forEach(([m, len]) => { const d = len * q; hvNote('horn', m - 12, T + at, d - 0.04, 0.3, out, { rel: 0.15 }); hvNote('flute', m + (hi ? 12 : 0), T + at, d - 0.04, 0.22, out, { rel: 0.12 }); hvNote('glock', m + 12, T + at, 0.3, 0.16, out); at += d; });
+    if (k % 4 === 0) { hvNote('timp', 38, T, 0.9, 0.3, out, { ring: true }); hvNote('tri', 84, T, 0.6, 0.16, out, { ring: true }); }
+    if (!loaded) B.mel.reduce((a, [m, len]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = n(m); g.gain.setValueAtTime(0.0001, T + a); g.gain.linearRampToValueAtTime(0.12, T + a + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, T + a + len * q); o.connect(g); g.connect(out); o.start(T + a); o.stop(T + a + len * q + 0.05); return a + len * q; }, 0);
+  }
+  function heaven(on) {
+    const now = ctx.currentTime;
+    if (on) {
+      if (hv) heavenEnd(true);
+      loadSamples();
+      const g = ctx.createGain(), T0 = now + 0.03, B0 = T0 + HV_HOLD; g.connect(hvBus);
+      const h = hv = { g, T0, B0, k: 0, timer: null };
+      if (songBus) { songBus.gain.cancelScheduledValues(now); songBus.gain.setTargetAtTime(0.22, now, 0.12); }
+      // Auftakt in der Pause: der Chor schwillt aus dem Nichts an, die Harfe rauscht hinauf, Paukenwirbel
+      choir([57, 62, 64, 69], T0, HV_HOLD - 0.1, 0.42, g, { a: HV_HOLD - 0.15, rel: 0.35 });
+      [50, 54, 57, 62, 64, 66, 69, 74, 76, 78, 81, 86].forEach((m, i) => hvNote('harp', m, B0 - 0.72 + i * 0.058, 0.5, 0.2 + i * 0.022, g, { pan: -0.6 + i * 0.1 }));
+      for (let i = 0; i < 14; i++) hvNote('timp', 38, B0 - 0.8 + i * 0.056, 0.2, 0.05 + i * 0.016, g, { ring: true });
+      hvNote('crash', 60, B0, 1.5, 0.2, g, { ring: true }); [86, 90, 93].forEach((m, i) => hvNote('glock', m, B0 + i * 0.07, 0.4, 0.2, g));
+      const step = () => { if (hv !== h) return; while (h.B0 + h.k * HV_BAR < ctx.currentTime + 0.35) { try { hvBar(h.k, Math.max(ctx.currentTime + 0.01, h.B0 + h.k * HV_BAR)); } catch (e) { console.warn(e); } h.k++; } };
+      h.timer = setInterval(step, 90);
+    } else if (hv) heavenEnd(false);
+  }
+  function heavenEnd(quick) {
+    const h = hv, now = ctx.currentTime; hv = null; clearInterval(h.timer);
+    h.g.gain.cancelScheduledValues(now); h.g.gain.setTargetAtTime(0, now, quick ? 0.04 : 0.16);
+    if (songBus) { songBus.gain.cancelScheduledValues(now); songBus.gain.setTargetAtTime(1, now + (quick ? 0 : 1.2), 0.5); }
+    if (quick || now < h.B0) return; // abgebrochen, bevor die Mäuse losliefen: kein Schlussakkord
+    const e = ctx.createGain(); e.connect(hvBus); // Schlussakkord: reines D-Dur, klingt lange aus
+    choir([62, 66, 69, 74, 78], now + 0.02, 0.5, 0.5, e, { a: 0.08, rel: 1.9 });
+    pad([38, 50], now + 0.02, 0.6, 0.1, { a: 0.05, rel: 1.6, lp: 700, bus: e });
+    [62, 69, 74, 78, 81, 86, 90].forEach((m, i) => hvNote('harp', m, now + 0.02 + i * 0.05, 0.6, 0.3, e, { pan: -0.4 + i * 0.13 }));
+    [86, 93, 98].forEach((m, i) => hvNote('glock', m, now + 0.1 + i * 0.12, 0.5, 0.18, e)); hvNote('tri', 84, now + 0.02, 0.6, 0.14, e, { ring: true });
+  }
   function scoreOff() { if (scoreBus) { scoreBus.gain.cancelScheduledValues(ctx.currentTime); scoreBus.gain.setTargetAtTime(0, ctx.currentTime, 0.14); } if (scoreSt) scoreSt.t = -9; }
   return {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
@@ -1324,8 +1423,11 @@ window.TankAudio = (() => {
     // Filmmusik: jedes Bild mit Szenenname ('intro', 'cliff:berg', 'outro') und Szenenzeit aufrufen; scoreOff() blendet aus
     score(name, t) { try { if (!ctx) return; score(name, t); } catch (e) { console.warn(e); } },
     scoreOff() { try { if (ctx) scoreOff(); } catch (e) {} },
+    // Mausfreunde-Musik: true beim Rufen, false sobald die Mäuse durch sind
+    heaven(on) { try { if (ctx && hvBus) heaven(!!on); } catch (e) { console.warn(e); } },
+    get heavenOn() { return !!hv; },
     get scoreNames() { return ['intro', 'cliff:berg', 'cliff:sumpf', 'cliff:nacht', 'cliff:fluss', 'cliff:burg', 'outro']; },
-    play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
+    play(name) { try { if (!ctx) return; playOut(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
     // Schussklang eines Waffen-Platzes (maus, doppel, gross, leicht, salve, schwer, quer, kroete, boss, rakete, moerser, mg)
     gun(slot) { try { if (!ctx) return; gun(slot); } catch (e) {} },
@@ -1333,7 +1435,7 @@ window.TankAudio = (() => {
     get gunSlots() { const o = {}; for (const k in GUNS) o[k] = { de: GUNS[k].de, who: GUNS[k].who, def: GUNS[k].def, names: GUNS[k].v.map((x) => x[0]), neu: GUNS[k].v.map((x) => !!x[2]) }; return o; },
     get gunPick() { return gunPick; },
     setGunPick(slot, i) { if (i === null || i === undefined || i === GUNS[slot].def) delete gunPick[slot]; else { gunPick[slot] = i; const e = GUNS[slot].v[i]; if (e && e[2]) loadNeu(e[2]); } localStorage.setItem('bp_gunpick', JSON.stringify(gunPick)); },
-    playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },
+    playAs(name, mode, variant) { try { if (!ctx) init(); playOut(name, mode, variant); } catch (e) {} },
     sfxReady() { return loadSfx(); },
     get sfxSlots() { return SFX; },
     get fxNames() { return Object.keys(fx); },
@@ -1348,7 +1450,9 @@ window.TankAudio = (() => {
     get musicOn() { return musicOn; },
     setMuted(m) { muted = m; localStorage.setItem('bp_muted', m ? '1' : '0'); if (master) master.gain.value = m ? 0 : 0.8; },
     get sfxOn() { return sfxOn; },
-    setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; if (jSend) jSend.gain.value = on ? 0.25 : 0; },
-    setMusic(on) { musicOn = on; localStorage.setItem('bp_music', on ? '1' : '0'); if (musBus) musBus.gain.value = on ? 0.32 : 0; },
+    // Nachhall im Freien an/aus (Klang-Studio, zum Vergleichen)
+    get tail() { return tailOn; }, setTail(on) { tailOn = !!on; localStorage.setItem('bp_tail', on ? '1' : '0'); },
+    setSfx(on) { sfxOn = on; localStorage.setItem('bp_sfx', on ? '1' : '0'); if (sfxBus) sfxBus.gain.value = on ? 0.9 : 0; if (jSend) jSend.gain.value = on ? 0.25 : 0; if (hvBus) hvBus.gain.value = sfxOn || musicOn ? HV_GAIN : 0; },
+    setMusic(on) { musicOn = on; localStorage.setItem('bp_music', on ? '1' : '0'); if (musBus) musBus.gain.value = on ? 0.32 : 0; if (hvBus) hvBus.gain.value = sfxOn || musicOn ? HV_GAIN : 0; },
   };
 })();

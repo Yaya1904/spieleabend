@@ -1,6 +1,6 @@
 // Blechpanzer – aufgenommene Geräusche aus CC0-Paketen (Dateien in sounds/sfx/, Quellen in sounds/sfx/LIZENZ.md).
 // Platz -> { f: [Dateien], vol, rate: [min, max], wet: Hall-Anteil, de: Name im Klang-Studio,
-//   use: was im Spiel läuft – 'rec' = Aufnahme, 'both' = Aufnahme + bisheriger Klang, ohne Angabe = bisheriger Klang (Yanniks Auswahl vom 17.12., abends bestätigt),
+//   use: was im Spiel läuft – 'n:<Datei>' = neue Aufnahme aus sounds/neu/ (Yanniks Auswahl vom 17.12., 22:09), 'rec' = Aufnahme, 'both' = Aufnahme + bisheriger Klang, ohne Angabe = bisheriger Klang
 //   pick: [Dateien] = nur diese Varianten spielen, also: nur noch fürs Klang-Studio („Beides“ zum Vergleich) }
 // Fehlt eine Datei, spielt automatisch der bisherige Klang.
 (() => {
@@ -9,36 +9,36 @@
     // Waffen
     shot: { de: 'Panzerschuss', f: v('shot', 4), vol: 0.75, rate: [0.94, 1.06] },
     rocket: { de: 'Rakete (Schuss)', f: v('rocket', 2), vol: 0.5, also: true },
-    mlaunch: { de: 'Lenkrakete / Ansturm', f: v('rocket', 2), vol: 0.45, rate: [1.1, 1.25], also: true },
-    boom: { de: 'Panzer verpufft', f: v('boom', 3), vol: 0.6, also: true, wet: 0.2 },
-    blast: { de: 'Große Explosion', f: v('blast', 2), vol: 0.6, also: true, wet: 0.25 },
+    mlaunch: { de: 'Lenkrakete / Ansturm', use: 'n:mlaunch_n2', f: v('rocket', 2), vol: 0.45, rate: [1.1, 1.25], also: true },
+    boom: { de: 'Panzer verpufft', use: 'n:boom_n3', f: v('boom', 3), vol: 0.6, also: true, wet: 0.2 },
+    blast: { de: 'Große Explosion', use: 'n:blast_n5', f: v('blast', 2), vol: 0.6, also: true, wet: 0.25 },
     mboom: { de: 'Raketeneinschlag', f: v('blast', 2), vol: 0.7, rate: [0.86, 0.94], also: true, wet: 0.3 },
-    shellboom: { de: 'Granate schlägt ein', f: ['shellboom_1'], vol: 0.55, also: true, wet: 0.2 },
-    barrel: { de: 'Fass explodiert', f: ['shellboom_1', 'boom_2'], vol: 0.55, also: true, wet: 0.2 },
-    bounce: { de: 'Abpraller an der Wand', f: v('bounce', 5), vol: 0.45, rate: [0.92, 1.1] },
-    wallhit: { de: 'Schuss trifft Wand', f: v('wallhit', 4), vol: 0.6 },
-    mghit: { de: 'MG-Treffer', use: 'rec', pick: ['mghit_1'], f: v('mghit', 5), vol: 0.4, rate: [1.1, 1.4] },
-    hurt: { de: 'Treffer auf Panzerung', use: 'rec', pick: ['hurt_2'], f: v('hurt', 5), vol: 0.7, also: true },
-    bosshit: { de: 'Treffer auf Boss', use: 'rec', pick: ['hurt_5'], f: v('hurt', 5), vol: 0.8, rate: [0.74, 0.84], also: true },
-    clang: { de: 'Blech scheppert', use: 'rec', pick: ['clang_2'], f: v('clang', 5), vol: 0.6, also: true },
-    crate: { de: 'Kiste zerbricht', use: 'rec', pick: ['crate_1'], f: v('crate', 3), vol: 0.8 },
-    rockbreak: { de: 'Fels bricht', use: 'rec', f: v('rockbreak', 3), vol: 0.8, also: true },
-    shieldbreak: { de: 'Schild zerspringt', use: 'rec', pick: ['glass_2'], f: v('glass', 3), vol: 0.6, also: true },
-    guard: { de: 'Schutzschild an', use: 'rec', pick: ['guard_1'], f: v('guard', 2), vol: 0.4, also: true },
-    schuss: { de: 'Intro: Gewehrschuss des Barons', use: 'n:schuss_n1', f: [], vol: 1, rate: [1, 1], wet: 0.4 },
+    shellboom: { de: 'Granate schlägt ein', use: 'n:shellboom_n3', f: ['shellboom_1'], vol: 0.55, also: true, wet: 0.2 },
+    barrel: { de: 'Fass explodiert', use: 'n:barrel_n1', f: ['shellboom_1', 'boom_2'], vol: 0.55, also: true, wet: 0.2 },
+    bounce: { de: 'Abpraller an der Wand', use: 'n:bounce_n3', f: v('bounce', 5), vol: 0.45, rate: [0.92, 1.1] },
+    wallhit: { de: 'Schuss trifft Wand', use: 'n:wallhit_n1', f: v('wallhit', 4), vol: 0.6 },
+    mghit: { de: 'MG-Treffer', use: 'n:mghit_n1', pick: ['mghit_1'], f: v('mghit', 5), vol: 0.4, rate: [1.1, 1.4] },
+    hurt: { de: 'Treffer auf Panzerung', use: 'n:hurt_n3', pick: ['hurt_2'], f: v('hurt', 5), vol: 0.7, also: true },
+    bosshit: { de: 'Treffer auf Boss', use: 'n:bosshit_n2', pick: ['hurt_5'], f: v('hurt', 5), vol: 0.8, rate: [0.74, 0.84], also: true },
+    clang: { de: 'Blech scheppert', use: 'n:clang_n1', pick: ['clang_2'], f: v('clang', 5), vol: 0.6, also: true },
+    crate: { de: 'Kiste zerbricht', use: 'n:crate_n2', pick: ['crate_1'], f: v('crate', 3), vol: 0.8 },
+    rockbreak: { de: 'Fels bricht', use: 'n:rockbreak_n2', f: v('rockbreak', 3), vol: 0.8, also: true },
+    shieldbreak: { de: 'Schild zerspringt', use: 'n:shieldbreak_n2', pick: ['glass_2'], f: v('glass', 3), vol: 0.6, also: true },
+    guard: { de: 'Schutzschild an', use: 'n:guard_n4', pick: ['guard_1'], f: v('guard', 2), vol: 0.4, also: true },
+    schuss: { de: 'Intro: Gewehrschuss des Barons', use: 'n:schuss_n3', f: [], vol: 1, rate: [1, 1], wet: 0.4 },
     // Menü
-    nav: { de: 'Menü: bewegen', f: v('nav', 3), vol: 0.6, also: true },
-    select: { de: 'Menü: auswählen', use: 'both', f: v('select', 2), vol: 0.4, also: true },
-    back: { de: 'Menü: zurück', f: v('back', 2), vol: 0.5, also: true },
+    nav: { de: 'Menü: bewegen', use: 'n:nav_n3', f: v('nav', 3), vol: 0.6, also: true },
+    select: { de: 'Menü: auswählen', use: 'n:select_n1', f: v('select', 2), vol: 0.4, also: true },
+    back: { de: 'Menü: zurück', use: 'n:back_n3', f: v('back', 2), vol: 0.5, also: true },
     nope: { de: 'Geht nicht', f: v('nope', 2), vol: 0.5 },
-    pauseon: { de: 'Pause', use: 'both', f: ['pause_1'], vol: 0.35, also: true },
+    pauseon: { de: 'Pause', use: 'n:pauseon_n4', f: ['pause_1'], vol: 0.35, also: true },
     switchon: { de: 'Schalter', use: 'rec', pick: ['switch_2'], f: v('switch', 2), vol: 0.7, also: true },
     // Werkstatt und Story
-    reload: { de: 'Werkstatt: Munition', use: 'rec', pick: ['reload_1'], f: ['reload_1'], vol: 0.7, also: true },
-    armor: { de: 'Werkstatt: Panzerung', use: 'both', f: ['armor_1'], vol: 0.7, also: true },
+    reload: { de: 'Werkstatt: Munition', use: 'n:reload_n3', pick: ['reload_1'], f: ['reload_1'], vol: 0.7, also: true },
+    armor: { de: 'Werkstatt: Panzerung', use: 'n:armor_n2', f: ['armor_1'], vol: 0.7, also: true },
     clunk: { de: 'Luke klappt', use: 'rec', pick: ['clunk_2'], f: v('clunk', 2), vol: 0.8, also: true },
     door: { de: 'Tor öffnet sich', use: 'rec', f: v('door', 2), vol: 0.6, also: true, wet: 0.2 },
-    gate: { de: 'Gitter quietscht', use: 'rec', pick: ['gate_1'], f: v('gate', 2), vol: 0.6, also: true },
+    gate: { de: 'Gitter quietscht', use: 'n:gate_n4', pick: ['gate_1'], f: v('gate', 2), vol: 0.6, also: true },
   };
   // Neue Aufnahmen (freesound.org / opengameart.org, alle CC0; Quellen in sounds/neu/QUELLEN.md), erzeugt mit tools/audio/build_neu.py.
   // Platz -> [[Datei in sounds/neu/, Titel der Quelle], …]. Im Klang-Studio wählbar; fest ins Spiel kommt eine Variante über use: 'n:<Datei>' (oben) bzw. def bei den Schussklängen.

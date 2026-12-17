@@ -1084,6 +1084,7 @@
       handleEvents(game.events); game.events.length = 0;
       if (game.ultRun && game.ultRun.hold > 0 && game.ultRun.hold < 0.3) ultBand(-1); // das Band schießt hinaus, kurz bevor die Mäuse loslaufen
     } else { acc = 0; if (game && game.ultRun && !S.paused && S.phase !== 'intro') game.updateUlt(dt); } // die Mausfreunde laufen auch nach dem Sieg zu Ende
+    if (A.heavenOn && !(game && game.ultRun)) A.heaven(false); // die Mäuse sind durch: Die himmlische Musik klingt mit einem Schlussakkord aus
     if (game) {
       const aims = [];
       if (S.phase === 'play' || S.phase === 'intro') game.players.forEach((p, i) => {
@@ -1160,7 +1161,7 @@
         case 'netfree': A.play('netfree'); toast('🦌 <b>Mama Reh ist frei!</b> Gleich nimmt sie Anlauf …', 'perk'); hudDirty = true; break;
         case 'deercharge': A.play('deer'); rumbleAll(0.2, 0.2, 600); break;
         case 'deerram': A.play('mboom'); toast('💥 <b>RUMMS!</b> Mama Reh hat den Jäger umgerannt – die Kuppel ist offen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'ultimate': A.play('ultimate'); rumbleAll(0.5, 0.2, 180); ultBand(ev.p); hudDirty = true; break;
+        case 'ultimate': A.play('ultimate'); A.heaven(true); rumbleAll(0.5, 0.2, 180); ultBand(ev.p); hudDirty = true; break;
         case 'ultgo': A.play('ultgo'); ultBand(-1); for (let d = 0; d < 3200; d += 130) setTimeout(() => { if (game && game.ultRun) rumbleAll(0.12, 0.35, 60); }, d); break;
         case 'poof': A.play('poof'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
