@@ -570,7 +570,7 @@
   };
   // Käse-Belohnungen
   const CHEESE = { room: 10, boss: 30 };
-  const CHECKPOINTS = [0, 4, 8, 11, 15, 19, 23, 27];
+  const CHECKPOINTS = [0, 5, 10, 15, 20, 25, 30]; // Rastplätze: alle fünf Räume
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;

@@ -333,7 +333,14 @@ window.TankAudio = (() => {
     alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
     avwarn() { noise(1.1, { filter: 'lowpass', freq: 220, to: 600, vol: 0.35, attack: 0.3 }); tone(60, 1, { to: 45, vol: 0.2 }); },
     snowpuff() { noise(0.35, { filter: 'highpass', freq: 1800, vol: 0.18 }); noise(0.25, { filter: 'lowpass', freq: 500, vol: 0.2 }); },
-    ultimate() { for (let i = 0; i < 9; i++) setTimeout(() => fx.squeak(), i * 70 + Math.random() * 40); [72, 76, 79, 84, 88].forEach((m, i) => tone(n(m), 0.35, { type: 'triangle', vol: 0.1, at: 0.25 + i * 0.07 })); noise(0.8, { filter: 'highpass', freq: 3000, vol: 0.12, attack: 0.2 }); },
+    ultimate() { // Mausfreunde gerufen: Pfiff auf zwei Fingern, kleine Fanfare, tiefer Schub (das Spiel hält an)
+      tone(1900, 0.16, { to: 2900, type: 'sine', vol: 0.11 }); tone(2900, 0.24, { to: 3500, type: 'sine', vol: 0.1, at: 0.2 });
+      [72, 76, 79].forEach((m, i) => tone(n(m), 0.14, { type: 'triangle', vol: 0.11, at: 0.52 + i * 0.11 })); tone(n(84), 0.5, { type: 'triangle', vol: 0.12, at: 0.85 }); tone(n(72), 0.5, { type: 'triangle', vol: 0.07, at: 0.85 });
+      tone(92, 0.55, { to: 52, vol: 0.2 }); },
+    ultgo() { // der Zug läuft los: Getrappel vieler kleiner Pfoten, dazwischen Quieker
+      for (let i = 0; i < 92; i++) { const at = i * 0.036 + Math.random() * 0.02, k = Math.sin(Math.min(1, at / 3.4) * Math.PI); noise(0.022, { filter: 'bandpass', freq: 2400 + Math.random() * 1600, q: 2, vol: 0.025 + 0.05 * k, at }); }
+      noise(3.2, { filter: 'lowpass', freq: 240, vol: 0.1, attack: 0.6 });
+      for (let i = 0; i < 9; i++) setTimeout(() => fx.squeak(), 150 + i * 330 + Math.random() * 150); },
     poof() { noise(0.25, { filter: 'bandpass', freq: 1200, to: 2600, vol: 0.12 }); tone(900, 0.12, { to: 1500, type: 'sine', vol: 0.06 }); },
     splash() { noise(0.4, { filter: 'bandpass', freq: 900, to: 300, vol: 0.22 }); tone(240, 0.12, { to: 520, type: 'sine', vol: 0.1 }); tone(300, 0.1, { to: 700, type: 'sine', vol: 0.08, at: 0.08 }); },
     lantern() { noise(0.5, { filter: 'bandpass', freq: 1400, to: 500, vol: 0.18 }); tone(523, 0.5, { type: 'sine', vol: 0.1 }); tone(784, 0.6, { type: 'sine', vol: 0.08, at: 0.12 }); },
