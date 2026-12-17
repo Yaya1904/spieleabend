@@ -125,7 +125,7 @@
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
     ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
-    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – dorthin zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'R3 (rechten Stick drücken), wenn die 🐭-Leiste voll ist – dann zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
   ];
   const TIPS = [
@@ -205,6 +205,7 @@
         { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => launch(() => startStory(sv.room, sv)) },
         { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => launch(() => startStory(0, null)) },
         { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: storyInfo },
+        { icon: '📖', label: 'So geht\'s', sub: 'Steuerung, Herzen, Rastplätze, Käse', info: () => '<h2>So geht\'s</h2><p>Sechs kurze Seiten: Steuerung, Wiederbeleben, Rastplätze, Käse und Werkstatt, Fähigkeiten und die Mausfreunde.</p>', act: () => openGuide() },
         { icon: '←', label: 'Zurück', act: () => menu.back() },
       ];
     } };
@@ -316,6 +317,7 @@
     pauseMenu.open({ title: 'Pause', items: () => [
       { icon: '▶', label: 'Weiter', act: () => resume() },
       { icon: '↺', label: S.mode === 'story' ? 'Raum neu starten' : 'Mission neu starten', sub: 'kostet kein Leben', act: () => { S.paused = false; if (S.mode === 'story') startRoom(S.room); else startLevel(S.level); } },
+      { icon: '📖', label: 'So geht\'s', sub: 'alles Wichtige auf sechs Seiten', hide: () => S.mode !== 'story', act: () => openGuide() },
       { icon: '🎮', label: 'Steuerung', act: () => pauseMenu.open({ title: 'Steuerung', items: () => [{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }], extra: controlsHtml }, true) },
       { icon: '⚙️', label: 'Optionen', act: () => pauseMenu.open({ title: 'Optionen', items: () => optionItems(true).concat([{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }]) }, true) },
       { icon: '💾', label: 'Speichern & Hauptmenü', sub: S.mode === 'story' ? 'Spielstand: Beginn dieses Raums' : 'Spielstand: Beginn dieser Mission', act: () => { if (S.mode === 'story') saveStory(); else saveArcade(); toMenu(); } },
@@ -427,6 +429,52 @@
     el.innerHTML = `<div class="ub-rib"><div class="ub-speed"></div><div class="ub-shine"></div>${row(0)}<div class="ub-main"><span class="ub-ch">${CHEESE_SVG}</span><div class="ub-tx"><small>${esc(M.name)} pfeift – alle Freunde kommen!</small><b>${'MAUSFREUNDE!'.split('').map((ch, k) => `<span style="animation-delay:${(0.2 + k * 0.03).toFixed(2)}s">${ch}</span>`).join('')}</b><i>Zielt mit dem rechten Stick</i></div><span class="ub-ch r">${CHEESE_SVG}</span></div>${row(3)}</div>`;
     el.classList.remove('hidden', 'out', 'go'); void el.offsetWidth; el.classList.add('go');
   }
+  // ---------- „So geht's“: Einführung in sechs Seiten (einmal beim ersten Abenteuer, sonst über Story-Menü und Pause) ----------
+  const PAD_SVG = (() => {
+    const chip = (x, y, t, col, r = 15) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#171a22" stroke="${col}" stroke-width="2.5"/><text x="${x}" y="${y + 5.5}" text-anchor="middle" font-size="16" font-weight="800" fill="${col}">${t}</text>`;
+    const stick = (x, y, t) => `<circle cx="${x}" cy="${y}" r="31" fill="#0f1218"/><circle cx="${x}" cy="${y}" r="24" fill="url(#gdst)" stroke="#ffd34d" stroke-width="2.5"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="19" font-weight="900" fill="#ffd34d">${t}</text>`;
+    const sh = (x, y, w, t) => `<rect x="${x}" y="${y}" width="${w}" height="24" rx="9" fill="#2a2f3b" stroke="#ffd34d" stroke-width="2.5"/><text x="${x + w / 2}" y="${y + 17.5}" text-anchor="middle" font-size="15" font-weight="800" fill="#ffd34d">${t}</text>`;
+    return `<svg class="gd-pad" viewBox="0 0 480 300"><defs><radialGradient id="gdst" cx="40%" cy="35%"><stop offset="0" stop-color="#5d6575"/><stop offset="1" stop-color="#1d2028"/></radialGradient><linearGradient id="gdbd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f1ea"/><stop offset="1" stop-color="#cfc9bd"/></linearGradient></defs>
+      ${sh(62, 8, 74, 'L2')}${sh(70, 36, 66, 'L1')}${sh(344, 8, 74, 'R2')}${sh(344, 36, 66, 'R1')}
+      <path d="M112 62h256c46 0 74 30 82 72l22 112c7 40-44 62-66 26l-34-58H118l-34 58c-22 36-73 14-66-26l22-112c8-42 36-72 72-72z" fill="url(#gdbd)" stroke="#8d877b" stroke-width="3"/>
+      <rect x="186" y="74" width="108" height="56" rx="12" fill="#23262f" stroke="#555c6a" stroke-width="2"/>
+      <rect x="304" y="78" width="26" height="11" rx="5.5" fill="#171a22" stroke="#ffd34d" stroke-width="2"/><text x="317" y="107" text-anchor="middle" font-size="13" font-weight="800" fill="#3b3f4a">☰</text>
+      <path d="M96 108h20v-20h22v20h20v22h-20v20h-22v-20h-20z" fill="#23262f" stroke="#555c6a" stroke-width="2"/>
+      ${chip(364, 86, '△', '#3fd6a6')}${chip(396, 119, '○', '#ff6b80')}${chip(364, 152, '✕', '#7aa8ff')}${chip(332, 119, '□', '#e083f0')}
+      ${stick(176, 184, 'L')}${stick(304, 184, 'R')}</svg>`;
+  })();
+  const step = (n, t) => `<div class="gd-step"><b>${n}</b><span>${t}</span></div>`;
+  const GUIDE = [
+    { h: 'So steuert ihr euren Panzer', art: () => PAD_SVG, wide: true, text: () => `<div class="gd-keys">
+        <div>${gk('ls')}<b>Fahren</b><small>linker Stick</small></div><div>${gk('rs')}<b>Zielen</b><small>rechter Stick, der Turm folgt</small></div>
+        <div>${gk('r2')}<b>Schießen</b><small>halten = Dauerfeuer, Schüsse prallen einmal ab</small></div><div>${gk('opt')}<b>Pause</b><small>dort steht alles noch einmal</small></div>
+        <div>${gk('tr')}<b>Fähigkeit</b><small>${S.players.length === 1 ? '△ EMP-Granate, ○ Bohrer (ab Raum 3)' : 'EMP-Granate oder Bohrer (ab Raum 3)'}</small></div><div>${gk('rs')}<b>Mausfreunde</b><small>rechten Stick drücken, wenn die 🐭-Leiste voll ist</small></div>
+      </div><div class="gd-keys buy"><div>${gk('l1')}<b>Rakete</b><small>2 Sekunden halten</small></div><div>${gk('l2')}<b>Mine</b><small>legen</small></div><div>${gk('sq')}<b>Schild</b><small>4 Sekunden sicher</small></div></div>
+      <p class="gd-note">Die untere Reihe gibt es erst, wenn ihr sie in der Werkstatt gekauft habt.</p>` },
+    { h: 'Ihr seid ein Team', art: () => `<div class="gd-team">${mouseFace(0, 108)}<div class="gd-hearts">${hearts(storyLives(), storyLives())}<small>eure gemeinsamen Herzen</small></div>${mouseFace(1, 108)}</div>`,
+      text: () => `<div class="gd-steps">${step(1, 'Wird ein Panzer getroffen, bleibt er als <b>Wrack</b> liegen.')}${step(2, 'Der Partner fährt <b>daneben und bleibt stehen</b>: Der Werkzeugarm repariert.')}${step(3, 'Sind <b>beide</b> Panzer kaputt, kostet das <b>ein Herz</b> und der Raum beginnt von vorn.')}</div><p class="gd-note">${S.players.length === 1 ? 'Allein gibt es keinen Partner zum Reparieren: Jeder Treffer kostet ein Herz.' : 'Bleibt in der Nähe voneinander, dann seid ihr schnell beim Wrack.'}</p>` },
+    { h: 'Rastplätze: Hier seid ihr sicher', art: () => `<div class="gd-track">${ST.ROOMS.map((r, k) => `<i class="${ST.CHECKPOINTS.includes(k) ? 'cp' : ''} ${k === 8 ? 'x' : ''}">${ST.CHECKPOINTS.includes(k) ? '🚩' : k === 8 ? '💥' : ''}</i>`).join('')}<svg class="gd-back" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M96 26C80 2 30 2 6 22" fill="none" stroke="#ff9c7a" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M6 22l9-1-5-8z" fill="#ff9c7a"/></svg></div>`,
+      text: () => `<div class="gd-steps">${step('🚩', 'Alle <b>fünf Räume</b> erreicht ihr einen Rastplatz: Raum 1, 6, 11, 16, 21, 26 und 31.')}${step('💥', 'Sind <b>alle Herzen</b> weg, ist Game Over: Ihr fallt auf den letzten Rastplatz zurück.')}${step('🧀', 'Dabei ist <b>euer Käse weg</b> und <b>jeder Ausbau</b>, den ihr seit dem Rastplatz gekauft habt.')}</div><p class="gd-note">Die Herzen sind danach wieder voll. Kurz vor einem Rastplatz lohnt es sich, vorsichtig zu fahren.</p>` },
+    { h: 'Käse und Werkstatt', art: () => `<div class="gd-cheese"><span class="big">${CHEESE_SVG}</span><div class="gd-shop">${ST.SHOP.slice(0, 10).map((it) => `<i>${it.icon}</i>`).join('')}</div></div>`,
+      text: () => `<div class="gd-steps">${step('🧀', 'Besiegte Gegner lassen <b>Käse</b> fallen: einsammeln! Für jeden geschafften Raum gibt es <b>10 Käse</b> dazu, für Bosse 30.')}${step(gk('tr'), 'Vor jedem Raum öffnet △ die <b>Käse-Werkstatt</b>. Dort baut ihr eure Panzer aus: mehr Schüsse, Motor, Minen, Raketen, Schild, größere Panzer.')}${step('🐭', 'Jede Maus hat <b>ihren eigenen Käse</b> und baut ihren eigenen Panzer.')}</div><p class="gd-note">Der Käse reicht nicht für alles. Überlegt, was zu euch passt, und denkt an die Rastplätze.</p>` },
+    { h: 'Was die Mäuse können', art: () => `<div class="gd-abil"><div style="--pc:${pc(0)}">${mouseFace(0, 84)}<b>${esc(ST.MICE[0].name)}</b><span>⚡ EMP-Granate</span><small>${gk('tr')} werfen: betäubt Gegner und schaltet Strom-Schalter</small></div><div style="--pc:${pc(1)}">${mouseFace(1, 84)}<b>${esc(ST.MICE[1].name)}</b><span>🔩 Bohrer</span><small>${S.players.length === 1 ? gk('o') : gk('tr')} halten: bohrt Felsbrocken aus dem Weg</small></div></div>`,
+      text: () => `<p class="gd-p">Beides bekommt ihr <b>nach Raum 2</b> geschenkt. ${S.players.length === 1 ? 'Wer allein spielt, hat beide Fähigkeiten: △ EMP-Granate, ○ Bohrer.' : 'Manche Räume schafft ihr nur zusammen: Einer schaltet den Strom, der andere bohrt den Weg frei.'}</p><p class="gd-note">Über jedem Raum steht ein Tipp, was dort zu tun ist. Neue Gegner werden vor dem Start kurz vorgestellt.</p>` },
+    { h: 'Mausfreunde: Hilfe in der Not', art: () => `<div class="gd-ult"><div class="gd-bar"><span>🐭</span><i></i></div><div class="gd-lane">${Array.from({ length: 9 }, (_, k) => MOUSE_SVG(['#cfc7cc', '#dcb48e', '#f2e6da', '#8d8791'][k % 4], -(k * 0.07))).join('')}</div></div>`,
+      text: () => `<div class="gd-steps">${step(1, 'Jeder Abschuss füllt die <b>🐭-Leiste</b> oben in der Mitte.')}${step(2, 'Ist sie voll: <b>rechten Stick drücken</b>. Das Spiel hält kurz an, und ihr zielt die breite Bahn.')}${step(3, 'Dann stürmen eure Freunde los. Kleine Panzer in der Bahn <b>verpuffen</b>, Bosse verlieren <b>die Hälfte</b> ihrer Leben.')}</div><p class="gd-note">Das war alles. Nachlesen könnt ihr es jederzeit: ${gk('opt')} Pause, dann „So geht's“. Viel Glück – für Pünktchen!</p>` },
+  ];
+  function renderGuide() {
+    const g = S.guide, el = $('guide'); if (!g) { el.classList.add('hidden'); return; }
+    const P = GUIDE[g.i], last = g.i === GUIDE.length - 1;
+    el.innerHTML = `<div class="gd-card ${P.wide ? 'wide' : ''} ${g.dir < 0 ? 'rev' : ''}"><div class="gd-top"><span class="gd-k">So geht's</span><span class="gd-dots">${GUIDE.map((_, k) => `<i class="${k === g.i ? 'on' : k < g.i ? 'done' : ''}"></i>`).join('')}</span><span class="gd-n">${g.i + 1} / ${GUIDE.length}</span></div>
+      <h1>${P.h}</h1><div class="gd-body"><div class="gd-art">${P.art()}</div><div class="gd-text">${P.text()}</div></div>
+      <div class="gd-foot"><span>${g.i ? gk('o') + ' Zurück' : g.done ? '' : gk('o') + ' Schließen'}</span><span class="next">${gk('x')} ${last ? 'Los geht\'s' : 'Weiter'}</span><span>${last ? '' : gk('opt') + ' Überspringen'}</span></div></div>`;
+    el.classList.remove('hidden');
+  }
+  function openGuide(done) { S.guide = { i: 0, dir: 1, done }; A.play('upgrade'); renderGuide(); }
+  function guideStep(d) { const g = S.guide; if (!g) return; const n = g.i + d; if (n < 0) { if (!g.done) closeGuide(); return; } if (n >= GUIDE.length) return closeGuide(); g.i = n; g.dir = d; A.play('nav'); renderGuide(); }
+  function closeGuide() { const g = S.guide; if (!g) return; S.guide = null; localStorage.setItem('bp_guide', '1'); $('guide').classList.add('hidden'); A.play('select'); if (g.done) g.done(); }
+  $('guide').addEventListener('click', (e) => guideStep(e.clientX < innerWidth * 0.3 ? -1 : 1)); // iPad: tippen blättert
+  addEventListener('keydown', (e) => { if (!S.guide) return; if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') guideStep(1); else if (e.key === 'ArrowLeft') guideStep(-1); else if (e.key === 'Escape') closeGuide(); });
   // Kapitel-Titel: groß, kinoartig, blendet von selbst aus
   function showChapter(txt, delay) {
     const [a, b] = txt.split(' · ');
@@ -447,7 +495,10 @@
   function endCut() {
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
     A.ambient(false); A.scene(null); A.loopsOff(); A.scoreOff();
-    if (S.cutWhich === 'intro') { fade(true, 0); startRoom(0); setTimeout(() => fade(false, 800), 60); } // die Szene endet im Schwarz, der erste Raum blendet auf
+    if (S.cutWhich === 'intro') { // die Szene endet im Schwarz; beim ersten Abenteuer folgt die Einführung, dann blendet der erste Raum auf
+      const go = () => { fade(true, 0); A.ambient(false); startRoom(0); setTimeout(() => fade(false, 800), 60); };
+      if (localStorage.getItem('bp_guide') === '1') go(); else { S.phase = 'none'; A.ambient(true); openGuide(go); }
+    }
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
@@ -856,7 +907,7 @@
     $('hEnemies').innerHTML = (goal ? `<span class="hgoal">${goal}</span>` : '') + enemies;
     $('hLives').innerHTML = hearts(S.lives, story ? storyLives() : maxLives());
     const ul = $('hUlt'), uv = story && game && !game.mice ? Math.round(game.ult || 0) : -1;
-    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>L3 / R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
+    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
     [0, 1].forEach((i) => {
       const el = $('side' + i), p = S.players[i];
       if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
@@ -1289,6 +1340,7 @@
       if (S.bootT !== undefined && A.state !== 'running' && pr.some((x, k) => x && !old[k])) A.init(); // weckt den Ton (z. B. nach dem Sprung aus der Spieleauswahl)
       const pid = padPid(gp.index); let i = pIdx(pid);
       if (i >= 0) { if (!online.has(pid)) { online.set(pid, { seen: Date.now() }); if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = ''; renderAll(); } online.get(pid).seen = Date.now(); }
+      if (S.guide) { if (down(0) || down(15) || down(5) || down(7)) guideStep(1); else if (down(1) || down(14) || down(4)) guideStep(-1); else if (down(9)) closeGuide(); continue; }
       if (S.screen === 'splash') { if (down(0) || down(9)) enter(); continue; }
       if (S.screen === 'menu') {
         if (i < 0) { if (down(0)) padJoin(gp.index); else if (S.players.length) continue; else { navInput(st, gp, now, menu); } continue; }
@@ -1415,5 +1467,5 @@
     prep3d().then(() => setTimeout(wait, Math.max(0, 700 - (performance.now() - t0)))); }
   else setTimeout(prep3d, 500); }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
-  window.__bp = { S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
+  window.__bp = { openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();
