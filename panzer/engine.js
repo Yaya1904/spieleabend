@@ -25,7 +25,7 @@
   // Sumpf: Schlamm bremst, Schilf tarnt (bis man schießt oder ein Gegner ganz nah ist); Hochnase-Kuppel offen nach Pumpen-Ausfall
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
-  const ULT_KILL = 9, ULT_BOSS = 6; // Mausfreunde-Leiste: pro Abschuss, Schaden am Boss
+  const ULT_KILL = 9; // Mausfreunde-Leiste: Füllung pro Abschuss
   const ULT_HALF = 2.2, ULT_DEPTH = 7, ULT_SPEED = 6.2, ULT_HOLD = 1.5, ULT_BACK = 3.2; // Bahn: halbe Breite, Länge des Mäusezugs, Tempo, Pause beim Auslösen, Anlauf hinter dem Panzer
   // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
   const NET_HP = 3, DEER_RAM = 4.5, DEER_SPD = 5.2, NET_R = 1.05;
@@ -486,8 +486,8 @@
           u.hit.add(o.id);
           if (o.T.boss) {
             o.stunT = Math.max(o.stunT || 0, 3); o.dizzy = 3; o.sub = false;
-            if (o.hp > ULT_BOSS) { o.hp -= ULT_BOSS; o.hurt = 1; this.events.push({ e: 'hurt', x: o.x, y: o.y, boss: true, hp: o.hp, max: o.maxHp }); }
-            else { o.shield = false; o.hp = 1; this.kill(o, u.by, 'ult'); }
+            // Bosse verlieren die Hälfte ihrer verbliebenen Leben, sterben daran aber nie
+            if (o.hp > 1) { o.hp -= Math.floor(o.hp / 2); o.hurt = 1; this.events.push({ e: 'hurt', x: o.x, y: o.y, boss: true, hp: o.hp, max: o.maxHp }); }
           } else { o.shield = false; o.sub = false; o.hp = 1; o.stunT = 1; this.events.push({ e: 'poof', x: o.x, y: o.y }); this.kill(o, u.by, 'ult'); }
         }
         for (const b of this.bullets) if (b.team === 'e' && inLane(b) !== null) b.dead = true;
@@ -515,6 +515,12 @@
       this.bullets.push(b); t.recoil = 0.6; t.revealT = REVEAL_T;
       this.events.push({ e: 'mg', x, y, a: ang, p: t.pIdx, hx: t.x, hy: t.y });
     }
+    // Welcher Schussklang gehört zu diesem Panzer? (Plätze siehe audio.js GUNS)
+    gunOf(t) {
+      const T = t.T || {};
+      if (t.team === 'p') { const p = this.players[t.pIdx]; return t.r > 0.4 ? 'gross' : p && p.mods && p.mods.twin ? 'doppel' : 'maus'; }
+      return T.boss ? 'boss' : T.rocket ? 'rakete' : T.swim ? 'kroete' : T.burst ? 'salve' : T.hp > 1 || T.front ? 'schwer' : T.aim === 'bank' ? 'quer' : 'leicht';
+    }
     shoot(t, ang, quiet) {
       const br = BARREL * (t.r / TANK_R);
       const tx = t.x + Math.cos(ang) * br, ty = t.y + Math.sin(ang) * br;
@@ -525,7 +531,7 @@
       this.bullets.push(b);
       t.recoil = 1;
       if (t.team === 'p') t.revealT = REVEAL_T; // Schießen verrät die Tarnung
-      if (!quiet) this.events.push({ e: 'shot', x: tx, y: ty, a: ang, rocket: b.rocket, team: t.team });
+      if (!quiet) this.events.push({ e: 'shot', x: tx, y: ty, a: ang, rocket: b.rocket, team: t.team, k: this.gunOf(t) });
       return true;
     }
     placeMine(t) {

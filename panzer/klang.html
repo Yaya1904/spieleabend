@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217j';
+  var V = '20261217k';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -55,6 +55,9 @@
 </header>
 <main>
   <p class="lead">Jede Zeile ist ein Platz im Spiel. Mit ▶ hörst du den bisherigen Klang, die Aufnahme oder beides zusammen. Rechts legst du fest, was im Spiel läuft. Die Auswahl gilt sofort auf diesem Gerät. Mit „Auswahl kopieren“ kannst du sie Claude schicken, dann wird sie für alle fest eingebaut.</p>
+  <h2>Schussklänge je Waffe und Panzer</h2>
+  <p class="lead">Jede Waffe hat mehrere eigene Varianten. Mit ▶ hörst du sie, mit den Nummern rechts legst du fest, welche im Spiel läuft.</p>
+  <div id="guns"></div>
   <h2>Plätze mit Aufnahme</h2>
   <div id="slots"></div>
   <h2>Alle übrigen Klänge (nur bisheriger Klang)</h2>
@@ -62,17 +65,29 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217j"></script>
-<script src="sfx.js?v=20261217j"></script>
-<script src="audio.js?v=20261217j"></script>
+<script src="samples.js?v=20261217k"></script>
+<script src="sfx.js?v=20261217k"></script>
+<script src="audio.js?v=20261217k"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
   const MODES = [['', 'Wie im Spiel'], ['syn', 'Bisher'], ['rec', 'Aufnahme'], ['both', 'Beides']];
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   function draw() {
+    const gb = $('guns'), GS = A.gunSlots; gb.textContent = '';
+    for (const k in GS) {
+      const d = GS[k], cur = A.gunPick[k] === undefined ? d.def : A.gunPick[k], row = el('div', 'slot');
+      const nm = el('div', 'nm'); nm.append(el('b', '', d.de), el('small', '', d.who + ' · im Spiel: ' + (cur + 1) + ' ' + d.names[cur])); row.append(nm);
+      const play = el('div', 'row');
+      d.names.forEach((n, i) => { const b = el('button', '', '▶ ' + (i + 1) + ' ' + n); b.onclick = () => A.gunAs(k, i); play.append(b); });
+      row.append(play);
+      const pick = el('div', 'row pick');
+      d.names.forEach((n, i) => { const b = el('button', cur === i ? 'on' : '', String(i + 1)); b.title = n; b.onclick = () => { A.setGunPick(k, i); A.gunAs(k, i); draw(); }; pick.append(b); });
+      row.append(pick); gb.append(row);
+    }
     const box = $('slots'); box.textContent = '';
     for (const k in SFX) {
+      if (k === 'shot' || k === 'rocket') continue; // stehen oben bei den Schussklängen
       const d = SFX[k], row = el('div', 'slot');
       const nm = el('div', 'nm'); nm.append(el('b', '', d.de || k), el('small', '', k + ' · im Spiel: ' + (d.use === 'both' ? 'beides' : d.use === 'rec' ? 'Aufnahme' + (d.pick ? ' ' + (d.f.indexOf(d.pick[0]) + 1) : '') : 'bisher'))); row.append(nm);
       const play = el('div', 'row');
@@ -88,13 +103,14 @@
     A.fxNames.filter((n) => !SFX[n]).sort().forEach((n) => { const b = el('button', '', '▶ ' + n); b.onclick = () => A.playAs(n, 'syn'); rest.append(b); });
   }
   $('go').onclick = () => { A.init(); A.sfxReady().then(() => { $('gate').remove(); draw(); }); };
-  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); draw(); say('Alles wieder wie im Spiel.'); };
+  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); Object.keys(A.gunPick).forEach((k) => A.setGunPick(k, null)); draw(); say('Alles wieder wie im Spiel.'); };
   $('notes').value = localStorage.getItem('bp_klang_notes') || '';
   $('notes').oninput = () => localStorage.setItem('bp_klang_notes', $('notes').value);
   function say(t) { $('out').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { $('out').textContent = ''; }, 4000); }
   $('copy').onclick = () => {
-    const lines = Object.keys(SFX).map((k) => (SFX[k].de || k) + ' [' + k + ']: ' + (MODES.find((m) => m[0] === (A.sfxPick[k] || '')) || MODES[0])[1]);
-    const txt = 'Klang-Auswahl Blechpanzer\n' + lines.join('\n') + ($('notes').value ? '\n\nNotizen:\n' + $('notes').value : '');
+    const GS = A.gunSlots, guns = Object.keys(GS).map((k) => { const i = A.gunPick[k] === undefined ? GS[k].def : A.gunPick[k]; return 'Schuss ' + GS[k].de + ' [' + k + ']: ' + (i + 1) + ' ' + GS[k].names[i]; });
+    const lines = Object.keys(SFX).filter((k) => k !== 'shot' && k !== 'rocket').map((k) => (SFX[k].de || k) + ' [' + k + ']: ' + (MODES.find((m) => m[0] === (A.sfxPick[k] || '')) || MODES[0])[1]);
+    const txt = 'Klang-Auswahl Blechpanzer\n' + guns.join('\n') + '\n\n' + lines.join('\n') + ($('notes').value ? '\n\nNotizen:\n' + $('notes').value : '');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say('Kopiert. Einfach in den Chat einfügen.'), () => { $('notes').value = txt; say('Kopieren ging nicht. Der Text steht jetzt im Notizfeld.'); });
   };
   window.__klang = { draw };
