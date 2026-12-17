@@ -427,7 +427,7 @@
   }
   function endCut() {
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
-    A.ambient(false); A.scene(null);
+    A.ambient(false); A.scene(null); A.loopsOff();
     if (S.cutWhich === 'intro') { fade(true, 0); startRoom(0); setTimeout(() => fade(false, 800), 60); } // die Szene endet im Schwarz, der erste Raum blendet auf
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
@@ -442,7 +442,7 @@
       if (S.cut3d) $('cutCap').innerHTML = b.cap === 'ENDE' ? '<div class="cc-end">Ende</div>' : b.cap ? `<div class="cc-tx ${b.say === 'baron' ? 'baron' : ''}">${esc(b.cap)}</div>` : '';
     }
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
-    ST.cutSound(S.cutWhich, S.cutVar, S.cutT, dt, (n) => A.play(n), rumbleAll); // Geräusche und Rumpeln zur Szene (Zeitplan in story.js, auch fürs Szenen-Studio)
+    ST.cutSound(S.cutWhich, S.cutVar, S.cutT, dt, (n) => A.play(n), rumbleAll, (n, l) => A.loop(n, l)); // Geräusche und Rumpeln zur Szene (Zeitplan in story.js, auch fürs Szenen-Studio)
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
@@ -974,9 +974,9 @@
     if (S.screen !== 'game') {
       drawBg(dt);
       if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
-      A.engine(0, 0); A.rotor(0, 0); return;
+      A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); return;
     }
-    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); if (!S.paused) cutTick(dt); return; }
+    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else A.loopsOff(); return; }
     if (DEBUG) debugInput();
     if (S.talk) talkTick(dt);
     phaseTick(dt);
@@ -1005,16 +1005,18 @@
       if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
       if (renderer.firework) { renderer.firework = false; A.play('firework'); }
       if (S.phase === 'play' && !S.paused) {
-        let lv = 0, pv = 0, np = 0;
+        let lv = 0, pv = 0, np = 0, foes = 0;
         for (const t of game.tanks) {
-          if (!t.alive || !t.speed) continue;
+          if (!t.alive || !t.speed || t.heli) continue;
           const m = Math.min(1, (t.moving || 0) / t.speed);
-          if (t.team === 'p') { lv += m; pv += m; np++; } else lv += m * 0.25;
+          if (t.team === 'p') { lv += m; pv += m; np++; } else foes += m * (t.T && t.T.boss ? 2 : 1);
         }
         A.engine(Math.min(1.6, lv), np ? pv / np : 0);
+        A.loop('foes', Math.min(1, foes * 0.38)); // Gegner hört man kommen: schwerer, lauter Diesel
+        A.loop('bohrer', game.players.some((gp) => gp.drill && gp.tank && gp.tank.alive) ? 1 : 0);
         const hel = game.tanks.filter((t) => t.alive && t.heli); A.rotor(hel.length, hel.length ? Math.min(1, Math.max(...hel.map((t) => (t.moving || 0) / (t.speed || 1)))) : 0);
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
-      } else { A.engine(0, 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
+      } else { A.engine(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
     if (S.phase === 'play' || S.phase === 'intro') hud();
   }
@@ -1091,8 +1093,8 @@
         case 'emp': A.play('emp'); if (ev.x != null) rumbleAt(ev.x, ev.y, 8, 0.3, 0.9, 260); break;
         case 'stun': A.play('stun'); break;
         case 'clang': A.play('clang'); break;
-        case 'drillon': A.play('drillon'); rumble(ev.p, 0.2, 0.4, 150); hudDirty = true; break;
-        case 'drilloff': A.play('drilloff'); hudDirty = true; break;
+        case 'drillon': rumble(ev.p, 0.2, 0.4, 150); hudDirty = true; break; // der Bohrer selbst läuft als Dauerton (A.loop)
+        case 'drilloff': hudDirty = true; break;
         case 'drillhit': A.play('drillhit'); if (ev.p !== undefined) rumble(ev.p, 0.5, 0.7, 110); break;
         case 'split': A.play('split'); break;
         case 'summon': rumbleAll(0.4, 0.2, 500); A.play('summon'); toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;

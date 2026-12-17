@@ -180,7 +180,10 @@
     const pole = new T.Group(); body.add(pole); pole.position.set(-0.7, 0.57, -0.3);
     mesh(CYL, steel, pole, 0, 0.36, 0, 0.012, 0.72, 0.012); mesh(SPH_LO, gold, pole, 0, 0.73, 0, 0.03, 0.03, 0.03);
     const fg = new T.PlaneGeometry(0.42, 0.26, 10, 1); fg.translate(-0.21, 0, 0);
-    const flag = mesh(fg, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.8, map: canvasTex(128, 80, (g) => { g.fillStyle = '#a3182c'; g.fillRect(0, 0, 128, 80); g.strokeStyle = '#e0b040'; g.lineWidth = 5; g.strokeRect(5, 5, 118, 70); g.fillStyle = '#e0b040'; g.font = '900 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 64, 43); }) }), pole, 0, 0.57, 0);
+    // Vorder- und Rückseite getrennt, damit das K auf beiden Seiten richtig herum steht
+    const flagArt = (flip) => canvasTex(128, 80, (g) => { if (flip) { g.translate(128, 0); g.scale(-1, 1); } g.fillStyle = '#a3182c'; g.fillRect(0, 0, 128, 80); g.strokeStyle = '#e0b040'; g.lineWidth = 5; g.strokeRect(5, 5, 118, 70); g.fillStyle = '#e0b040'; g.font = '900 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 64, 43); });
+    const flag = mesh(fg, new T.MeshStandardMaterial({ side: T.FrontSide, roughness: 0.8, map: flagArt(false) }), pole, 0, 0.57, 0);
+    mesh(fg, new T.MeshStandardMaterial({ side: T.BackSide, roughness: 0.8, map: flagArt(true) }), pole, 0, 0.57, 0);
     flag.userData.base = fg.attributes.position.array.slice();
     // Aufziehschlüssel – auch der Baron fährt Blech
     const key = new T.Group(); body.add(key); key.position.set(-0.8, 0.4, 0.0);
