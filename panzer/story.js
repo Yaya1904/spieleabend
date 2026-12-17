@@ -877,9 +877,10 @@
         if (t > 6.3) baron = (0.5 + 0.5 * ramp(6.3, 6.8)) * (1 - ramp(7.9, 8.4));
         if (at(8.0)) play('fallgitter'); if (at(8.36)) rb(1, 0.8, 400);
         if (every(9.2, 11.3, 0.22)) play('kette'); if (at(9.3) || at(10.4)) play('knarz'); if (at(11.3)) { play('rumms'); rb(0.5, 0.5, 200); } if (at(12.3)) play('squeak');
+        if (at(8.5) || at(8.75) || at(9.0)) play('flatter'); if (at(12.4) || at(12.7)) play('clunk'); // Fledermäuse stieben auf; die Suchscheinwerfer rasten auf die Mäuse ein
       }
     } else {
-      if (at(16)) play('won'); if (at(22)) play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); }
+      if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); } // die Musik kommt aus der Partitur (audio.js)
     }
     if (loop) { loop('baron', baron); loop('mice', mice); }
   }
