@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217q';
+  var V = '20261217r';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -59,6 +59,9 @@
   <h2>Neu: Nachhall und Mausfreunde-Musik</h2>
   <p class="lead">Alles, was knallt (Explosionen, Raketen, Mörser, Boss-Kanone), hallt jetzt im Freien nach: zwei, drei Echos vom Waldrand, nach etwa zwei Sekunden ist es verklungen. Zum Vergleichen kannst du den Nachhall hier aus- und einschalten und unten dieselben Klänge noch einmal anhören.</p>
   <div class="rest"><button id="tail"></button> <button id="hvgo">▶ Mausfreunde-Musik (7 Sekunden)</button> <button id="hvlong">▶ lang (14 Sekunden)</button> <button id="hvstop">■ Stopp</button></div>
+  <h2>Neu: Motoren je Panzertyp</h2>
+  <p class="lead">Jeder Panzertyp hat jetzt seinen eigenen Motor. ▶ spielt vier Sekunden: Standgas, Gas geben, ausrollen. Mit den Nummern rechts legst du fest, welcher im Spiel läuft. Die Bosse blubbern ab jetzt mit dem V8, sag gern, welcher dir am besten gefällt.</p>
+  <div id="motors"></div>
   <h2>Schussklänge je Waffe und Panzer</h2>
   <p class="lead">Jede Waffe hat mehrere eigene Varianten. Mit ▶ hörst du sie, mit den Nummern rechts legst du fest, welche im Spiel läuft.</p>
   <div id="guns"></div>
@@ -69,9 +72,9 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217q"></script>
-<script src="sfx.js?v=20261217q"></script>
-<script src="audio.js?v=20261217q"></script>
+<script src="samples.js?v=20261217r"></script>
+<script src="sfx.js?v=20261217r"></script>
+<script src="audio.js?v=20261217r"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
@@ -82,6 +85,17 @@
   const nice = (t) => String(t).replace(/\.(mp3|wav|aiff?|ogg|flac)\b/gi, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 34);
   const neuOf = (k) => (A.sfxPick[k] || '').slice(0, 2) === 'n:' ? A.sfxPick[k].slice(2) : '';
   function draw() {
+    const mb = $('motors'), MS = A.motorSlots; mb.textContent = '';
+    for (const k in MS) {
+      const d = MS[k], cur = A.motorPick[k] === undefined ? d.def : A.motorPick[k], row = el('div', 'slot');
+      const nm = el('div', 'nm'); nm.append(el('b', '', d.de), el('small', '', d.who + ' · jetzt im Spiel: ' + d.names[d.def])); row.append(nm);
+      const play = el('div', 'row');
+      d.names.forEach((n, i) => { const b = el('button', i === d.def ? 'now' : '', '▶ ' + (i + 1) + ' · ' + nice(n)); b.onclick = () => A.motorAs(k, i); play.append(b); });
+      row.append(play);
+      const pick = el('div', 'row pick');
+      d.names.forEach((n, i) => { const b = el('button', cur === i ? 'on' : '', i === d.def ? 'Jetzt' : String(i + 1)); b.title = n; b.onclick = () => { A.setMotorPick(k, i); A.motorAs(k, i); draw(); }; pick.append(b); });
+      row.append(pick); mb.append(row);
+    }
     const gb = $('guns'), GS = A.gunSlots; gb.textContent = '';
     for (const k in GS) {
       const d = GS[k], cur = A.gunPick[k] === undefined ? d.def : A.gunPick[k], row = el('div', 'slot');
@@ -118,14 +132,15 @@
   $('tail').onclick = () => { A.setTail(!A.tail); tailBtn(); say(A.tail ? 'Nachhall an.' : 'Nachhall aus (nur auf diesem Gerät).'); }; tailBtn();
   let hvT = 0; const hvPlay = (secs) => { clearTimeout(hvT); A.play('ultimate'); A.heaven(true); setTimeout(() => A.play('ultgo'), 1500); hvT = setTimeout(() => A.heaven(false), secs * 1000); };
   $('hvgo').onclick = () => hvPlay(7); $('hvlong').onclick = () => hvPlay(14); $('hvstop').onclick = () => { clearTimeout(hvT); A.heaven(false); };
-  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); Object.keys(A.gunPick).forEach((k) => A.setGunPick(k, null)); draw(); say('Alles wieder wie im Spiel.'); };
+  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); Object.keys(A.gunPick).forEach((k) => A.setGunPick(k, null)); Object.keys(A.motorPick).forEach((k) => A.setMotorPick(k, null)); draw(); say('Alles wieder wie im Spiel.'); };
   $('notes').value = localStorage.getItem('bp_klang_notes') || '';
   $('notes').oninput = () => localStorage.setItem('bp_klang_notes', $('notes').value);
   function say(t) { $('out').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { $('out').textContent = ''; }, 4000); }
   $('copy').onclick = () => {
     const GS = A.gunSlots, guns = Object.keys(GS).map((k) => { const i = A.gunPick[k] === undefined ? GS[k].def : A.gunPick[k]; return 'Schuss ' + GS[k].de + ' [' + k + ']: ' + (i === GS[k].def ? 'so lassen' : GS[k].names[i]); });
     const lines = Object.keys(SFX).filter((k) => k !== 'shot' && k !== 'rocket').map((k) => { const f = neuOf(k), n = (NEU[k] || []).findIndex((x) => x[0] === f); return (SFX[k].de || k) + ' [' + k + ']: ' + (f ? 'Neu ' + (n + 1) + ' · ' + (NEU[k][n] || [])[1] + ' (' + f + ')' : 'so lassen'); });
-    const txt = 'Klang-Auswahl Blechpanzer\n' + guns.join('\n') + '\n\n' + lines.join('\n') + ($('notes').value ? '\n\nNotizen:\n' + $('notes').value : '');
+    const MS = A.motorSlots, mot = Object.keys(MS).map((k) => { const i = A.motorPick[k] === undefined ? MS[k].def : A.motorPick[k]; return MS[k].de + ' [motor_' + k + ']: ' + (i === MS[k].def ? 'so lassen' : (i + 1) + ' · ' + MS[k].names[i]); });
+    const txt = 'Klang-Auswahl Blechpanzer\n' + mot.join('\n') + '\n\n' + guns.join('\n') + '\n\n' + lines.join('\n') + ($('notes').value ? '\n\nNotizen:\n' + $('notes').value : '');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say('Kopiert. Einfach in den Chat einfügen.'), () => { $('notes').value = txt; say('Kopieren ging nicht. Der Text steht jetzt im Notizfeld.'); });
   };
   window.__klang = { draw };

@@ -1072,9 +1072,9 @@
     if (S.screen !== 'game') {
       drawBg(dt);
       if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
-      A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); A.loop('baron', 0); return;
+      A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('boss', 0); A.loop('bohrer', 0); A.loop('baron', 0); return;
     }
-    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else { A.loopsOff(); A.scoreOff(); } return; }
+    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('boss', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else { A.loopsOff(); A.scoreOff(); } return; }
     if (DEBUG) debugInput();
     if (S.talk) talkTick(dt);
     phaseTick(dt);
@@ -1107,19 +1107,22 @@
       if (renderer.cameoClang) { renderer.cameoClang = false; A.play('clang'); }
       if (S.test && game) { game.god = true; if (S.phase === 'play' && game.mode === 'exit' && !game.doorsOpen && !game.doom) game.openDoors(); }
       if (S.phase === 'play' && !S.paused) {
-        let lv = 0, pv = 0, np = 0, foes = 0;
+        let lv = 0, pv = 0, np = 0, foes = 0, boss = 0;
         for (const t of game.tanks) {
-          if (!t.alive || !t.speed || t.heli) continue;
+          if (!t.alive || t.heli) continue;
+          if (t.T && t.T.boss && t.team !== 'p') { boss = Math.max(boss, 0.45 + 0.55 * (t.speed ? Math.min(1, (t.moving || 0) / t.speed) : 0)); continue; } // ein Boss blubbert schon im Stand
+          if (!t.speed) continue;
           const m = Math.min(1, (t.moving || 0) / t.speed);
-          if (t.team === 'p') { lv += m; pv += m; np++; } else foes += m * (t.T && t.T.boss ? 2 : 1);
+          if (t.team === 'p') { lv += m; pv += m; np++; } else foes += m;
         }
-        if (game.mice) lv = pv = foes = 0; // zu Fuß: keine Motoren, weder eigene noch die der Füchse
+        if (game.mice) lv = pv = foes = boss = 0; // zu Fuß: keine Motoren, weder eigene noch die der Füchse
         A.engine(Math.min(1.6, lv), np ? pv / np : 0);
         A.loop('foes', Math.min(1, foes * 0.38)); // Gegner hört man kommen: schwerer, lauter Diesel
+        A.loop('boss', boss); // Bosse haben ihren eigenen, großen Motor
         A.loop('bohrer', game.players.some((gp) => gp.drill && gp.tank && gp.tank.alive) ? 1 : 0);
         const hel = game.tanks.filter((t) => t.alive && t.heli); A.rotor(hel.length, hel.length ? Math.min(1, Math.max(...hel.map((t) => (t.moving || 0) / (t.speed || 1)))) : 0);
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
-      } else { A.engine(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
+      } else { A.engine(0, 0); A.loop('foes', 0); A.loop('boss', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
     A.loop('baron', game && !S.paused ? renderer.cameoLevel() * 0.8 : 0); // der Baron ist zu hören, solange er im Raum steht oder davonfährt
     if (S.phase === 'play' || S.phase === 'intro') hud();
