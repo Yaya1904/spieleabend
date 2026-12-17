@@ -92,6 +92,7 @@
   // ---------- Darstellung ----------
   const renderer = new TankRenderer($('cv'));
   function showScreen(id) {
+    if (id !== 'menu' && S.nameEd) [0, 1].forEach((i) => nameClose(i, true));
     S.screen = id;
     ['splash', 'menu', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
     $('bg').classList.toggle('hidden', id === 'game'); document.body.classList.toggle('ingame', id === 'game');
@@ -249,11 +250,43 @@
       { icon: '←', label: 'Zurück', act: () => menu.back() },
     ] };
   }
+  // ---------- Spielernamen: Jede Maus tippt ihren Namen mit dem Controller (oder am PC mit der Tastatur) ----------
+  const NAME_KEYS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZÄÖÜ-'], NAME_ACT = [['del', '⌫ Löschen'], ['rnd', '🎲 Zufall'], ['ok', '✓ Fertig']], NAME_MAX = 10;
+  const NAME_FUN = ['Käsekralle', 'Flitzer', 'Brösel', 'Pfeffer', 'Knuspi', 'Turbo', 'Wirbel', 'Pfötchen', 'Nusskeks', 'Schnurri', 'Funke', 'Bolzen', 'Krawumm', 'Zimt', 'Mohnkorn', 'Rakete', 'Krümelchen', 'Haselnuss'];
+  const savedNames = () => { try { const a = JSON.parse(localStorage.getItem('bp_names') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const cleanName = (t) => String(t || '').replace(/[^A-Za-zÄÖÜäöüß0-9 \-]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+  const nameEd = (i) => (S.nameEd && S.nameEd[i]) || null;
+  function nameOpen(i) { const p = S.players[i]; if (!p || S.screen !== 'menu') return; S.nameEd = S.nameEd || []; S.nameEd[i] = { text: /^Spieler \d$/.test(p.name) ? '' : p.name, r: 0, c: 0 }; A.play('select'); renderChips(); }
+  function nameClose(i, quiet) { // übernimmt, was dasteht; leer = „Spieler N“
+    const ed = nameEd(i), p = S.players[i]; if (!ed) return;
+    if (p) { p.name = cleanName(ed.text) || 'Spieler ' + (i + 1); const a = savedNames(); a[i] = p.name; try { localStorage.setItem('bp_names', JSON.stringify(a)); } catch (e) {} }
+    S.nameEd[i] = null; if (!quiet) { A.play('solved'); renderChips(); }
+  }
+  function nameType(i, ch) { const ed = nameEd(i); if (!ed) return; if (ed.text.length >= NAME_MAX) { A.play('nope'); return; } const up = !ed.text.length || /[ \-]$/.test(ed.text); ed.text += up ? ch.toUpperCase() : ch.toLowerCase(); A.play('nav'); renderChips(); }
+  function nameDel(i) { const ed = nameEd(i); if (!ed) return; if (!ed.text.length) { A.play('nope'); return; } ed.text = ed.text.slice(0, -1); A.play('back'); renderChips(); }
+  function nameRnd(i) { const ed = nameEd(i); if (!ed) return; const other = (S.players[1 - i] || {}).name; let n; do { n = NAME_FUN[(Math.random() * NAME_FUN.length) | 0]; } while (n === ed.text || n === other); ed.text = n; A.play('select'); renderChips(); }
+  function nameOk(i) { const ed = nameEd(i); if (!ed) return; if (ed.r < 3) nameType(i, NAME_KEYS[ed.r][ed.c]); else { const act = NAME_ACT[ed.c][0]; if (act === 'del') nameDel(i); else if (act === 'rnd') nameRnd(i); else nameClose(i); } }
+  const nameCtl = (i) => ({
+    move(d) { const ed = nameEd(i); if (!ed) return; const r = (ed.r + d + 4) % 4; if (r === 3 && ed.r < 3) ed.c = Math.min(2, Math.floor(ed.c / 10 * 3)); else if (r < 3 && ed.r === 3) ed.c = [1, 5, 8][ed.c]; ed.r = r; A.play('nav'); renderChips(); },
+    change(d) { const ed = nameEd(i); if (!ed) return; const n = ed.r < 3 ? 10 : 3; ed.c = (ed.c + d + n) % n; A.play('nav'); renderChips(); },
+  });
+  addEventListener('keydown', (e) => { // am PC: einfach lostippen (gilt für das erste offene Namensfeld)
+    if (S.screen !== 'menu' || !S.nameEd) return; const i = S.nameEd.findIndex((x) => x); if (i < 0) return;
+    if (e.key === 'Enter') nameClose(i); else if (e.key === 'Backspace') nameDel(i); else if (e.key.length === 1 && /[A-Za-zÄÖÜäöüß\- ]/.test(e.key)) { const ed = nameEd(i); if (e.key === ' ') { if (ed.text.length && ed.text.length < NAME_MAX && !/ $/.test(ed.text)) { ed.text += ' '; renderChips(); } } else nameType(i, e.key); } else return;
+    e.preventDefault();
+  });
+  function nameEdHtml(i) {
+    const ed = nameEd(i), txt = ed.text;
+    const rows = NAME_KEYS.map((row, r) => `<div class="ne-row">${[...row].map((ch, c) => `<span class="ne-k ${ed.r === r && ed.c === c ? 'on' : ''}">${ch}</span>`).join('')}</div>`).join('');
+    const acts = `<div class="ne-row act">${NAME_ACT.map(([, lab], c) => `<span class="ne-k ${ed.r === 3 && ed.c === c ? 'on' : ''}">${lab}</span>`).join('')}</div>`;
+    return `<div class="nameed" style="--pc:${pc(i)}"><div class="ne-h">Wie heißt du, Spieler ${i + 1}?</div><div class="ne-f">${esc(txt)}<i class="ne-cur"></i><small>${txt.length}/${NAME_MAX}</small></div>${rows}${acts}<div class="ne-help">${gk('x')} Buchstabe <span class="sep"></span>${gk('sq')} Löschen <span class="sep"></span>${gk('tr')} Zufall <span class="sep"></span>${gk('o')} Fertig</div></div>`;
+  }
   function renderChips() {
     $('chips').innerHTML = [0, 1].map((i) => {
-      const p = S.players[i];
-      return `<div class="chip ${p ? 'on' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 30)}<div><b>Spieler ${i + 1}</b><span>${p ? '🎮 bereit' : 'Controller: ✕ drücken'}</span></div></div>`;
+      const p = S.players[i], ed = nameEd(i);
+      return `<div class="chip ${p ? 'on' : ''} ${ed ? 'edit' : ''}" style="--pc:${pc(i)}">${tankIcon(p ? pc(i) : '#555', null, 30)}<div><b>${p ? esc(ed ? cleanName(ed.text) || 'Spieler ' + (i + 1) : p.name) : 'Spieler ' + (i + 1)}</b><span>${p ? (ed ? '✏️ Name eingeben …' : '🎮 bereit · ' + gk('tr') + ' Name') : 'Controller: ✕ drücken'}</span></div></div>`;
     }).join('');
+    $('nameLayer').innerHTML = [0, 1].map((i) => nameEd(i) ? nameEdHtml(i) : '').join('');
     $('mHelp').innerHTML = `${gk('ud')} Auswählen <span class="sep"></span>${gk('x')} Bestätigen <span class="sep"></span>${gk('o')} Zurück <span class="sep"></span>${gk('lr')} Ändern`;
     const il = $('itemList'); if (il && !il.dataset.done) renderItems(il);
     const art = $('infArt'); if (art && !art.dataset.done) { art.dataset.done = '1'; drawInfoArt(art); }
@@ -1343,14 +1376,15 @@
   }
   function padJoin(idx) {
     const pid = padPid(idx);
-    let i = S.players.findIndex((p) => !online.has(p.pid));
+    let i = S.players.findIndex((p) => !online.has(p.pid)), fresh = false;
     if (i >= 0) S.players[i].pid = pid;
-    else if (S.players.length < 2 && S.screen === 'menu') { S.players.push({ pid, name: 'Spieler ' + (S.players.length + 1), stats: newStats(), perks: [] }); i = S.players.length - 1; }
+    else if (S.players.length < 2 && S.screen === 'menu') { const n = S.players.length, sn = cleanName(savedNames()[n]); S.players.push({ pid, name: sn || 'Spieler ' + (n + 1), stats: newStats(), perks: [] }); i = n; fresh = !sn; }
     else return false;
     online.set(pid, { seen: Date.now() });
     A.play('join'); rumble(i, 0.4, 0.6, 180);
     if (S.paused && S.pauseWhy && S.players.every((p) => online.has(p.pid))) S.pauseWhy = '';
     if (S.screen === 'menu') menu.render(false); else renderAll();
+    if (fresh) nameOpen(i); // beim ersten Mal: gleich den Namen eintippen
     return true;
   }
   // Menü-Navigation mit Steuerkreuz oder Stick (mit Wiederholung beim Halten)
@@ -1379,6 +1413,8 @@
       if (S.screen === 'splash') { if (down(0) || down(9)) enter(); continue; }
       if (S.screen === 'menu') {
         if (i < 0) { if (down(0)) padJoin(gp.index); else if (S.players.length) continue; else { navInput(st, gp, now, menu); } continue; }
+        if (nameEd(i)) { navInput(st, gp, now, nameCtl(i)); if (down(0)) nameOk(i); else if (down(2)) nameDel(i); else if (down(3)) nameRnd(i); else if (down(1) || down(9)) nameClose(i); continue; }
+        if (down(3)) { nameOpen(i); continue; }
         navInput(st, gp, now, menu);
         if (down(0)) menu.ok(); else if (down(1) && !menu.back()) { const pg = menu.page(), last = pg ? menu.items().length - 1 : -1; if (pg && pg.i === last) toHub(); else if (pg) { pg.i = last; A.play('nav'); menu.render(false); } }
         continue;

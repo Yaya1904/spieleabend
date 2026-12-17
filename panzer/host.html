@@ -14,7 +14,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217u';
+  var V = '20261217v';
   try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
@@ -24,7 +24,7 @@
 })();
 </script>
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="host.css?v=20261217u">
+<link rel="stylesheet" href="host.css?v=20261217v">
 </head>
 <body class="tv">
 <div id="banner" class="banner hidden"></div>
@@ -53,6 +53,7 @@
     <aside id="mInfo" class="m-info"></aside>
   </div>
   <footer id="mHelp" class="m-help"></footer>
+  <div id="nameLayer" class="name-layer"></div>
 </section>
 
 <section id="game" class="screen hidden">
@@ -77,21 +78,21 @@
 </section>
 
 <script src="../vendor/three.min.js?v=r187b"></script>
-<script src="../common/bg3d.js?v=20261217u"></script>
-<script src="engine.js?v=20261217u"></script>
-<script src="levels.js?v=20261217u"></script>
-<script src="story.js?v=20261217u"></script>
-<script src="cut3d-base.js?v=20261217u"></script>
-<script src="cut3d-figs.js?v=20261217u"></script>
-<script src="cut3d-tanks.js?v=20261217u"></script>
-<script src="cut3d-set.js?v=20261217u"></script>
-<script src="cut3d-orte.js?v=20261217u"></script>
-<script src="cut3d.js?v=20261217u"></script>
-<script src="render.js?v=20261217u"></script>
-<script src="samples.js?v=20261217u"></script>
-<script src="sfx.js?v=20261217u"></script>
-<script src="audio.js?v=20261217u"></script>
-<script src="net.js?v=20261217u"></script>
-<script src="host.js?v=20261217u"></script>
+<script src="../common/bg3d.js?v=20261217v"></script>
+<script src="engine.js?v=20261217v"></script>
+<script src="levels.js?v=20261217v"></script>
+<script src="story.js?v=20261217v"></script>
+<script src="cut3d-base.js?v=20261217v"></script>
+<script src="cut3d-figs.js?v=20261217v"></script>
+<script src="cut3d-tanks.js?v=20261217v"></script>
+<script src="cut3d-set.js?v=20261217v"></script>
+<script src="cut3d-orte.js?v=20261217v"></script>
+<script src="cut3d.js?v=20261217v"></script>
+<script src="render.js?v=20261217v"></script>
+<script src="samples.js?v=20261217v"></script>
+<script src="sfx.js?v=20261217v"></script>
+<script src="audio.js?v=20261217v"></script>
+<script src="net.js?v=20261217v"></script>
+<script src="host.js?v=20261217v"></script>
 </body>
 </html>
