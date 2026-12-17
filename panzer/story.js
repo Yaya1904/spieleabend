@@ -621,11 +621,11 @@
   COLLECT.forEach((c) => { ROOMS[c.room].secret = c.id; });
   // Cliffhanger am Kapitelende: der Baron flieht weiter, und man sieht, was als Nächstes wartet
   const CLIFF = {
-    berg: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Hahaha! Über den Bergpass kriegt ihr mich nie!“' }, { t: 6.2, d: 4, cap: 'Hoch oben in den Bergen grollt schon der Schnee …' }],
-    sumpf: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Im Sumpf wartet mein Freund, der Minister. Hahaha!“' }, { t: 6.2, d: 4, cap: 'Im Nebelsumpf stampfen riesige Pumpen …' }],
-    nacht: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Gleich wird es dunkel. Und im Dunkeln wartet mein gefiederter Freund!“' }, { t: 6.2, d: 4, cap: 'Im finsteren Wald öffnen sich zwei große, gelbe Augen …' }],
-    fluss: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Ahoi! Die Kapitänin bringt mich sicher über den Fluss!“' }, { t: 6.2, d: 4, cap: 'Am Ufer qualmt schon ein Raddampfer …' }],
-    burg: [{ t: 0, d: 3.6, cap: 'Währenddessen …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Endlich zu Hause! Da kommen die Mäuse niemals rein!“' }, { t: 6.2, d: 4, cap: 'Auf dem Hügel thront die Burg von Baron Krawall …' }],
+    berg: [{ t: 0, d: 3.6, cap: 'Währenddessen am Bergpass …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Hahaha! Über den Bergpass kriegt ihr mich nie!“' }, { t: 6.2, d: 2.8, cap: 'Sein Lachen hallt durch die Berge. Hoch oben knirscht der Schnee …' }, { t: 9.0, d: 2.6, say: 'baron', cap: '„Oh, oh. Nichts wie weg!“' }, { t: 11.6, d: 3.4, cap: 'Zu spät! Die Lawine versperrt den Weg über den Pass.' }],
+    sumpf: [{ t: 0, d: 3.6, cap: 'Währenddessen im Nebelsumpf …' }, { t: 3.6, d: 2.8, say: 'baron', cap: '„Im Sumpf wartet mein Freund, der Minister. Hahaha!“' }, { t: 6.4, d: 2.9, cap: 'Hinter ihm blubbert es im trüben Wasser …' }, { t: 9.3, d: 2.4, say: 'baron', cap: '„Iiih! Eine Kröte! Schnell weg hier!“' }, { t: 11.7, d: 3.3, cap: 'Im Nebel stampfen riesige Pumpen. Und im Wasser lauert etwas.' }],
+    nacht: [{ t: 0, d: 3.6, cap: 'Währenddessen im finsteren Wald …' }, { t: 3.6, d: 2.8, say: 'baron', cap: '„Gleich wird es dunkel. Und im Dunkeln wartet mein gefiederter Freund!“' }, { t: 6.4, d: 2.9, cap: 'Eine Laterne nach der anderen erlischt. Im Baum öffnen sich zwei gelbe Augen …' }, { t: 9.3, d: 2.4, say: 'baron', cap: '„Uhu Unhold! Hast du mich erschreckt!“' }, { t: 11.7, d: 3.3, cap: 'Krümel und Flocke knipsen ihre Lämpchen an. Überall im Dunkeln blinzelt es.' }],
+    fluss: [{ t: 0, d: 3.5, cap: 'Währenddessen am wilden Fluss …' }, { t: 3.5, d: 2.9, say: 'baron', cap: '„Ahoi! Die Kapitänin bringt mich sicher über den Fluss!“' }, { t: 6.4, d: 2.6, cap: 'Der Raddampfer wartet schon am Anleger.' }, { t: 9.0, d: 2.6, say: 'baron', cap: '„Leinen los! Hahaha!“' }, { t: 11.6, d: 3.4, cap: 'Zu spät! Aber da treibt ein altes Floß vorbei …' }],
+    burg: [{ t: 0, d: 3.5, cap: 'Währenddessen an der Burg von Baron Krawall …' }, { t: 3.5, d: 3.0, say: 'baron', cap: '„Endlich zu Hause! Da kommen die Mäuse niemals rein!“' }, { t: 6.5, d: 2.7, cap: 'Das Fallgitter rasselt herunter.' }, { t: 9.2, d: 2.4, cap: 'Und die Zugbrücke geht hoch.' }, { t: 11.6, d: 3.4, cap: 'Die Burg ist riesig. Aber aufgeben? Niemals!' }],
   };
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function scene(c, W, H, t, night) {
@@ -842,12 +842,30 @@
       if (every(52.0, 53.95, 0.11)) play('patter'); // Mäusefüßchen
       if (at(53.7) || at(54.15)) { play('clunk'); rb(0.1, 0.4, 70); } if (at(54.2) || at(54.65) || at(55.0) || at(55.45)) play('squeak');
       if (at(54.8) || at(55.25)) rb(0.35, 0.2, 110); if (at(56.6)) { play('drillon'); rb(0.1, 0.5, 900); } if (at(57.7)) { play('respawn'); rb(0.5, 0.4, 500); }
-    } else if (which === 'cliff') {
-      if (at(0.2)) play('summon'); if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210);
-      if (at(6.2)) { rb(0.6, 0.5, 400); play(v === 'nacht' ? 'hoot' : v === 'sumpf' ? 'croak' : v === 'burg' ? 'thunder' : v === 'berg' ? 'avwarn' : 'splash'); }
+    } else if (which === 'cliff') { // jede Zwischenszene hat ihren eigenen Ort und ihre eigene Handlung (cut3d-orte.js)
+      if (at(0.2)) play('summon'); if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210); // der Baron rollt heran
+      if (v === 'berg') {
+        if (at(6.3)) play('avwarn'); if (every(6.7, 8.9, 0.45)) { play('snowpuff'); rb(0.2, 0.3, 120); }
+        if (at(9.0)) { play('rockbreak'); rb(1, 0.8, 900); } if (at(9.4)) play('rev'); if (every(9.2, 11.2, 0.3)) { play('snowpuff'); rb(0.6, 0.4, 250); }
+        if (at(12.0) || at(12.4)) { play('squeak'); rb(0.3, 0.5, 120); } if (at(14.15)) play('snowpuff');
+      } else if (v === 'sumpf') {
+        if (at(1.0) || at(13.4)) play('pumpdown'); if (at(6.5) || at(7.1) || at(12.4)) play('splash');
+        if (at(9.25)) { play('croak'); rb(0.8, 0.6, 350); } if (at(9.9)) play('rev'); if (every(9.9, 11.5, 0.2)) rb(0.4, 0.2, 210); if (at(10.6)) play('splash'); if (at(13.8)) play('squeak');
+      } else if (v === 'nacht') {
+        if (at(0.9) || at(1.85) || at(2.8) || at(6.4) || at(8.9)) play('lantern');
+        if (at(7.0)) play('hoot'); if (at(9.3)) { play('hoot'); rb(0.5, 0.5, 300); } if (at(10.7)) play('rev'); if (at(11.2)) rb(0.8, 0.4, 250);
+        if (at(11.8)) play('switchon'); if (at(13.0)) play('spotted'); if (at(13.6)) play('squeak');
+      } else if (v === 'fluss') {
+        if (at(5.5)) play('ring'); if (at(7.3)) { play('clunk'); rb(0.5, 0.3, 200); } if (at(8.4)) play('hiss');
+        if (every(8.6, 11.5, 0.45)) play('splash'); if (at(12.3)) { play('squeak'); rb(0.4, 0.5, 150); } if (at(14.1)) play('squeak');
+      } else {
+        if (at(1.45) || at(12.95)) { play('thunder'); rb(0.5, 0.3, 350); }
+        if (at(8.05)) play('gate'); if (at(8.35)) { play('clang'); play('thunder'); rb(1, 0.8, 400); }
+        if (every(9.2, 11.3, 0.24)) play('casing'); if (at(11.3)) { play('clunk'); rb(0.5, 0.5, 200); } if (at(12.3)) play('squeak');
+      }
     } else {
       if (at(16)) play('won'); if (at(22)) play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); }
     }
   }
-  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 64, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 64, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

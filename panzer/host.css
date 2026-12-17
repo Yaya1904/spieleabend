@@ -354,8 +354,8 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .al > span { font-size: 1.5em; } .al b { display: block; font-size: .95em; } .al small { color: var(--muted); font-size: .74em; line-height: 1.15; display: block; }
 
 /* Schwarzblende für Übergänge */
-.fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; transition: opacity .5s ease; }
-.fade.on { opacity: 1; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; transition: opacity .5s ease; }
+#fade.on { opacity: 1; }
 /* Übersicht beim Betreten eines Raums: gespeichert, Käse, Werkstatt */
 .arrive { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 10px; font-weight: 700; }
 .arrive span { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
