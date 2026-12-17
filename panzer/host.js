@@ -45,7 +45,11 @@
   }
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
-  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0 })); }
+  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0, cp: S.cp || null })); }
+  // Rastplatz: der Stand beim ersten Erreichen eines Rastplatz-Raums. Bei Game Over gilt wieder genau dieser Stand –
+  // Käse und Ausbauten, die danach dazukamen, sind weg.
+  const cpSnap = (r) => ({ room: r, wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => Object.assign({}, p.shop || {})), ult: S.ult || 0 });
+  const shopCount = (sh) => Object.keys(sh || {}).reduce((a, k) => a + (sh[k] || 0), 0);
   const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
@@ -121,7 +125,7 @@
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
     ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
-    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – alle Gegner verpuffen'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 oder R3 (Stick drücken), wenn die 🐭-Leiste voll ist – dorthin zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
   ];
   const TIPS = [
@@ -363,7 +367,6 @@
     [0, 780, 1560].forEach((d) => [0, 110, 220].forEach((e) => setTimeout(() => rumbleAll(0, 0.35, 50), d + e))); setTimeout(() => rumbleAll(0.6, 0.6, 320), 2360);
     const id = S.levelId = (S.levelId || 0) + 1;
     setTimeout(() => { if (S.levelId === id && S.phase === 'intro') A.music(song); }, 2900);
-    if (L.cameo) setTimeout(() => { if (S.levelId === id) say('Hahaha!', 'baron'); }, 900);
     renderAll();
   }
   function startLevel(lv) {
@@ -390,6 +393,7 @@
     if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
     S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
     S.storyT = sv ? sv.t || 0 : 0; S.room = room; S.ult = sv ? sv.ult || 0 : 0;
+    S.cp = sv ? (sv.cp && sv.cp.wallet ? sv.cp : cpSnap(storyCheckpoint(room))) : null; S.cpNew = false; S.cpLoss = null;
     const intro = room === 0 && !sv;
     if (!intro) A.ambient(false); showScreen('game');
     if (intro) playCut('intro'); else startRoom(room);
@@ -399,14 +403,29 @@
     const R0 = ST.ROOMS[r], R = R0.secret && COL.found.includes(R0.secret) ? Object.assign({}, R0, { secret: null }) : R0, { lo, abil } = ST.loadoutFor(r);
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug', quiet);
     if (quiet) return;
+    if (ST.CHECKPOINTS.includes(r) && (!S.cp || S.cp.room < r)) { S.cp = cpSnap(r); S.cpNew = r > 0; } else S.cpNew = false;
     saveStory();
     // Reinfahren: die Panzer rollen von links ins Bild, während der Raum hereingleitet
     if (S.arrived && game) { S.driveIn = { t: 0, list: game.players.map((p) => p.tank).filter(Boolean).map((t) => { const d = Math.max(0, Math.min(1.1, t.x - 1.45)); return { t, x0: t.x, d }; }) }; S.driveIn.list.forEach((q) => { q.t.x -= q.d; }); }
     S.talked = S.talked || {};
     const tk = ST.TALK[R.name];
-    let wait = S.sliding ? 1250 : 500;
+    let wait = S.sliding ? 1400 : 500;
     if (R.chapter && !S.talked[r + 'c']) { S.talked[r + 'c'] = 1; showChapter(R.chapter, wait); wait += 3200; }
     if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk) talk(tk.start); }, wait); }
+  }
+  // Mausfreunde: Band quer über die Bildmitte, solange das Spiel kurz anhält
+  const MOUSE_SVG = (f, d) => `<svg viewBox="0 0 64 40" style="animation-delay:${d}s"><path d="M8 27c-6 1-8-5-4-8" fill="none" stroke="#e394aa" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="27" cy="25" rx="19" ry="11" fill="${f}"/><path d="M40 17c9-1 17 5 21 11-5 4-15 5-22 3z" fill="${f}"/><circle cx="39" cy="12" r="8" fill="${f}"/><circle cx="39" cy="12" r="4.6" fill="#f7b9c8"/><circle cx="52" cy="23" r="1.9" fill="#1d1620"/><circle cx="61" cy="28" r="2" fill="#e8718f"/><path d="M56 29l6 4M56 30l4 6" stroke="#fff" stroke-width=".8" opacity=".8"/><ellipse class="pw a" cx="16" cy="36" rx="5" ry="2.4" fill="#f4a6b8"/><ellipse class="pw b" cx="36" cy="36" rx="5" ry="2.4" fill="#f4a6b8"/></svg>`;
+  const CHEESE_SVG = '<svg viewBox="0 0 64 52"><path d="M4 34L44 6c10 3 16 12 16 24v16H4z" fill="#ffd34d" stroke="#9a6f16" stroke-width="2.5" stroke-linejoin="round"/><path d="M4 34h56" stroke="#9a6f16" stroke-width="2.5"/><path d="M4 34L44 6c10 3 16 12 16 24z" fill="#ffe680"/><circle cx="20" cy="41" r="3.6" fill="#e0a82a"/><circle cx="40" cy="42" r="2.6" fill="#e0a82a"/><circle cx="50" cy="38" r="1.8" fill="#e0a82a"/><ellipse cx="40" cy="22" rx="4.5" ry="3" fill="#f2c14e"/><ellipse cx="50" cy="28" rx="2.6" ry="1.8" fill="#f2c14e"/></svg>';
+  function ultBand(i) {
+    const el = $('ultBand');
+    if (i < 0) { el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) el.classList.add('hidden'); }, 420); return; }
+    const furs = ['#cfc7cc', '#dcb48e', '#b9a89a', '#f2e6da', '#8d8791', '#e0c3a0'], M = ST.MICE[i] || ST.MICE[0];
+    const row = (o) => `<div class="ub-row">${Array.from({ length: 44 }, (_, k) => MOUSE_SVG(furs[(k + o) % furs.length], -((k * 0.13) % 0.4))).join('')}</div>`;
+    el.style.setProperty('--pc', pc(i));
+    // Band in der Bildmitte – steht der Panzer selbst dort, rückt es nach oben oder unten, damit die Bahn frei bleibt
+    const uy = game && game.ultRun ? game.ultRun.y / game.H : 0; el.style.top = uy > 0.3 && uy < 0.7 ? (uy < 0.5 ? '78%' : '24%') : '50%';
+    el.innerHTML = `<div class="ub-rib"><div class="ub-shine"></div>${row(0)}<div class="ub-main"><span class="ub-ch">${CHEESE_SVG}</span><div class="ub-tx"><small>${esc(M.name)} pfeift – alle Freunde kommen!</small><b>MAUSFREUNDE!</b><i>Zielt mit dem rechten Stick</i></div><span class="ub-ch r">${CHEESE_SVG}</span></div>${row(3)}</div>`;
+    el.classList.remove('hidden', 'out', 'go'); void el.offsetWidth; el.classList.add('go');
   }
   // Kapitel-Titel: groß, kinoartig, blendet von selbst aus
   function showChapter(txt, delay) {
@@ -477,19 +496,23 @@
   }
   // Raumwechsel: Das alte Bild fährt nach links hinaus, der neue Raum kommt von rechts
   function slideTo(next) {
-    const cv = $('cv'), r = cv.getBoundingClientRect(), shot = document.createElement('canvas');
+    const cv = $('cv'), r = cv.getBoundingClientRect(), shot = document.createElement('canvas'), EASE = 'transform 1.2s cubic-bezier(.6,0,.3,1)';
     shot.width = cv.width; shot.height = cv.height; shot.getContext('2d').drawImage(cv, 0, 0);
-    Object.assign(shot.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 3, transition: 'transform 1.15s cubic-bezier(.65,0,.35,1)', pointerEvents: 'none' });
+    Object.assign(shot.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 3, transition: EASE, pointerEvents: 'none', willChange: 'transform' });
     document.body.appendChild(shot);
     S.sliding = true; $('overlay').classList.add('hidden');
     next();
     S.sliding = true;
-    cv.style.transition = 'none'; cv.style.transform = `translateX(${innerWidth}px)`;
+    cv.style.willChange = 'transform'; cv.style.transition = 'none'; cv.style.transform = `translateX(${innerWidth}px)`;
+    // Der neue Raum wird einmal komplett gezeichnet, solange noch das alte Bild steht: Hintergrund, Licht und Figuren liegen dann
+    // fertig im Speicher, und das Gleiten selbst läuft ohne Ruckler.
+    try { if (game) renderer.draw(0, []); } catch (e) {}
     void cv.offsetWidth;
-    cv.style.transition = 'transform 1.15s cubic-bezier(.65,0,.35,1)';
-    requestAnimationFrame(() => { cv.style.transform = 'translateX(0)'; shot.style.transform = `translateX(${-innerWidth}px)`; });
-    A.play('nav');
-    setTimeout(() => { shot.remove(); cv.style.transition = ''; cv.style.transform = ''; S.sliding = false; renderAll(); }, 1200);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      cv.style.transition = EASE; cv.style.transform = 'translateX(0)'; shot.style.transform = `translateX(${-innerWidth}px)`;
+      A.play('nav');
+      setTimeout(() => { shot.remove(); cv.style.transition = ''; cv.style.transform = ''; cv.style.willChange = ''; S.sliding = false; renderAll(); }, 1250);
+    }));
   }
   // ---------- Käse-Werkstatt (nach jedem Raum): jeder Spieler kauft mit seinem Controller ----------
   function shopRows(i) {
@@ -656,18 +679,26 @@
       if (c !== S.count) {
         S.count = c;
         if (c > 0 && c < 4) A.play('beep');
-        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; S.pendingUp = null; A.play('go'); A.music(curSong()); }
+        if (c <= 0) { S.phase = 'play'; S.phaseT = 0; S.pendingUp = null; A.play('go'); A.music(curSong()); if (renderer.cameo && !renderer.cameo.go) { renderer.cameoGo(); setTimeout(() => say('Hahaha! Hahaha!', 'baron'), 250); } }
         renderAll();
       }
     } else if (S.phase === 'play') {
       if (S.mode === 'story') S.storyT += dt;
       if (game.state === 'doom') { S.phase = 'doom'; S.phaseT = 0; A.stopMusic(); renderer.doomT = 0; renderAll(); }
       else if (game.state === 'lost' && game.caught) { if (game.endT > 1.1) caughtRetry(); }
-      else if (game.state !== 'play' && game.endT > 1.4) { if (game.state === 'won') levelWon(); else levelLost(); }
+      else if (game.state !== 'play' && game.endT > (game.state === 'won' && exitRoom() ? 0.05 : 1.4)) { if (game.state === 'won') levelWon(); else levelLost(); }
     } else if (S.phase === 'exitdrive') {
-      // Raum geschafft: die Panzer fahren durch die offene Tür hinaus
-      if (game) game.players.forEach((p) => { const t = p.tank; if (t && t.alive) { const sp = 3.6 * Math.min(1, S.phaseT * 3); t.a = 0; t.x += sp * dt; t.moving = sp; t.odo = (t.odo || 0) + sp * dt; } });
-      if (S.phaseT > 0.9) { S.phase = 'none'; afterRoom(S.room); }
+      // Raum geschafft: die Panzer drehen weich zur offenen Tür und rollen hinaus – ohne Standbild, ohne Sprung
+      if (game) {
+        const doors = S.exitDoors || (S.exitDoors = game.grid.map((ch, i) => ch === 'O' ? [i % game.W + 0.5, Math.floor(i / game.W) + 0.5] : null).filter(Boolean));
+        game.players.forEach((p) => { const t = p.tank; if (!t || !t.alive) return;
+          const d = doors.length ? doors.reduce((a, q) => Math.hypot(q[0] - t.x, q[1] - t.y) < Math.hypot(a[0] - t.x, a[1] - t.y) ? q : a) : [t.x + 3, t.y];
+          const far = d[0] - t.x > 0.6, want = far ? Math.atan2(d[1] - t.y, d[0] - t.x) : 0, da = Math.atan2(Math.sin(want - t.a), Math.cos(want - t.a));
+          t.a += Math.max(-7 * dt, Math.min(7 * dt, da)); t.ta += Math.atan2(Math.sin(t.a - t.ta), Math.cos(t.a - t.ta)) * Math.min(1, dt * 8);
+          const k = Math.min(1, 0.35 + S.phaseT * 2.4), sp = Math.min(8, Math.max(3.8, far ? Math.hypot(d[0] - t.x, d[1] - t.y) / Math.max(0.15, 0.75 - S.phaseT) : 3.8)) * k * Math.max(0.25, Math.cos(da));
+          t.x += Math.cos(t.a) * sp * dt; t.y += Math.sin(t.a) * sp * dt; t.moving = sp; t.odo = (t.odo || 0) + sp * dt; });
+      }
+      if (S.phaseT > 1.0) { S.phase = 'none'; S.exitDoors = null; afterRoom(S.room); }
     } else if (S.phase === 'clear') {
       if (S.phaseT > (S.mode === 'story' ? 2.4 : 3.6)) {
         if (S.mode === 'story') {
@@ -703,12 +734,13 @@
     });
     checkPerks();
   }
+  const exitRoom = () => S.mode === 'story' && !ST.ROOMS[S.room].boss && !ST.ROOMS[S.room].midboss && game && game.mode === 'exit';
   function levelWon() {
-    streaks(true);
+    streaks(true); S.exitDoors = null;
     S.lk = game ? game.players.map((gp) => gp.lk || 0) : []; S.ok = game ? game.otherKills || 0 : 0;
     if (S.mode === 'arcade' && game) game.players.forEach((gp, i) => { if (S.players[i]) { S.players[i].missiles = gp.missiles; S.players[i].guards = gp.guards; } });
     A.stopMusic(); A.play('won');
-    S.phase = S.mode === 'story' && !ST.ROOMS[S.room].boss && !ST.ROOMS[S.room].midboss && game && game.mode === 'exit' ? 'exitdrive' : 'clear'; S.phaseT = 0;
+    S.phase = exitRoom() ? 'exitdrive' : 'clear'; S.phaseT = 0;
     if (S.mode === 'story') {
       S.extra = false;
       commitCheese(ST.ROOMS[S.room].boss || ST.ROOMS[S.room].midboss ? ST.CHEESE.boss : ST.CHEESE.room);
@@ -751,10 +783,20 @@
   }
   function gameOver() {
     S.phase = 'over'; game = null; A.play('gameover');
-    if (S.mode === 'story') { S.room = storyCheckpoint(S.room); S.lives = storyLives(); saveStory(); }
+    if (S.mode === 'story') {
+      const cp = S.cp && S.cp.wallet ? S.cp : null;
+      S.room = cp ? cp.room : storyCheckpoint(S.room); S.lives = storyLives();
+      if (cp) { // zurück auf den Stand vom Rastplatz
+        S.cpLoss = S.players.map((p, i) => ({ up: Math.max(0, shopCount(p.shop) - shopCount(cp.shop[i])), w: cp.wallet[i] || 0 }));
+        S.players.forEach((p, i) => { p.wallet = cp.wallet[i] || 0; p.shop = Object.assign({}, cp.shop[i] || {}); });
+        S.ult = cp.ult || 0;
+      } else S.cpLoss = null;
+      S.gain = null; S.gainCarry = null; S.arrived = false;
+      saveStory();
+    }
     else if (S.diff !== 'leicht') localStorage.removeItem('bp_save');
     endMenu.open({ title: '', items: () => S.mode === 'story' ? [
-      { icon: '▶', label: `Ab Raum ${S.room + 1} weiter`, sub: 'letzter Rastplatz', act: () => startRoom(S.room) },
+      { icon: '▶', label: `Ab Raum ${S.room + 1} weiter`, sub: 'letzter Rastplatz', act: () => { S.cpLoss = null; startRoom(S.room); } },
       { icon: '🏠', label: 'Hauptmenü', act: () => toMenu() },
     ] : [
       { icon: '▶', label: `Ab Mission ${checkpointOf(S.level) + 1} weiter`, hide: () => S.diff !== 'leicht', act: () => startCampaign(checkpointOf(S.level), true) },
@@ -862,7 +904,7 @@
       const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(solo(S.pendingUp, 'desc'))}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(solo(L, 'tip'))}</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
       const canBuy = story ? S.players.map((p, i) => shopRows(i).filter((r) => r.can).length) : [];
-      const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
+      const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${S.cpNew ? '<span class="cp new">🚩 Rastplatz erreicht</span>' : S.cp ? `<span class="cp">🚩 Rastplatz: Raum ${S.cp.room + 1}</span>` : ''}${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
       const shopHint = story && S.room > 0 && !S.ready ? `<div class="shop-hint">${gk('tr')} Käse-Werkstatt${canBuy.some((n) => n > 0) ? ' <b>· etwas kaufbar!</b>' : ''}</div>` : '';
       if (S.count >= 4 && (L.boss || L.midboss)) {
         const bt = TYPE_ORDER.find((t) => E.TYPES[t].boss && cnt[t]);
@@ -887,7 +929,7 @@
     } else if (S.phase === 'fail') {
       h = `<div class="card-ov fail"><h1>${story ? 'Raum gescheitert' : 'Mission gescheitert'}</h1><p>${S.lives > 0 ? 'Noch <b>' + S.lives + '</b> Leben – nochmal!' : 'Keine Leben mehr …'}</p></div>`;
     } else if (S.phase === 'over') {
-      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>${story ? `Zurück zum Rastplatz: <b>Raum ${S.room + 1}</b>` : `Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}`}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
+      h = `<div class="card-ov fail big"><h1>Game Over</h1><p>${story ? `Zurück zum Rastplatz: <b>Raum ${S.room + 1}</b> – ${esc(ST.ROOMS[S.room].name)}${S.cpLoss ? `<br><span class="cp-loss">Käse und Ausbauten seit dem Rastplatz sind verloren.</span><span class="cp-rows">${S.cpLoss.map((l, i) => S.players[i] ? `<span style="--pc:${pc(i)}">${esc((ST.MICE[i] || {}).name || S.players[i].name)}: 🧀 ${l.w}${l.up ? ` · −${l.up} ${l.up === 1 ? 'Ausbau' : 'Ausbauten'}` : ''}</span>` : '').join('')}</span>` : ''}` : `Erreicht: <b>Mission ${S.level + 1}</b> – ${esc(L.name)}`}</p>${statsTable()}${menuHtml(endMenu)}</div>`;
     } else if (S.phase === 'victory') {
       const mins = story ? fmtTime(S.storyT) : Math.round((Date.now() - S.campaign.t0) / 60000) + ' Min';
       if (!endMenu.page() || endMenu.page().v !== 1) endMenu.open({ v: 1, title: '', items: () => [{ icon: '🏠', label: 'Hauptmenü', act: () => toMenu() }, { icon: '↺', label: story ? 'Story nochmal' : 'Nochmal spielen', act: () => (story ? startStory(0, null) : startCampaign(0)) }] });
@@ -975,7 +1017,7 @@
     if (S.screen !== 'game') {
       drawBg(dt);
       if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
-      A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); return;
+      A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); A.loop('baron', 0); return;
     }
     if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else { A.loopsOff(); A.scoreOff(); } return; }
     if (DEBUG) debugInput();
@@ -985,7 +1027,7 @@
       acc += dt;
       while (acc >= STEP) { game.update(STEP); acc -= STEP; }
       handleEvents(game.events); game.events.length = 0;
-    } else acc = 0;
+    } else { acc = 0; if (game && game.ultRun && !S.paused && S.phase !== 'intro') game.updateUlt(dt); } // die Mausfreunde laufen auch nach dem Sieg zu Ende
     if (game) {
       const aims = [];
       if (S.phase === 'play' || S.phase === 'intro') game.players.forEach((p, i) => {
@@ -1005,6 +1047,7 @@
       renderer.draw(S.paused ? 0 : dt, aims);
       if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
       if (renderer.firework) { renderer.firework = false; A.play('firework'); }
+      if (renderer.cameoClang) { renderer.cameoClang = false; A.play('clang'); }
       if (S.phase === 'play' && !S.paused) {
         let lv = 0, pv = 0, np = 0, foes = 0;
         for (const t of game.tanks) {
@@ -1019,6 +1062,7 @@
         A.missile(game.missiles.length, Math.max(0, ...game.players.map((gp) => gp.charging ? gp.charge : 0)));
       } else { A.engine(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
+    A.loop('baron', game && !S.paused ? renderer.cameoLevel() * 0.8 : 0); // der Baron ist zu hören, solange er im Raum steht oder davonfährt
     if (S.phase === 'play' || S.phase === 'intro') hud();
   }
   requestAnimationFrame(frame);
@@ -1058,7 +1102,8 @@
         case 'netfree': A.play('netfree'); toast('🦌 <b>Mama Reh ist frei!</b> Gleich nimmt sie Anlauf …', 'perk'); hudDirty = true; break;
         case 'deercharge': A.play('deer'); rumbleAll(0.2, 0.2, 600); break;
         case 'deerram': A.play('mboom'); toast('💥 <b>RUMMS!</b> Mama Reh hat den Jäger umgerannt – die Kuppel ist offen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'ultimate': [0, 110, 220, 330, 440, 550].forEach((d) => setTimeout(() => rumbleAll(0.1, 0.45, 70), d)); A.play('ultimate'); toast('🐭🐭🐭 <b>Mausfreunde!</b> Alle Freunde kommen zu Hilfe!', 'perk'); hudDirty = true; break;
+        case 'ultimate': A.play('ultimate'); rumbleAll(0.5, 0.2, 180); ultBand(ev.p); hudDirty = true; break;
+        case 'ultgo': A.play('ultgo'); ultBand(-1); for (let d = 0; d < 3200; d += 130) setTimeout(() => { if (game && game.ultRun) rumbleAll(0.12, 0.35, 60); }, d); break;
         case 'poof': A.play('poof'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
         case 'pumpsdown': A.play('pumpdown'); A.play('stun'); toast('💥 <b>Kraftfeld weg!</b> Die Kuppel ist offen – jetzt treffen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
@@ -1281,14 +1326,15 @@
       if (ph === 'play') rumbleDrive(i, now);
       if (ph === 'play' && game.mice) { if (down(0) || down(7) || down(5)) A.play('squeak'); }
       else if (ph === 'play') {
-        const fireBtn = btn(7) || btn(5);
-        if (fireBtn && (!st.held || now >= st.nextFire)) {
+        const fireBtn = btn(7) || btn(5), frozen = game.ultRun && game.ultRun.hold > 0;
+        if (fireBtn && !frozen && (!st.held || now >= st.nextFire)) {
           if (game.fire(i)) rumble(i, 0.3, 0.55, 75);
           st.nextFire = now + 320;
         }
         st.held = fireBtn;
+        if (game.ultRun && game.ultRun.hold > 0) continue; // Mausfreunde-Pause: nur zielen
         if (down(6)) game.layMine(i);
-        if ((down(10) || down(11)) && game.ultimate(i)) S.players.forEach((p, k) => rumble(k, 0.8, 1, 500));
+        if ((down(10) || down(11)) && game.ultimate(i)) continue;
         if (down(2)) game.activateGuard(i);
         if (down(4)) game.chargeMissile(i, true);
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);

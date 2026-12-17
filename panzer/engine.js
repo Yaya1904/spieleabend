@@ -26,6 +26,7 @@
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
   const ULT_KILL = 9, ULT_BOSS = 6; // Mausfreunde-Leiste: pro Abschuss, Schaden am Boss
+  const ULT_HALF = 2.2, ULT_DEPTH = 7, ULT_SPEED = 6.2, ULT_HOLD = 1.5, ULT_BACK = 3.2; // Bahn: halbe Breite, Länge des Mäusezugs, Tempo, Pause beim Auslösen, Anlauf hinter dem Panzer
   // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
   const NET_HP = 3, DEER_RAM = 4.5, DEER_SPD = 5.2, NET_R = 1.05;
   const RAFT_SLOW = 0.8, BUOY_R = 0.3, BUOY_BLAST = 1.5, BOAT_STUN = 4.5;
@@ -454,23 +455,46 @@
       }
       this.missiles = this.missiles.filter((m) => !m.gone);
     }
-    // Mausfreunde rufen: Leiste voll -> alle normalen Gegner verpuffen, Bosse bekommen ordentlich ab
+    // Mausfreunde rufen: Leiste voll -> kurze Pause (Bahn lässt sich noch drehen), dann stürmt eine breite Bahn Mäuse in Zielrichtung los.
+    // Nur was in der Bahn steht, verpufft – und erst, wenn die Mäuse dort ankommen. Bosse bekommen ordentlich ab.
+    ultLen(x, y, a) { const dx = Math.cos(a), dy = Math.sin(a); let l = 0; while (l < 60 && x + dx * l > 0 && x + dx * l < this.W && y + dy * l > 0 && y + dy * l < this.H) l += 0.25; return l; }
     ultimate(i) {
-      const p = this.players[i]; if (!p || !this.opts.ultimate || this.state !== 'play' || this.mice || (this.ult || 0) < 100) return false;
+      const p = this.players[i]; if (!p || !this.opts.ultimate || this.state !== 'play' || this.mice || this.ultRun || (this.ult || 0) < 100) return false;
       const t = p.tank; if (!t || !t.alive) return false;
       this.ult = 0;
+      const a = t.ta;
+      this.ultRun = { p: i, by: t.id, x: t.x, y: t.y, a, half: ULT_HALF, depth: ULT_DEPTH, hold: ULT_HOLD, hold0: ULT_HOLD, len: this.ultLen(t.x, t.y, a), back: Math.min(ULT_BACK, Math.max(0.7, this.ultLen(t.x, t.y, a + Math.PI) - 1.3)), s: 0, hit: new Set() };
+      this.ultRun.s = -this.ultRun.back;
       this.events.push({ e: 'ultimate', p: i });
-      for (const o of this.tanks.slice().sort((a, b) => (a.T && a.T.boss ? 1 : 0) - (b.T && b.T.boss ? 1 : 0))) { // Bosse zuletzt (Pumpen zuerst weg)
-        if (!o.alive || o.team !== 'e') continue;
-        if (o.T.boss) {
-          o.stunT = Math.max(o.stunT || 0, 3); o.dizzy = 3; o.sub = false;
-          if (o.hp > ULT_BOSS) { o.hp -= ULT_BOSS; o.hurt = 1; this.events.push({ e: 'hurt', x: o.x, y: o.y, boss: true, hp: o.hp, max: o.maxHp }); }
-          else { o.shield = false; o.hp = 1; this.kill(o, t.id, 'ult'); }
-        } else { o.shield = false; o.sub = false; o.hp = 1; o.stunT = 1; this.events.push({ e: 'poof', x: o.x, y: o.y }); this.kill(o, t.id, 'ult'); }
-      }
-      for (const b of this.bullets) if (b.team === 'e') b.dead = true;
-      for (const m of this.buoys) m.gone = true;
       return true;
+    }
+    updateUlt(dt) {
+      const u = this.ultRun, p = this.players[u.p], t = p && p.tank;
+      if (u.hold > 0) { // Pause: die Bahn folgt noch dem Zielstick
+        u.hold -= dt;
+        if (t && t.alive) { u.a += clamp(adiff(p.aim, u.a), -4.5 * dt, 4.5 * dt); t.ta = u.a; u.x = t.x; u.y = t.y; }
+        u.len = this.ultLen(u.x, u.y, u.a); u.back = Math.min(ULT_BACK, Math.max(0.7, this.ultLen(u.x, u.y, u.a + Math.PI) - 1.3)); u.s = -u.back;
+        if (u.hold <= 0) this.events.push({ e: 'ultgo', p: u.p, x: u.x, y: u.y });
+        return true;
+      }
+      u.s += ULT_SPEED * dt;
+      const dx = Math.cos(u.a), dy = Math.sin(u.a);
+      const inLane = (o, pad) => { const rx = o.x - u.x, ry = o.y - u.y, al = rx * dx + ry * dy, la = Math.abs(rx * dy - ry * dx); return la <= u.half + (pad || 0) && al >= -0.5 && al <= u.s && al >= u.s - u.depth - 1 ? al : null; };
+      if (this.state === 'play') {
+        for (const o of this.tanks.slice().sort((a, b) => (a.T && a.T.boss ? 1 : 0) - (b.T && b.T.boss ? 1 : 0))) { // Bosse zuletzt (Pumpen zuerst weg)
+          if (!o.alive || o.team !== 'e' || u.hit.has(o.id) || inLane(o, (o.r || 0.3) * 0.6) === null) continue;
+          u.hit.add(o.id);
+          if (o.T.boss) {
+            o.stunT = Math.max(o.stunT || 0, 3); o.dizzy = 3; o.sub = false;
+            if (o.hp > ULT_BOSS) { o.hp -= ULT_BOSS; o.hurt = 1; this.events.push({ e: 'hurt', x: o.x, y: o.y, boss: true, hp: o.hp, max: o.maxHp }); }
+            else { o.shield = false; o.hp = 1; this.kill(o, u.by, 'ult'); }
+          } else { o.shield = false; o.sub = false; o.hp = 1; o.stunT = 1; this.events.push({ e: 'poof', x: o.x, y: o.y }); this.kill(o, u.by, 'ult'); }
+        }
+        for (const b of this.bullets) if (b.team === 'e' && inLane(b) !== null) b.dead = true;
+        for (const m of this.buoys) if (!m.gone && inLane(m) !== null) m.gone = true;
+      }
+      if (u.s - u.depth > u.len + 1.5) this.ultRun = null;
+      return false;
     }
     layMine(i) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
@@ -762,6 +786,7 @@
     update(dt) {
       W = this.W; H = this.H;
       if (this.state === 'doom') { this.endT += dt; this.time += dt; return; }
+      if (this.ultRun && this.updateUlt(dt)) return; // Mausfreunde: kurze Pause, alles steht
       if (this.state === 'won' || this.state === 'lost') { this.endT += dt; this.updateBullets(dt); this.updateMissiles(dt); this.players.forEach((p) => { p.charging = false; p.charge = 0; }); this.time += dt; return; }
       this.time += dt;
       // Spieler
