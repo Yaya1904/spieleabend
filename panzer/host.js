@@ -45,7 +45,7 @@
   }
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
-  function saveStory() { localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0, cp: S.cp || null })); }
+  function saveStory() { if (S.test) return; localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0, cp: S.cp || null })); }
   // Rastplatz: der Stand beim ersten Erreichen eines Rastplatz-Raums. Bei Game Over gilt wieder genau dieser Stand –
   // Käse und Ausbauten, die danach dazukamen, sind weg.
   const cpSnap = (r) => ({ room: r, wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => Object.assign({}, p.shop || {})), ult: S.ult || 0 });
@@ -200,6 +200,7 @@
         { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => launch(() => startStory(sv.room, sv)) },
         { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => launch(() => startStory(0, null)) },
         { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: storyInfo },
+        { icon: '🛠️', label: 'Testmodus', val: () => `Raum ${(S.testRoom || 0) + 1} · ${esc(ST.ROOMS[S.testRoom || 0].name)}`, change: (d) => { const n = ST.ROOMS.length; S.testRoom = ((S.testRoom || 0) + d + n) % n; }, off: needPlayers, info: () => '<h2>Testmodus</h2><p>Zum Ausprobieren: Mit ◀ ▶ den Raum wählen, mit ✕ starten.</p><p>Ihr seid <b>unverwundbar</b>, habt <b>alle Waffen</b> und <b>9999 Käse</b>, die Türen stehen offen. In der Pause springt ihr zum nächsten oder vorigen Raum.</p><p class="muted">Der Testmodus ändert euren Spielstand nicht.</p>', act: () => launch(() => startTest(S.testRoom || 0)) },
         { icon: '📖', label: 'So geht\'s', sub: 'Steuerung, Herzen, Rastplätze, Käse', info: () => '<h2>So geht\'s</h2><p>Sechs kurze Seiten: Steuerung, Wiederbeleben, Rastplätze, Käse und Werkstatt, Fähigkeiten und die Mausfreunde.</p>', act: () => openGuide() },
         { icon: '←', label: 'Zurück', act: () => menu.back() },
       ];
@@ -296,6 +297,7 @@
     setTimeout(() => A.ambient(false), 500); setTimeout(() => { location.href = '../'; }, 880);
   }
   function toMenu() {
+    S.test = false; document.body.classList.remove('testmode');
     S.paused = false; game = null; S.phase = 'none'; pauseMenu.stack = [];
     $('overlay').innerHTML = ''; $('overlay').classList.add('hidden'); $('cut').classList.add('hidden');
     
@@ -312,10 +314,12 @@
     pauseMenu.open({ title: 'Pause', items: () => [
       { icon: '▶', label: 'Weiter', act: () => resume() },
       { icon: '↺', label: S.mode === 'story' ? 'Raum neu starten' : 'Mission neu starten', sub: 'kostet kein Leben', act: () => { S.paused = false; if (S.mode === 'story') startRoom(S.room); else startLevel(S.level); } },
+      { icon: '⏭️', label: 'Nächster Raum', sub: 'Testmodus', hide: () => !(S.test && S.mode === 'story' && S.room < ST.ROOMS.length - 1), act: () => testJump(1) },
+      { icon: '⏮️', label: 'Voriger Raum', sub: 'Testmodus', hide: () => !(S.test && S.mode === 'story' && S.room > 0), act: () => testJump(-1) },
       { icon: '📖', label: 'So geht\'s', sub: 'alles Wichtige auf sechs Seiten', hide: () => S.mode !== 'story', act: () => openGuide() },
       { icon: '🎮', label: 'Steuerung', act: () => pauseMenu.open({ title: 'Steuerung', items: () => [{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }], extra: controlsHtml }, true) },
       { icon: '⚙️', label: 'Optionen', act: () => pauseMenu.open({ title: 'Optionen', items: () => optionItems(true).concat([{ icon: '←', label: 'Zurück', act: () => pauseMenu.back() }]) }, true) },
-      { icon: '💾', label: 'Speichern & Hauptmenü', sub: S.mode === 'story' ? 'Spielstand: Beginn dieses Raums' : 'Spielstand: Beginn dieser Mission', act: () => { if (S.mode === 'story') saveStory(); else saveArcade(); toMenu(); } },
+      { icon: S.test ? '←' : '💾', label: S.test ? 'Zum Hauptmenü' : 'Speichern & Hauptmenü', sub: S.test ? 'der Testmodus ändert den Spielstand nicht' : S.mode === 'story' ? 'Spielstand: Beginn dieses Raums' : 'Spielstand: Beginn dieser Mission', act: () => { if (S.mode === 'story') saveStory(); else saveArcade(); toMenu(); } },
     ] });
     renderAll();
   }
@@ -380,7 +384,12 @@
   }
   // ---------- Spielablauf: Story ----------
   const SONG_FOR = { forest: 'rug', dusk: 'sand', night: 'mine', castle: 'hall', mountain: 'snow', swamp: 'beach', deepnight: 'mine', river: 'pitch' };
+  // Testmodus: beliebiger Raum, unverwundbar, alle Waffen (Panzer-Ausbau und Helikopter kauft man mit dem Käse selbst), Türen offen, kein Speichern
+  const testShop = () => Object.fromEntries(ST.SHOP.filter((it) => it.id !== 'hull' && it.id !== 'heli').map((it) => [it.id, it.cost.length]));
+  function startTest(room) { startStory(room, { room, lives: storyLives(), wallet: [9999, 9999], shop: [testShop(), testShop()], diff: S.diff, test: true }); }
+  function testJump(d) { S.paused = false; pauseMenu.stack = []; S.arrived = false; S.gain = null; startRoom(Math.max(0, Math.min(ST.ROOMS.length - 1, S.room + d))); }
   function startStory(room, sv) {
+    S.test = !!(sv && sv.test); document.body.classList.toggle('testmode', S.test);
     if (!S.players.length) return;
     S.mode = 'story';
     S.players.forEach((p, i) => {
@@ -1095,6 +1104,7 @@
       if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
       if (renderer.firework) { renderer.firework = false; A.play('firework'); }
       if (renderer.cameoClang) { renderer.cameoClang = false; A.play('clang'); }
+      if (S.test && game) { game.god = true; if (S.phase === 'play' && game.mode === 'exit' && !game.doorsOpen && !game.doom) game.openDoors(); }
       if (S.phase === 'play' && !S.paused) {
         let lv = 0, pv = 0, np = 0, foes = 0;
         for (const t of game.tanks) {
@@ -1463,5 +1473,5 @@
     prep3d().then(() => setTimeout(wait, Math.max(0, 700 - (performance.now() - t0)))); }
   else setTimeout(prep3d, 500); }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
-  window.__bp = { openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
+  window.__bp = { startTest, testJump, openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();

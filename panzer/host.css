@@ -479,3 +479,5 @@ html.jump #fade { opacity: 1; transition: none; }
 .pstate.burnt { margin-left: 0; color: #ffb38a; }
 .pmouse { display: inline-flex; }
 .prow[hidden] { display: none; }
+
+body.testmode #game::after { content: '🛠 TESTMODUS · unverwundbar · Pause: Raum wechseln'; position: fixed; left: 12px; bottom: 8px; z-index: 6; padding: 4px 12px; border-radius: 10px; background: rgba(10,12,20,.7); border: 1px solid #ffd34d; color: #ffd34d; font-weight: 800; font-size: .8em; letter-spacing: .04em; pointer-events: none; }
