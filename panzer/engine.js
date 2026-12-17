@@ -21,6 +21,8 @@
   // Goldenes Bienennest '&': Wer es trifft, hat die Bienen am Hals. Treffen es die Spieler, sind beide 5 s ohne Schild und können nicht schießen;
   // trifft es ein Gegner, stürzen sich die Bienen auf etwa die Hälfte der Gegner: 5 s kein Fahren, kein Schießen (Bosse lassen sie in Ruhe).
   const BEE_T = 5;
+  // Waldbrand-Ende: Zeitplan der Szene (Sekunden ab Beginn), gemeinsam für Regeln, Bild und Ton
+  const DOOM = { hatch: 0.45, hop: 0.7, run: 1.2, dive: 2.3, boom: 2.9, close: 3.3, dark: 4.5, after: 5.2, peek: 6.2, out: 6.9, talk: 7.6 };
   // Sprengfass 'x': explodiert bei Treffer, trifft alle Panzer im Umkreis, löst Kettenreaktionen aus
   const BARREL_BLAST = 1.75;
   // Bomben (Plumpser, Propeller, Baron): fliegen im Bogen, Landeplatz rot markiert
@@ -1487,9 +1489,74 @@
       if ((d.x2 - tr < 0.05 && tl - this.blaze.x < 0.05 && d.t > 2.2) || d.t > 7) {
         this.state = 'doom'; this.endT = 0;
         this.doomTanks = live.map((t) => ({ x: t.x, y: t.y, a: t.a, ta: t.ta, color: t.color, p: t.pIdx }));
+        // Liegt ein Panzer schon als Wrack da, flieht seine Maus mit: aus dem Wrack, wenn es im sicheren Streifen liegt, sonst war sie schon voraus
+        this.players.forEach((p, i) => {
+          if (!p || !p.down || (p.tank && p.tank.alive)) return;
+          const inside = p.down.x > this.blaze.x + 0.6 && p.down.x < d.x2 - 0.6;
+          this.doomTanks.push(inside ? { x: p.down.x, y: p.down.y, a: p.down.a || 0, ta: (p.down.a || 0) + 0.5, color: p.color, p: i, wreck: true } : { x: 0, y: 0, a: 0, ta: 0, color: p.color, p: i, ghost: true });
+          p.down = null;
+        });
+        this.doomTanks.sort((a, b) => a.p - b.p);
         for (const t of live) t.alive = false; // ab jetzt zeichnet die Szene die Panzer
         this.bullets = []; this.missiles = [];
+        d.mid = (this.blaze.x + d.x2) / 2; d.x0 = this.blaze.x; d.x20 = d.x2;
+        this.doomPlan();
         this.events.push({ e: 'doom' });
+      }
+    }
+    // kürzester Weg über freie Felder (Breitensuche), als Liste von Feldmitten; ok(x, y) begrenzt das Gebiet
+    gridPath(x0, y0, x1, y1, ok) {
+      const sx = Math.floor(x0), sy = Math.floor(y0), tx = Math.floor(x1), ty = Math.floor(y1), prev = new Map([[sy * W + sx, -1]]), q = [sy * W + sx];
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % W, y = (i / W) | 0;
+        if (x === tx && y === ty) { const out = []; for (let k = i; k >= 0; k = prev.get(k)) out.unshift([k % W + 0.5, ((k / W) | 0) + 0.5]); return out; }
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, n = ny * W + nx;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev.has(n) || !this.walkable(nx, ny) || (ok && !ok(nx, ny))) continue;
+          prev.set(n, i); q.push(n);
+        }
+      }
+      return null;
+    }
+    // Wohin flüchten die Mäuse? Ein Mauseloch im sicheren Streifen, das beide zu Fuß erreichen
+    doomPlan() {
+      const d = this.doom, all = this.doomTanks, list = all.filter((q) => !q.ghost), inStrip = (x, y) => x + 0.5 > d.x0 + 0.7 && x + 0.5 < d.x20 - 0.7;
+      let best = null;
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        if (!inStrip(x, y) || !this.walkable(x, y) || this.cell(x, y) !== '.') continue;
+        const near = Math.min(...list.map((q) => Math.hypot(q.x - x - 0.5, q.y - y - 0.5))); if (near < 1.35) continue;
+        const ps = list.map((q) => this.gridPath(q.x, q.y, x, y, inStrip)); if (ps.some((p) => !p)) continue;
+        const len = Math.max(...ps.map((p) => p.length)), sc = Math.abs(len - 4) + Math.abs(x + 0.5 - d.mid) * 0.3 + Math.abs(near - 1.9) * 0.5;
+        if (!best || sc < best.sc) best = { sc, x: x + 0.5, y: y + 0.5, ps };
+      }
+      if (!best) { // Notfall: direkt neben dem ersten Panzer
+        const q = list[0] || { x: d.mid, y: H / 2 }, x = clamp(q.x, d.x0 + 1, d.x20 - 1), y = clamp(q.y + (q.y < H / 2 ? 1.5 : -1.5), 1.5, H - 1.5);
+        best = { x, y, ps: list.map((t) => [[t.x, t.y], [x, y]]) };
+      }
+      this.doomHole = { x: best.x, y: best.y };
+      list.forEach((q, k) => { const p = best.ps[k].slice(); p[0] = [q.x, q.y]; q.path = p; });
+      all.forEach((q) => { if (q.ghost) { q.x = best.x; q.y = best.y; } });
+    }
+    // Die Szene läuft: Die Feuerwände schlagen über den Panzern zusammen, danach ist alles verkohlt
+    doomTick(T) { // T = Sekunden seit Beginn der Szene (die Regie des Spiels zählt mit)
+      const d = this.doom; if (!d || this.doomAfter || this.state !== 'doom') return;
+      if (T > DOOM.close) {
+        const k = Math.min(1, (T - DOOM.close) / (DOOM.dark - DOOM.close)), e = k * k;
+        this.blaze.x = d.x0 + (d.mid + 0.3 - d.x0) * e; d.x2 = d.x20 + (d.mid - 0.3 - d.x20) * e;
+        for (let n = 0; n < 3; n++) for (const t of this.tanks) if (t.alive && t.team === 'e' && (t.x > d.x2 - 0.3 || t.x < this.blaze.x + 0.3)) this.kill(t, null, 'fire');
+      }
+      if (T > DOOM.after) {
+        this.doomAfter = true; this.blaze.on = false; d.on = false;
+        for (let n = 0; n < 3; n++) for (const t of this.tanks) if (t.alive && t.team === 'e') this.kill(t, null, 'fire');
+        for (let i = 0; i < this.grid.length; i++) { const k = this.grid[i]; if (k === 'w' || k === 'b' || k === 'x' || k === '&') this.grid[i] = '.'; }
+        // Die Fuchs-Wächter kommen durch das Tor und holen die Wracks: Weg vom Tor zu jedem Wrack
+        const gates = []; for (let y = 0; y < H; y++) if ('EO'.includes(this.grid[y * W + W - 1])) gates.push(y);
+        this.doomTanks.filter((q) => !q.ghost).forEach((q, k) => {
+          const gy = gates.length ? gates[Math.min(gates.length - 1, k)] : Math.floor(q.y);
+          const p = this.walkable(W - 2, gy) ? this.gridPath(W - 2, gy, q.x, q.y) : null;
+          q.drag = p ? [[W + 1.6, gy + 0.5], [W - 0.5, gy + 0.5]].concat(p.slice(0, -1), [[q.x, q.y]]) : [[W + 1.6, q.y], [q.x, q.y]];
+        });
+        this.events.push({ e: 'burnt' });
       }
     }
     nearestPlayer(t) {
@@ -1819,7 +1886,7 @@
     }
   }
 
-  const API = { OWL_HIT, BEAM_LEN, BEAM_ARC, GLOW_R, LANTERN_R, Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
+  const API = { DOOM, OWL_HIT, BEAM_LEN, BEAM_ARC, GLOW_R, LANTERN_R, Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
   Object.defineProperty(API, 'W', { get: () => W, enumerable: true });
   Object.defineProperty(API, 'H', { get: () => H, enumerable: true });
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
