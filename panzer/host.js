@@ -931,49 +931,125 @@
   }
 
   // ---------- HUD und Overlays ----------
+  // Zeichen fürs HUD: eigene kleine Vektor-Bilder statt Emoji (scharf in jeder Größe, ein Stil)
+  const HI = (d) => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const HUD_IC = {
+    rocket: HI('<path d="M12 1.5c3 2.3 4.5 5.6 4.5 9.5v5h-9v-5c0-3.9 1.5-7.2 4.5-9.5z" fill="currentColor"/><circle cx="12" cy="9" r="1.9" fill="#0d1018"/><path d="M7.5 12.5L4 17.5v3l3.5-2zM16.5 12.5L20 17.5v3l-3.5-2z" fill="currentColor" opacity=".75"/><path d="M10 17h4l-2 5.5z" fill="#ffb02e"/>'),
+    shield: HI('<path d="M12 2l8 3v6.2c0 4.9-3.3 9-8 10.8-4.7-1.8-8-5.9-8-10.8V5z" fill="currentColor"/><path d="M12 4.6v15c3.3-1.5 5.6-4.7 5.6-8.4V6.7z" fill="#fff" opacity=".3"/>'),
+    bolt: HI('<path d="M13.5 1.5L4.5 13.5h6l-1.5 9 10-13h-6.3z" fill="currentColor"/>'),
+    drill: HI('<path d="M5 3h14v4H5z" fill="currentColor" opacity=".7"/><path d="M6.5 8h11L12 22.5z" fill="currentColor"/><path d="M7.5 10.5l9 1.5M9 14l6 1.3M10.5 17.5l3 .800" stroke="#0d1018" stroke-width="1.4" fill="none"/>'),
+    mine: HI('<path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.7 2.7M16.3 16.3L19 19M19 5l-2.7 2.7M7.7 16.3L5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="6.5" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="#ff4d3d"/>'),
+    cheese: HI('<path d="M2 15L17 4c3.3 1.1 5 4.4 5 8.5V20H2z" fill="#ffd34d" stroke="#9a6f16" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8.5" cy="16" r="1.7" fill="#c9952a"/><circle cx="15" cy="13.5" r="1.3" fill="#c9952a"/><circle cx="17.5" cy="17.3" r="1" fill="#c9952a"/>'),
+    kill: HI('<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>'),
+    heart: HI('<path d="M12 21.5C5.5 16.5 2 13 2 8.8 2 5.7 4.4 3.5 7.2 3.5c1.9 0 3.7 1 4.8 2.7 1.1-1.7 2.9-2.7 4.8-2.7C19.6 3.5 22 5.7 22 8.8c0 4.2-3.5 7.7-10 12.7z" fill="currentColor"/><path d="M7.3 6.2c-1.6 0-2.8 1.2-2.8 2.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".65"/>'),
+    mouse: HI('<circle cx="6.5" cy="7" r="4.2" fill="currentColor"/><circle cx="17.5" cy="7" r="4.2" fill="currentColor"/><circle cx="6.5" cy="7" r="2" fill="#ff9dbb"/><circle cx="17.5" cy="7" r="2" fill="#ff9dbb"/><ellipse cx="12" cy="14" rx="7.5" ry="7" fill="currentColor"/><circle cx="9.3" cy="12.7" r="1.2" fill="#0d1018"/><circle cx="14.7" cy="12.7" r="1.2" fill="#0d1018"/><ellipse cx="12" cy="16.5" rx="1.3" ry="1" fill="#ff7fa3"/>'),
+    flag: HI('<path d="M5 2v20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6.5 3.5h12l-3 4.2 3 4.3h-12z" fill="currentColor"/>'),
+    plating: HI('<path d="M4 6l8-3 8 3v6l-8 3-8-3z" fill="currentColor"/><path d="M4 14l8 3 8-3v4l-8 3-8-3z" fill="currentColor" opacity=".6"/>'),
+  };
+  // Euer Panzer im HUD: zeigt, was eingebaut ist (Doppelrohr, Panzerplatten, großer Panzer, Roboter, Helikopter)
+  function playerIcon(i, size) {
+    const c = pc(i), lv = (S.mode === 'story' && S.players[i] && S.players[i].shop) || {}, hull = lv.hull || 0, twin = !!lv.twin;
+    const dk = 'rgba(0,0,0,.35)', lt = 'rgba(255,255,255,.35)';
+    let g;
+    if (lv.heli) g = `<ellipse cx="22" cy="24" rx="12" ry="7" fill="${c}" stroke="${dk}" stroke-width="1.5"/><path d="M33 22h10l2-4v12l-2-4H33z" fill="${c}" stroke="${dk}" stroke-width="1.2"/><ellipse cx="17" cy="24" rx="4.5" ry="4" fill="#bfe6ff" opacity=".9"/><g class="pi-rot"><path d="M22 4v40M2 24h40" stroke="#e9eef7" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></g><circle cx="22" cy="24" r="2.4" fill="#2a2a2e"/>`;
+    else if (hull >= 3) g = `<rect x="6" y="8" width="9" height="7" rx="2" fill="#2a2a2e"/><rect x="6" y="33" width="9" height="7" rx="2" fill="#2a2a2e"/><rect x="29" y="8" width="9" height="7" rx="2" fill="#2a2a2e"/><rect x="29" y="33" width="9" height="7" rx="2" fill="#2a2a2e"/><rect x="11" y="13" width="22" height="22" rx="6" fill="${c}" stroke="${dk}" stroke-width="1.5"/><rect x="30" y="15" width="14" height="4" rx="1.5" fill="#3a3d46"/><rect x="30" y="29" width="14" height="4" rx="1.5" fill="#3a3d46"/><circle cx="22" cy="24" r="6" fill="${lt}"/><circle cx="22" cy="24" r="3" fill="#bfe6ff"/>`;
+    else {
+      const big = hull >= 2, y0 = big ? 6 : 9, h = big ? 36 : 30;
+      g = `<rect x="4" y="${y0}" width="34" height="8" rx="3" fill="#2a2a2e"/><rect x="4" y="${y0 + h - 8}" width="34" height="8" rx="3" fill="#2a2a2e"/><path d="M8 ${y0 + 2.5}h26M8 ${y0 + h - 5.5}h26" stroke="#55585f" stroke-width="2" stroke-dasharray="2 3"/>
+        <rect x="7" y="${y0 + 5}" width="28" height="${h - 10}" rx="4" fill="${c}" stroke="${dk}" stroke-width="1.5"/>${hull >= 1 ? `<rect x="9" y="${y0 + 7}" width="8" height="${h - 14}" rx="2" fill="${lt}"/><rect x="27" y="${y0 + 7}" width="6" height="${h - 14}" rx="2" fill="${dk}"/>` : ''}
+        ${twin ? '<rect x="22" y="19" width="23" height="3.6" rx="1.5" fill="#3a3d46"/><rect x="22" y="25.4" width="23" height="3.6" rx="1.5" fill="#3a3d46"/>' : '<rect x="22" y="21.8" width="23" height="4.4" rx="1.8" fill="#3a3d46"/>'}
+        <circle cx="21" cy="24" r="${big ? 8.5 : 7.5}" fill="${c}" stroke="${dk}" stroke-width="1.5"/><circle cx="19" cy="22" r="2.6" fill="${lt}"/>`;
+    }
+    return `<svg class="pi" width="${size}" height="${size}" viewBox="0 0 48 48">${g}</svg>`;
+  }
+  // Kurze Animationen überleben das Neuzeichnen des HUD: Die Klasse bleibt für ihre Dauer gesetzt, eine negative Verzögerung lässt sie an derselben Stelle weiterlaufen.
+  const hudFx = {}; let hudPrev = null, hudGame = null, hudMax = [{}, {}];
+  const fxOn = (key, ms) => { hudFx[key] = [performance.now(), ms]; };
+  const fxAt = (key, cls) => { const f = hudFx[key]; if (!f) return ['', '']; const el = performance.now() - f[0]; if (el >= f[1]) { delete hudFx[key]; return ['', '']; } return [' ' + cls, `animation-delay:-${Math.round(el)}ms;`]; };
   let lastHud = '';
   function hud() {
     if (!game) return;
     const story = S.mode === 'story', L = story ? ST.ROOMS[S.room] : LEVELS[S.level];
     const sum = game.summary();
-    let enemies = '';
     const all = [];
     for (const ch of L.map.join('')) if (E.LETTER[ch]) all.push(E.LETTER[ch]);
     all.sort((a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b));
     const alive = {}; game.tanks.forEach((t) => { if (t.team === 'e' && t.alive) alive[t.type] = (alive[t.type] || 0) + 1; });
     const boss = sum.boss;
-    enemies = all.filter((ty) => !(boss && E.TYPES[ty].boss)).map((ty) => { const on = alive[ty] > 0; if (on) alive[ty]--; return `<span class="eic ${on ? '' : 'dead'}">${foeIcon(ty, 28)}</span>`; }).join('');
-    if (boss) enemies = `<div class="bossbar"><span class="bname">👑 ${esc(boss.name)}</span><div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i></div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies;
+    const foes = all.filter((ty) => !(boss && E.TYPES[ty].boss)).map((ty) => { const on = alive[ty] > 0; if (on) alive[ty]--; return [ty, on]; });
     // Aufgabe (Tür, Rätsel, Flagge, Feuer)
     let goal = '';
     if (sum.mode === 'goal') goal = '🏁 Fahrt beide zur Zielflagge!';
     else if (sum.mode === 'exit') goal = sum.doorsOpen ? '🚪 Die Tür ist offen – fahrt hindurch!' : !sum.solved ? puzzleHint() : sum.enemies ? '⚔️ Besiegt alle Gegner – dann öffnet sich die Tür' : '';
     if (game.mice) goal = '🌾 Schleicht zur Flagge – im hohen Gras seid ihr unsichtbar';
     if (sum.fire) goal = sum.doorsOpen ? '🔥 Feuer! Schnell durch die Tür!' : '🔥 Der Wald brennt – weiter nach rechts!';
-    const key = [S.mode, S.level, S.room, S.lives, Math.round(game.ult || 0), enemies, goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join()).join()].join('|');
+    const key = [S.mode, S.level, S.room, S.lives, Math.round(game.ult || 0), foes.join(), boss ? boss.hp : '', goal, JSON.stringify(sum.players), S.players.map((p) => p.name + p.stats.kills + online.has(p.pid) + (p.perks || []).join() + (p.wallet || 0)).join()].join('|');
     if (key === lastHud) return;
     lastHud = key;
-    $('hMission').textContent = story ? 'Raum ' + (S.room + 1) + ' / ' + ST.ROOMS.length : 'Mission ' + (S.level + 1) + ' / ' + LEVELS.length;
+    // Was hat sich seit dem letzten Bild geändert? Daraus entstehen die kleinen Bewegungen (Hülse fliegt, Käse hüpft, Herz zerspringt).
+    const now = { lives: S.lives, dead: foes.map((f) => !f[1]), boss: boss ? boss.hp : null, goal, pl: sum.players.map((ps, i) => ({ b: ps.bullets, m: ps.mines, c: (S.players[i] ? S.players[i].wallet || 0 : 0) + (ps.cheese || 0), k: S.players[i] ? S.players[i].stats.kills : 0, a: ps.alive, s: ps.shield, r: ps.missiles, g: ps.guards })) };
+    if (hudGame !== game) { hudGame = game; hudPrev = null; hudMax = [{}, {}]; for (const k in hudFx) delete hudFx[k]; }
+    const pv = hudPrev;
+    if (pv) {
+      if (now.lives < pv.lives) fxOn('life' + now.lives, 700);
+      now.dead.forEach((d, k) => { if (d && !pv.dead[k]) fxOn('foe' + k, 500); });
+      if (now.boss !== null && pv.boss !== null && now.boss < pv.boss) fxOn('boss', 350);
+      if (now.goal !== pv.goal && now.goal) fxOn('goal', 700);
+      now.pl.forEach((q, i) => { const o = pv.pl[i]; if (!o) return;
+        if (q.b < o.b) for (let k = q.b; k < o.b; k++) fxOn('b' + i + k, 320);
+        if (q.b > o.b) for (let k = o.b; k < q.b; k++) fxOn('l' + i + k, 260);
+        if (q.c > o.c) fxOn('c' + i, 450); if (q.k > o.k) fxOn('k' + i, 450);
+        if ((o.a && !q.a) || (o.s && !q.s)) fxOn('hit' + i, 450);
+        if (q.r < o.r) fxOn('r' + i, 400); if (q.g < o.g) fxOn('g' + i, 400); if (q.m < o.m) fxOn('m' + i, 400);
+      });
+    }
+    hudPrev = now;
+    let enemies = foes.map(([ty, on], k) => { const f = fxAt('foe' + k, 'pop'); return `<span class="eic ${on ? '' : 'dead'}${f[0]}" style="${f[1]}">${foeIcon(ty, 28)}</span>`; }).join('');
+    if (boss) { const f = fxAt('boss', 'hit'); enemies = `<div class="bossbar${f[0]}" style="${f[1]}"><span class="bname">👑 ${esc(boss.name)}</span><div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i></div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies; }
+    const total = story ? ST.ROOMS.length : LEVELS.length, at = story ? S.room : S.level;
+    $('hMission').innerHTML = `<small>${story ? 'Raum' : 'Mission'}</small><b>${at + 1}</b><i>/ ${total}</i>`;
     $('hName').textContent = story ? L.name : L.name + ' · ' + WORLDS[worldOf(S.level)].name;
-    $('hEnemies').innerHTML = (goal ? `<span class="hgoal">${goal}</span>` : '') + enemies;
-    $('hLives').innerHTML = hearts(S.lives, story ? storyLives() : maxLives());
+    const gf = fxAt('goal', 'new');
+    $('hEnemies').innerHTML = (goal ? `<span class="hgoal${gf[0]}" style="${gf[1]}">${goal}</span>` : '') + enemies;
+    const maxL = story ? storyLives() : maxLives();
+    $('hLives').innerHTML = Array.from({ length: Math.max(maxL, S.lives) }, (_, k) => { const f = fxAt('life' + k, 'lost'); return `<span class="hh ${k < S.lives ? 'on' : ''}${f[0]}" style="${f[1]}">${HUD_IC.heart}</span>`; }).join('');
     const ul = $('hUlt'), uv = story && game && !game.mice ? Math.round(game.ult || 0) : -1;
-    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>L3 + R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
+    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? `${HUD_IC.mouse} Mausfreunde bereit! <b>L3 + R3</b>` : `${HUD_IC.mouse}<span class="ub"><i style="width:${uv}%"></i></span>`;
+    // Weg durch die Kampagne: dünne Leiste mit den Rastplätzen
+    const pg = $('hProg');
+    if (pg) pg.innerHTML = total > 1 ? `<i style="width:${100 * at / (total - 1)}%"></i>${story ? ST.CHECKPOINTS.filter((r) => r > 0).map((r) => `<u class="${r <= at ? 'on' : ''}" style="left:${100 * r / (total - 1)}%"></u>`).join('') : ''}<em style="left:${100 * at / (total - 1)}%"></em>` : '';
     [0, 1].forEach((i) => {
       const el = $('side' + i), p = S.players[i];
       if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
       el.classList.remove('empty');
-      const ps = sum.players[i];
-      const dead = ps && !ps.alive;
-      const pips = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${cls} ${k < n ? 'on' : ''}"></i>`).join('');
-      const abil = (ps && ps.emp !== null ? `<span class="pmis ab ${ps.emp ? '' : 'on'}">${gk('tr')}⚡${ps.emp ? ' <small>' + ps.emp + ' s</small>' : ''}</span>` : '') + (ps && ps.drill !== null ? `<span class="pmis ab on ${ps.drill ? 'act' : ''}">${gk(ps.emp !== null ? 'o' : 'tr')}🔩</span>` : '');
-      el.innerHTML = `<div class="pcard ${dead ? 'dead' : ''}" style="--pc:${pc(i)}">
-        ${game && game.mice ? `<span class="ticon pmouse">${mouseFace(i, 44)}</span>` : tankIcon(pc(i), null, 44)}
-        <div class="pline"><span class="pname">P${i + 1} · ${esc(p.name)}</span>${story ? `<span class="pcheese">🧀 ${(p.wallet || 0) + (ps ? ps.cheese || 0 : 0)}</span>` : ''}<span class="pkills">${p.stats.kills} ✕</span></div>
-        <div class="prow">${game && game.mice ? '<span class="pstate burnt">🔥 Panzer ausgebrannt · zu Fuß</span></div><div class="prow" hidden>' : ''}${pips(ps ? ps.bullets : 5, ps ? ps.maxB : 5, 'bul')}${ps && ps.maxM ? pips(ps.mines, ps.maxM, 'min') : ''}<span class="pmis ${ps.missiles ? 'on' : ''}">🚀×${ps.missiles}${ps.charge ? ' <small>' + ps.charge + ' %</small>' : ''}</span><span class="pmis grd ${ps.guards || ps.guard ? 'on' : ''}">🛡️×${ps.guards}${ps.guard ? ' <small>' + ps.guard + ' s</small>' : ''}</span>${abil}<span class="pstate">${!online.has(p.pid) ? '🎮 getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ ' + ps.revive + ' %' : '⛑️ wiederbeleben!') : ps.respawn ? 'zurück in ' + ps.respawn + ' s' : '💥 zerstört') : ''}</span></div>
-        <div class="pperks">${ps.bees ? `<span class="buff bees" title="Bienen: kein Schuss">🐝<small>${ps.bees}</small></span>` : ''}${ps.shield ? '<span class="buff" title="Schutzhülle">🔰</span>' : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
+      const ps = sum.players[i], dead = ps && !ps.alive, mice = !!(game && game.mice), mx = hudMax[i];
+      mx.r = Math.max(mx.r || 0, ps.missiles); mx.g = Math.max(mx.g || 0, ps.guards);
+      const cls = (k, c) => fxAt(k + i, c);
+      const shells = Array.from({ length: ps.maxB }, (_, k) => { const f = fxAt('b' + i + k, 'out'), l = fxAt('l' + i + k, 'in'); return `<i class="sh ${k < ps.bullets ? 'on' : ''}${f[0]}${l[0]}" style="${f[1] || l[1]}"></i>`; }).join('');
+      const slot = (ic, o) => { const f = o.fx ? cls(o.fx, 'use') : ['', '']; return `<span class="hs${o.on ? ' on' : ''}${o.act ? ' act' : ''}${o.cls ? ' ' + o.cls : ''}${f[0]}" style="${o.cd != null ? `--cd:${o.cd};` : ''}${f[1]}"><i class="hs-ic">${HUD_IC[ic]}</i>${o.n != null ? `<b>${o.n}</b>` : ''}${o.t ? `<small>${o.t}</small>` : ''}${o.key ? gk(o.key) : ''}</span>`; };
+      const slots = (ps.maxM ? slot('mine', { on: ps.mines > 0, n: ps.mines, key: 'l2', cls: 'c-mine', fx: 'm' }) : '')
+        + (mx.r ? slot('rocket', { on: ps.missiles > 0, act: !!ps.charge, n: ps.missiles, t: ps.charge ? ps.charge + ' %' : '', key: 'l1', cls: 'c-rocket', fx: 'r', cd: ps.charge ? 1 - ps.charge / 100 : null }) : '')
+        + (mx.g || ps.guard ? slot('shield', { on: ps.guards > 0 || !!ps.guard, act: !!ps.guard, n: ps.guards, t: ps.guard ? ps.guard + ' s' : '', key: 'sq', cls: 'c-guard', fx: 'g' }) : '')
+        + (ps.emp !== null ? slot('bolt', { on: !ps.emp, t: ps.emp ? ps.emp + ' s' : '', key: 'tr', cls: 'c-emp' + (ps.emp ? ' cool' : ''), cd: ps.emp ? Math.min(1, ps.emp / 20) : null }) : '')
+        + (ps.drill !== null ? slot('drill', { on: true, act: !!ps.drill, key: ps.emp !== null ? 'o' : 'tr', cls: 'c-drill' }) : '');
+      const state = !online.has(p.pid) ? '🎮 Controller getrennt' : dead ? (ps.down ? (ps.revive ? '⛑️ Hilfe kommt … ' + ps.revive + ' %' : '⛑️ Wiederbeleben!') : ps.respawn ? 'Zurück in ' + ps.respawn + ' s' : '💥 Zerstört') : '';
+      const hit = cls('hit', 'hit'), cf = cls('c', 'bump'), kf = cls('k', 'bump');
+      const lowAmmo = !dead && !mice && ps.bullets === 0;
+      el.innerHTML = `<div class="pcard2 ${i ? 'r' : 'l'}${dead ? ' dead' : ''}${ps.shield ? ' shielded' : ''}${ps.guard ? ' guarded' : ''}${ps.bees ? ' stung' : ''}${hit[0]}" style="--pc:${pc(i)};${hit[1]}">
+        <div class="pc-port">${mice ? `<span class="pmouse">${mouseFace(i, 46)}</span>` : playerIcon(i, 50)}<span class="pc-tag">P${i + 1}</span></div>
+        <div class="pc-main">
+          <div class="pc-top"><span class="pname">${esc(p.name)}</span>${story ? `<span class="pcheese${cf[0]}" style="${cf[1]}">${HUD_IC.cheese}<b>${now.pl[i].c}</b></span>` : ''}<span class="pkills${kf[0]}" style="${kf[1]}">${HUD_IC.kill}<b>${p.stats.kills}</b></span></div>
+          <div class="pc-row">${state ? `<span class="pstate2">${state}</span>` : mice ? '<span class="pstate2 burnt">🔥 Panzer ausgebrannt · zu Fuß</span>' : `<span class="ammo${lowAmmo ? ' empty' : ''}">${shells}</span>${slots}`}</div>
+          <div class="pperks">${ps.bees ? `<span class="buff bees" title="Bienen: kein Schuss">🐝 Bienen! <small>${ps.bees} s</small></span>` : ''}${ps.shield ? `<span class="buff hull" title="Schutzhülle">${HUD_IC.plating} Schutzhülle</span>` : ''}${ps.buffs.map(([k, t]) => `<span class="buff">${E.PICKUPS[k].icon}<small>${t}</small></span>`).join('')}${story ? '' : (p.perks || []).map((k) => `<span class="perk" title="${esc(E.PERKS[k].name)}">${E.PERKS[k].icon}</span>`).join('')}</div>
+        </div>
       </div>`;
     });
+  }
+  // „NEU“ in der Raumübersicht: jeder Gegnertyp genau in dem Raum, in dem er zum ersten Mal vorkommt (aus den Karten berechnet, nicht von Hand gepflegt)
+  let newMemo = null;
+  function storyNew(room) {
+    if (!newMemo) { const seen = new Set(); newMemo = ST.ROOMS.map((r) => { const o = []; for (const ch of r.map.join('')) { const t = E.LETTER[ch]; if (t && !seen.has(t)) { seen.add(t); if (!E.TYPES[t].boss) o.push(t); } } return o; }); }
+    return newMemo[room] || [];
   }
   function puzzleHint() {
     const pz = game.puzzles.find((q) => !q.solved); if (!pz) return '';
@@ -1001,7 +1077,8 @@
     } else if (S.phase === 'intro' && game) {
       const cnt = {};
       for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
-      const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${L.newFoe === t ? 'new' : ''}" style="--d:${k * 70}ms">${L.newFoe === t ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
+      const isNew = (t) => (story ? storyNew(S.room).includes(t) : L.newFoe === t);
+      const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${isNew(t) ? 'new' : ''}" style="--d:${k * 70}ms">${isNew(t) ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
       const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
       const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : L.midboss ? ' · Bosskampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
       const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(solo(S.pendingUp, 'desc'))}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(solo(L, 'tip'))}</div>` : '');
