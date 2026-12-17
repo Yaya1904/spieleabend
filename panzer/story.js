@@ -844,7 +844,7 @@
       if (every(20.0, 24.4, 0.2)) { const q = (t - 20) / 4.4; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
       baron = t < 20 ? 0 : t < 24.4 ? 0.12 + 0.88 * ramp(20, 23.4) : t < 33.6 ? 0.28 : t < 37.8 ? (0.4 + 0.6 * ramp(33.6, 34.3)) * (1 - ramp(35.4, 37.8)) : 0;
       if (at(29.3)) play('clunk'); // er legt das Gewehr an
-      if (at(30.9)) { play('mg'); play('bounce'); rb(0.9, 0.9, 220); } if (at(31.05)) play('poof'); // Schuss
+      if (at(30.9)) { play('schuss'); rb(1, 1, 260); } // der Schuss: ein lauter Knall, der durch den Wald schallt
       if (every(47.6, 49.3, 0.42)) play('huf'); if (at(49.7)) play('klage'); if (at(50.3)) play('ablegen'); if (at(52.3)) play('seufz'); // Mama tritt heran, klagt leise und legt sich zu Pünktchen
       if (at(36.7) || at(37.4) || at(54.2) || at(54.65)) play('squeak'); // die Mäuse tauchen auf, springen auf die Felsen
       if (every(58.5, 60.45, 0.11)) play('patter'); // Mäusefüßchen

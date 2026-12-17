@@ -341,6 +341,8 @@ window.TankAudio = (() => {
       for (let i = 0; i < 92; i++) { const at = i * 0.036 + Math.random() * 0.02, k = Math.sin(Math.min(1, at / 3.4) * Math.PI); noise(0.022, { filter: 'bandpass', freq: 2400 + Math.random() * 1600, q: 2, vol: 0.025 + 0.05 * k, at }); }
       noise(3.2, { filter: 'lowpass', freq: 240, vol: 0.1, attack: 0.6 });
       for (let i = 0; i < 9; i++) setTimeout(() => fx.squeak(), 150 + i * 330 + Math.random() * 150); },
+    // Gewehrschuss im Intro (Ersatz, falls die Aufnahme fehlt): harter Knall, tiefer Stoß, zwei Echos vom Waldrand
+    schuss() { noise(0.09, { filter: 'highpass', freq: 1800, vol: 0.55 }); noise(0.5, { filter: 'lowpass', freq: 900, to: 180, vol: 0.5 }); tone(140, 0.3, { to: 38, vol: 0.7 }); [0.24, 0.52].forEach((d, k) => setTimeout(() => { try { noise(0.4, { filter: 'bandpass', freq: 700 - k * 250, q: 0.8, vol: 0.16 - k * 0.07 }); } catch (e) {} }, d * 1000)); },
     poof() { noise(0.25, { filter: 'bandpass', freq: 1200, to: 2600, vol: 0.12 }); tone(900, 0.12, { to: 1500, type: 'sine', vol: 0.06 }); },
     splash() { noise(0.4, { filter: 'bandpass', freq: 900, to: 300, vol: 0.22 }); tone(240, 0.12, { to: 520, type: 'sine', vol: 0.1 }); tone(300, 0.1, { to: 700, type: 'sine', vol: 0.08, at: 0.08 }); },
     lantern() { noise(0.5, { filter: 'bandpass', freq: 1400, to: 500, vol: 0.18 }); tone(523, 0.5, { type: 'sine', vol: 0.1 }); tone(784, 0.6, { type: 'sine', vol: 0.08, at: 0.12 }); },
@@ -660,19 +662,28 @@ window.TankAudio = (() => {
   }
   // ---------- Aufgenommene Geräusche (CC0-Pakete), siehe sfx.js ----------
   // Platz -> { f: [Dateien in sounds/sfx/], vol, rate: [min, max], also: true (Synth-Klang zusätzlich), wet: Hall-Anteil }
-  const SFX = window.TANK_SFX || {}, sbuf = {}; let sfxP = null;
+  const SFX = window.TANK_SFX || {}, NEU = window.TANK_SFX_NEU || {}, sbuf = {}; let sfxP = null;
+  const neuP = {};
+  // Neue Aufnahmen (sounds/neu/) werden nur geladen, wenn sie gebraucht werden: fest gewählt (use: 'n:…', def), im Klang-Studio gewählt oder dort angehört.
+  function loadNeu(nm) {
+    if (neuP[nm]) return neuP[nm];
+    if (!window.fetch) return Promise.resolve(false);
+    return (neuP[nm] = fetch(BASE + 'neu/' + nm + '.mp3').then((r) => { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); }).then(decode).then((b) => { sbuf[nm] = { b, off: 0 }; return true; }).catch(() => false));
+  }
   function loadSfx() {
     if (sfxP) return sfxP;
     const names = []; for (const k in SFX) (SFX[k].f || []).forEach((n) => { if (!names.includes(n)) names.push(n); });
-    if (!names.length || !window.fetch) { sfxP = Promise.resolve(); return sfxP; }
+    const neu = []; for (const k in SFX) { for (const m of [SFX[k].use, sfxPick[k]]) if (m && m.slice(0, 2) === 'n:' && !neu.includes(m.slice(2))) neu.push(m.slice(2)); }
+    for (const k in GUNS) { const e = GUNS[k].v[gunPick[k] === undefined ? GUNS[k].def : gunPick[k]]; if (e && e[2] && !neu.includes(e[2])) neu.push(e[2]); }
+    if (!window.fetch) { sfxP = Promise.resolve(); return sfxP; }
     sfxP = Promise.all(names.map((nm) => fetch(BASE + 'sfx/' + nm + '.mp3')
       .then((r) => { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); })
-      .then(decode).then((b) => { sbuf[nm] = { b, off: leadIn(b) }; }).catch(() => {})));
+      .then(decode).then((b) => { sbuf[nm] = { b, off: leadIn(b) }; }).catch(() => {})).concat(neu.map(loadNeu)));
     return sfxP;
   }
   function playSfx(name, variant) { // true = Aufnahme gespielt
     const d = SFX[name]; if (!d || !d.f) return false;
-    const ok = ((!variant && d.pick) || d.f).filter((n) => sbuf[n]); if (!ok.length) return false;
+    const ok = variant && sbuf[variant] ? [variant] : ((!variant && d.pick) || d.f).filter((n) => sbuf[n]); if (!ok.length) return false;
     if (!variant && d.at && ctx.currentTime - d.at < 0.05) return true; // derselbe Klang nicht mehrfach im selben Augenblick: sonst wird es laut und matschig
     d.at = ctx.currentTime;
     let nm = ok[Math.floor(Math.random() * ok.length)];
@@ -694,6 +705,10 @@ window.TankAudio = (() => {
   function playMode(name, mode, variant) {
     if (mode === 'auto') mode = (SFX[name] && SFX[name].use) || 'syn'; // im Spiel gilt die feste Auswahl aus sfx.js
     if (mode === 'syn' || !SFX[name]) { playSyn(name); return; }
+    if (mode.slice(0, 2) === 'n:') { // neue Aufnahme allein; ist sie noch nicht geladen, spielt dieses eine Mal der bisherige Klang
+      const f = mode.slice(2); if (sbuf[f]) { if (!playSfx(name, f)) playSyn(name); } else { loadNeu(f); if (variant === 'wait') neuP[f].then((ok) => { if (ok) playSfx(name, f); }); else playSyn(name); }
+      return;
+    }
     const got = playSfx(name, variant);
     if (!got || mode === 'both') playSyn(name);
   }
@@ -780,6 +795,15 @@ window.TankAudio = (() => {
   };
   let gunPick = {}; const gunAt = {};
   try { gunPick = JSON.parse(localStorage.getItem('bp_gunpick') || '{}') || {}; } catch (e) { gunPick = {}; }
+  // Neue Aufnahmen als weitere Schuss-Varianten: [Name, Funktion, Datei]. Mit Hall, damit der Schuss „schallt“.
+  const GUN_VOL = { maus: 0.6, doppel: 0.6, gross: 0.8, leicht: 0.5, salve: 0.45, schwer: 0.7, quer: 0.55, kroete: 0.55, boss: 0.9, rakete: 0.6, moerser: 0.65, mg: 0.5 };
+  function playNeu(nm, vol, rate, wet) {
+    const e = sbuf[nm]; if (!e) return false;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = e.b; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(sfxBus);
+    if (wet && rev) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(rev); }
+    src.start(ctx.currentTime); return true;
+  }
+  for (const k in GUNS) (NEU[k] || []).forEach(([f, title], n) => { const G = GUNS[k], fb = G.v[G.def][1]; G.v.push(['Neu ' + (n + 1) + ' · ' + title, (v) => { if (!playNeu(f, GUN_VOL[k] || 0.6, 0.97 + (v - 0.94) * 0.5, 0.22)) { loadNeu(f); fb(v); } }, f]); });
   function gun(slot, i) {
     const G = GUNS[slot] || GUNS.maus, now = ctx.currentTime;
     if (i === undefined) { if (now - (gunAt[slot] || 0) < 0.03) return; gunAt[slot] = now; i = gunPick[slot] === undefined ? G.def : gunPick[slot]; }
@@ -1305,10 +1329,10 @@ window.TankAudio = (() => {
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
     // Schussklang eines Waffen-Platzes (maus, doppel, gross, leicht, salve, schwer, quer, kroete, boss, rakete, moerser, mg)
     gun(slot) { try { if (!ctx) return; gun(slot); } catch (e) {} },
-    gunAs(slot, i) { try { if (!ctx) init(); gun(slot, i); } catch (e) {} },
-    get gunSlots() { const o = {}; for (const k in GUNS) o[k] = { de: GUNS[k].de, who: GUNS[k].who, def: GUNS[k].def, names: GUNS[k].v.map((x) => x[0]) }; return o; },
+    gunAs(slot, i) { try { if (!ctx) init(); const e = (GUNS[slot] || GUNS.maus).v[i]; if (e && e[2] && !sbuf[e[2]]) loadNeu(e[2]).then(() => gun(slot, i)); else gun(slot, i); } catch (e) {} },
+    get gunSlots() { const o = {}; for (const k in GUNS) o[k] = { de: GUNS[k].de, who: GUNS[k].who, def: GUNS[k].def, names: GUNS[k].v.map((x) => x[0]), neu: GUNS[k].v.map((x) => !!x[2]) }; return o; },
     get gunPick() { return gunPick; },
-    setGunPick(slot, i) { if (i === null || i === undefined || i === GUNS[slot].def) delete gunPick[slot]; else gunPick[slot] = i; localStorage.setItem('bp_gunpick', JSON.stringify(gunPick)); },
+    setGunPick(slot, i) { if (i === null || i === undefined || i === GUNS[slot].def) delete gunPick[slot]; else { gunPick[slot] = i; const e = GUNS[slot].v[i]; if (e && e[2]) loadNeu(e[2]); } localStorage.setItem('bp_gunpick', JSON.stringify(gunPick)); },
     playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },
     sfxReady() { return loadSfx(); },
     get sfxSlots() { return SFX; },
@@ -1316,7 +1340,8 @@ window.TankAudio = (() => {
     get recOn() { return recOn; },
     setRec(on) { recOn = on; localStorage.setItem('bp_rec', on ? '1' : '0'); },
     get sfxPick() { return sfxPick; },
-    setPick(name, mode) { if (mode) sfxPick[name] = mode; else delete sfxPick[name]; localStorage.setItem('bp_sfxpick', JSON.stringify(sfxPick)); },
+    get sfxNeu() { return NEU; },
+    setPick(name, mode) { if (mode) { sfxPick[name] = mode; if (mode.slice(0, 2) === 'n:') loadNeu(mode.slice(2)); } else delete sfxPick[name]; localStorage.setItem('bp_sfxpick', JSON.stringify(sfxPick)); },
     get ready() { return loaded; },
     testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
     get muted() { return muted; },
