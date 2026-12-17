@@ -625,7 +625,7 @@ window.TankAudio = (() => {
       ['Schiffsdiesel', { p: { fire: 11, pattern: [1, 0.8, 0.9, 0.75], f0: 55, dec: 0.05, noise: 0.3 }, lp: 500, vol: 1.7, r0: 0.85, r1: 0.5 }],
     ] },
   };
-  for (const k in MOTORS) ((window.TANK_SFX_NEU || {})['motor_' + k] || []).forEach(([f, title, len], n) => MOTORS[k].v.push(['Aufnahme ' + (n + 1) + ' · ' + title, { f, len, vol: 1, r0: 0.9, r1: 0.4 }]));
+  for (const k in MOTORS) ((window.TANK_SFX_NEU || {})['motor_' + k] || []).forEach(([f, title, len], n) => MOTORS[k].v.push(['Aufnahme ' + (n + 1) + ' · ' + title, { f, len, vol: k === 'boss' ? 8 : 3.3, r0: 0.9, r1: 0.4 }]));
   const MOTOR_OF = { maus: 'maus', foes: 'gegner', baron: 'boss', boss: 'boss' }, MOTOR_VOL = { maus: 0.15, foes: 0.15, baron: 0.19, boss: 0.19 }, MOTOR_ROLL = 0.15;
   const MV = {}, pbufs = {}; let motorPick = {};
   try { motorPick = JSON.parse(localStorage.getItem('bp_motorpick') || '{}') || {}; } catch (e) { motorPick = {}; }
