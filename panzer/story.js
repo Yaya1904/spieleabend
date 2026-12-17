@@ -585,14 +585,15 @@
     { t: 33, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
     { t: 36.5, d: 5, cap: 'Hinter den Felsen haben zwei kleine Mäuse alles gesehen: Krümel und Flocke.' },
     { t: 41.5, d: 6, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
-    { t: 47.5, d: 4.5, cap: 'Das lassen Krümel und Flocke nicht zu!' },
-    { t: 52, d: 5.5, cap: 'Schnell zu ihren Blechpanzern: Klappe auf und rein!' },
-    { t: 57.5, d: 6.5, cap: 'Die Verfolgung beginnt!' },
+    { t: 47.5, d: 6.5, cap: 'Leise legt sie sich zu ihrem Kind und weicht nicht von seiner Seite.' },
+    { t: 54, d: 4.5, cap: 'Das lassen Krümel und Flocke nicht zu!' },
+    { t: 58.5, d: 5.5, cap: 'Schnell zu ihren Blechpanzern: Klappe auf und rein!' },
+    { t: 64, d: 6.5, cap: 'Die Verfolgung beginnt!' },
   ];
   // Nur für die gezeichnete 2D-Ersatzfassung (ohne WebGL): neue Zeit -> Zeit der ursprünglichen Choreografie.
   // Dort tauchen die Mäuse erst nach Mamas Rückkehr auf, deshalb springt die Zuordnung einmal zurück.
-  const INTRO_MAP = [[0, 7, 0, 5], [7, 12.5, 5, 9.5], [12.5, 20, 9.5, 13], [20, 24.6, 13, 16], [24.6, 29.5, 16, 20], [29.5, 30.9, 20, 20.6], [30.9, 33, 20.6, 22.5], [33, 36.5, 22.5, 26], [36.5, 41.5, 30.5, 32], [41.5, 47.5, 26, 30.5], [47.5, 52, 32, 35], [52, 64, 35, 42.5]];
-  function introOld(t) { for (const [a, b, c, d] of INTRO_MAP) if (t < b) return c + (Math.max(t, a) - a) / (b - a) * (d - c); return 42.5 + (t - 64); }
+  const INTRO_MAP = [[0, 7, 0, 5], [7, 12.5, 5, 9.5], [12.5, 20, 9.5, 13], [20, 24.6, 13, 16], [24.6, 29.5, 16, 20], [29.5, 30.9, 20, 20.6], [30.9, 33, 20.6, 22.5], [33, 36.5, 22.5, 26], [36.5, 41.5, 30.5, 32], [41.5, 47.5, 26, 30.5], [47.5, 54, 30.5, 30.5], [54, 58.5, 32, 35], [58.5, 70.5, 35, 42.5]];
+  function introOld(t) { for (const [a, b, c, d] of INTRO_MAP) if (t < b) return c + (Math.max(t, a) - a) / (b - a) * (d - c); return 42.5 + (t - 70.5); }
   const OUTRO = [
     { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
     { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
@@ -838,17 +839,18 @@
     const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
     let baron = 0, mice = 0; // Motor des Barons (schwerer Diesel) und der Mäusepanzer
     if (which === 'intro') {
-      if (every(8.8, 12.7, 0.3) || every(12.9, 16.4, 0.6) || every(41.5, 44.0, 0.17)) play('huf'); // Mama geht Beeren holen, Pünktchen hüpft, Mama kommt angerannt
+      if (every(8.8, 10.4, 0.3) || every(10.4, 12.7, 0.16) || every(12.9, 16.4, 0.6) || every(41.5, 44.0, 0.15)) play('huf'); // Mama geht Beeren holen, Pünktchen hüpft, Mama kommt angerannt
       if (every(12.6, 16.8, 1.3)) play('flatter'); // der Schmetterling
       if (every(20.0, 24.4, 0.2)) { const q = (t - 20) / 4.4; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
       baron = t < 20 ? 0 : t < 24.4 ? 0.12 + 0.88 * ramp(20, 23.4) : t < 33.6 ? 0.28 : t < 37.8 ? (0.4 + 0.6 * ramp(33.6, 34.3)) * (1 - ramp(35.4, 37.8)) : 0;
       if (at(29.3)) play('clunk'); // er legt das Gewehr an
       if (at(30.9)) { play('mg'); play('bounce'); rb(0.9, 0.9, 220); } if (at(31.05)) play('poof'); // Schuss
-      if (at(36.7) || at(37.4) || at(47.7) || at(48.15)) play('squeak'); // die Mäuse tauchen auf, springen auf die Felsen
-      if (every(52.0, 53.95, 0.11)) play('patter'); // Mäusefüßchen
-      if (at(53.7) || at(54.15)) { play('clunk'); rb(0.1, 0.4, 70); } if (at(54.2) || at(54.65) || at(55.0) || at(55.45)) play('squeak');
-      if (at(54.8) || at(55.25)) rb(0.35, 0.2, 110); if (at(56.6)) rb(0.1, 0.5, 900); if (at(57.7)) rb(0.5, 0.4, 500);
-      mice = t < 56.5 ? 0 : 0.3 + 0.7 * ramp(57.5, 58.4); // Motoren an, dann Vollgas
+      if (every(47.6, 49.3, 0.42)) play('huf'); if (at(49.7)) play('klage'); if (at(50.3)) play('ablegen'); if (at(52.3)) play('seufz'); // Mama tritt heran, klagt leise und legt sich zu Pünktchen
+      if (at(36.7) || at(37.4) || at(54.2) || at(54.65)) play('squeak'); // die Mäuse tauchen auf, springen auf die Felsen
+      if (every(58.5, 60.45, 0.11)) play('patter'); // Mäusefüßchen
+      if (at(60.2) || at(60.65)) { play('clunk'); rb(0.1, 0.4, 70); } if (at(60.7) || at(61.15) || at(61.5) || at(61.95)) play('squeak');
+      if (at(61.3) || at(61.75)) rb(0.35, 0.2, 110); if (at(63.1)) rb(0.1, 0.5, 900); if (at(64.2)) rb(0.5, 0.4, 500);
+      mice = t < 63 ? 0 : 0.3 + 0.7 * ramp(64, 64.9); // Motoren an, dann Vollgas
     } else if (which === 'cliff') { // jede Zwischenszene hat ihren eigenen Ort und ihre eigene Handlung (cut3d-orte.js)
       if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210); // der Baron rollt heran
       baron = t < 3.5 ? 1 - 0.7 * ramp(2.9, 3.5) : 0.28; mice = t < 11.4 ? 0 : t < 12.5 ? 1 : 0.25;
@@ -881,5 +883,5 @@
     }
     if (loop) { loop('baron', baron); loop('mice', mice); }
   }
-  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 64, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 70.5, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

@@ -108,7 +108,7 @@
     world.blanket = mesh(rbox(0.6, 0.06, 0.58, 0.03), mat(0x7ab8ff, 0.85), bed, 0.15, 0.4, 0);
     world.hosp.visible = bed.visible = false;
     // Herzchen über dem Bett
-    const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'); hx.fillStyle = '#ff6f9a'; hx.font = '56px sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText('♥', 32, 36);
+    const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'); hx.fillStyle = '#ff6f9a'; hx.beginPath(); hx.moveTo(32, 56); hx.bezierCurveTo(2, 34, 6, 9, 21, 9); hx.bezierCurveTo(27, 9, 32, 14, 32, 20); hx.bezierCurveTo(32, 14, 37, 9, 43, 9); hx.bezierCurveTo(58, 9, 62, 34, 32, 56); hx.fill(); // gezeichnet statt Schriftzeichen: sieht auf jedem Gerät gleich aus
     const heartT = new T.CanvasTexture(hc); heartT.colorSpace = T.SRGBColorSpace;
     world.hearts = Array.from({ length: 6 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: heartT, transparent: true, depthWrite: false })); s.scale.setScalar(0.18); scene.add(s); return s; });
     // Konfetti und bunte Partylichter fürs Tanzfest
@@ -238,6 +238,19 @@
     const tc = clamp(t, t0 + 0.05, t1 - 0.05), p = at(t), q = at(tc + 0.05), b = at(tc - 0.05);
     return { x: p[0], z: p[1], a: Math.atan2(q[1] - b[1], q[0] - b[0]), mov: t > t0 && t < t1 ? 1 : 0 };
   }
+  // Gangphase eines Rehs entlang einer Route: Die Schrittlänge hängt vom Tempo ab (Schritt, Trab, Galopp),
+  // deshalb wird der Weg einmal vorab aufsummiert. So bleiben die Hufe am Boden stehen, statt zu rutschen.
+  const gaitTabs = new Map();
+  function gaitOn(pts, s, u) {
+    let g = gaitTabs.get(pts);
+    if (!g) {
+      const dt = 1 / 60, t0 = pts[0][0], t1 = pts[pts.length - 1][0], ph = [0], vs = [0]; let prev = route(pts, t0), acc = 0;
+      for (let t = t0 + dt; t < t1 + dt; t += dt) { const r = route(pts, Math.min(t, t1)), v = Math.hypot(r.x - prev.x, r.z - prev.z) / dt; acc += v * dt / (C3.deerGait(v / s).D * s); ph.push(acc); vs.push(v); prev = r; }
+      vs[0] = vs[1]; vs[vs.length - 1] = vs[vs.length - 2]; g = { dt, t0, ph, vs }; gaitTabs.set(pts, g);
+    }
+    const i = clamp((u - g.t0) / g.dt, 0, g.ph.length - 1.001), j = Math.floor(i);
+    return { ph: lerp(g.ph[j], g.ph[j + 1], i - j), v: lerp(g.vs[j], g.vs[j + 1], i - j), amp: 1 };
+  }
   const wp = new T.Vector3(), wq = new T.Vector3();
   function camShot(shots, t) {
     let s = shots[0]; for (const x of shots) if (t >= x.t) s = x;
@@ -262,10 +275,12 @@
     { t: 36.5, d: 5, from: [2.5, 0.2, -1.75, 3.4, 0.2, -3.35], to: [2.72, 0.22, -2.05, 3.4, 0.21, -3.35], fov: 30 },        // zwei Mäuse haben alles gesehen
     { t: 41.5, d: 3.3, from: [4.9, 1.3, 5.0, 3.8, 0.7, -0.6], to: [3.4, 1.1, 4.4, 1.9, 0.55, 0.5] },                        // Mama kommt mit dem Beerenzweig zurück
     { t: 44.8, d: 2.7, on: () => world.mama.head.getWorldPosition(wp), from: [-0.95, -0.26, 0.95, 0.04, -0.03, 0], to: [-0.78, -0.24, 0.78, 0.04, -0.03, 0], fov: 26, lin: true }, // Tränen
-    { t: 47.5, d: 4.5, from: [2.62, 0.42, -2.0, 3.4, 0.3, -3.3], to: [2.8, 0.4, -2.25, 3.4, 0.3, -3.3], fov: 30 },          // „Das lassen wir nicht zu!“
-    { t: 52, d: 5.5, from: [6.8, 0.95, -3.25, 4.8, 0.12, -4.75], to: [6.45, 0.8, -3.5, 4.9, 0.16, -4.85], fov: 36 },           // zu den Blechpanzern, Klappe auf und rein
-    { t: 57.5, d: 3.1, on: () => world.mtanks[0].root.getWorldPosition(wp), from: [1.6, 0.7, 1.0, 0.1, 0.15, -0.2], to: [1.95, 0.62, 0.85, -0.1, 0.15, -0.35], fov: 36, fov2: 40 }, // die Verfolgung beginnt: Kamera fährt vor den Panzern her
-    { t: 60.6, d: 3.4, from: [7.3, 0.9, -0.15, 12.5, 0.3, -1.8], to: [9.0, 1.1, 0.4, 16.5, 0.3, -1.9], fov: 38 },            // … und sie brausen den Waldweg hinunter davon
+    { t: 47.5, d: 2.8, from: [-0.9, 0.85, 3.9, 1.45, 0.5, 0.7], to: [-0.6, 0.7, 3.5, 1.4, 0.45, 0.7], fov: 34 },             // Mama tritt neben ihr Kind und stupst es an
+    { t: 50.3, d: 3.7, from: [-0.25, 0.6, 3.2, 1.2, 0.32, 0.75], to: [0.1, 0.42, 2.6, 1.15, 0.3, 0.8], fov: 32 },           // sie legt sich dazu und den Kopf über Pünktchen
+    { t: 54, d: 4.5, from: [2.62, 0.42, -2.0, 3.4, 0.3, -3.3], to: [2.8, 0.4, -2.25, 3.4, 0.3, -3.3], fov: 30 },            // „Das lassen wir nicht zu!“
+    { t: 58.5, d: 5.5, from: [6.8, 0.95, -3.25, 4.8, 0.12, -4.75], to: [6.45, 0.8, -3.5, 4.9, 0.16, -4.85], fov: 36 },           // zu den Blechpanzern, Klappe auf und rein
+    { t: 64, d: 3.1, on: () => world.mtanks[0].root.getWorldPosition(wp), from: [1.6, 0.7, 1.0, 0.1, 0.15, -0.2], to: [1.95, 0.62, 0.85, -0.1, 0.15, -0.35], fov: 36, fov2: 40 }, // die Verfolgung beginnt: Kamera fährt vor den Panzern her
+    { t: 67.1, d: 3.4, from: [7.3, 0.9, -0.15, 12.5, 0.3, -1.8], to: [9.0, 1.1, 0.4, 16.5, 0.3, -1.9], fov: 38 },            // … und sie brausen den Waldweg hinunter davon
   ];
   const OUTRO_SHOTS = [
     { t: 0, d: 4.5, from: [-0.5, 1.0, 1.3, -1.6, 0.55, -0.9], to: [-0.7, 0.95, 1.1, -1.6, 0.55, -0.9], fov: 38 },
@@ -316,6 +331,13 @@
 
   // ---------- Intro ----------
   const SHOT_AT = 30.9;
+  // Mamas Wege: Beeren holen, zurückrennen, neben ihr Kind treten
+  const M_HOME = [-0.8, 0.75], M_STOP = [2.25, 0.25], M_LIE = [1.55, 0.5];
+  const M_OUT = [[8.7, M_HOME[0], M_HOME[1]], [9.6, 0.4, -0.75], [10.5, 3.2, -1.45], [12.4, 12.5, -1.75], [12.9, 15, -1.85]];
+  const M_BACK = [[41.5, 13.5, -1.8], [42.5, 7.5, -1.6], [43.4, 3.6, -0.9], [44.0, M_STOP[0], M_STOP[1]]];
+  const M_NEAR = [[47.6, M_STOP[0], M_STOP[1]], [48.5, 1.92, 0.42], [49.3, M_LIE[0], M_LIE[1]]];
+  // Ab LIE_AT legt sich Mama zu Pünktchen (LIE_LEN Sekunden). Die Mäuse und ihre Panzer laufen danach nach ihrer alten Uhr weiter.
+  const LIE_AT = 47.5, LIE_LEN = 6.5;
   function intro(u) {
     setLight(false); hideFx();
     const { mama, kitz, mice, mtanks, btank, baron, fx } = world;
@@ -334,19 +356,34 @@
     if (hit) ky = Math.sin(clamp(hitK * 2.2) * Math.PI) * 0.09;
     kitz.root.position.set(kx, ky, kz); kitz.root.rotation.y = -ka;
     const tremble = u > 21.5 && !hit ? Math.sin(u * 40) * 0.004 : 0; kitz.root.position.x += tremble;
-    poseDeer(kitz, u, kw, u < 2 ? 0.35 * (1 - seg(u, 1.2, 2)) : 0, { scared: u > 20.2 && !hit, down, closed: hit ? sm(seg(u, SHOT_AT + 0.5, SHOT_AT + 1.6)) : undefined,
+    const khop = chase ? (u * 5.2 / Math.PI) % 1 : u > 2.2 && u < 4.2 ? ((u - 2.2) * 1.5) % 1 : undefined; // hüpft auf allen vieren
+    const kturn = u < 12 ? Math.sin(seg(u, 8.8, 10.2) * Math.PI) : u < 22 ? Math.sin(seg(u, 20.3, 21.2) * Math.PI) : 0; // tritt beim Umdrehen auf der Stelle
+    poseDeer(kitz, u, 0, u < 2 ? 0.35 * (1 - seg(u, 1.2, 2)) : 0, { hop: khop, lift: ky, shuffle: kturn, still: u >= 16.5 && u < 20.3, scared: u > 20.2 && !hit, down, closed: hit ? sm(seg(u, SHOT_AT + 0.5, SHOT_AT + 1.6)) : undefined,
       look: u >= 17 && u < 20 ? -0.12 : u > 7 && u < 8.6 ? 0.12 : 0, headTurn: u > 7 && u < 8.6 ? 0.25 : 0, tilt: u >= 17.6 && u < 20 ? Math.sin((u - 17.6) * 2.2) * 0.12 : 0 });
     if (down > 0.99) kitz.body.position.y += Math.sin(u * 2.6) * 0.006; // atmet: verletzt, nicht tot
     // --- Mama: grast, verabschiedet sich, geht den Waldweg entlang davon, kommt mit dem Beerenzweig zurück
-    const mHome = [-0.8, 0.75], mStop = [2.25, 0.25];
-    let mx = mHome[0], mz = mHome[1], ma = 0.05, mw = 0, mg = u < 6.4 ? 0.5 + 0.5 * Math.sin(u * 0.8 - 0.4) : 0, mo = {};
+    const mHome = M_HOME, mStop = M_STOP;
+    let mx = mHome[0], mz = mHome[1], ma = 0.05, mg = u < 6.4 ? 0.5 + 0.5 * Math.sin(u * 0.8 - 0.4) : 0, mo = {};
     if (u >= 6.4 && u < 8.7) { mg = 0.16 * sm(seg(u, 7.0, 7.6)); mo.nod = u > 7.2 ? Math.sin(u * 7) * 0.06 : 0; } // spricht mit Pünktchen
-    if (u >= 8.7 && u < 41.5) { const r = route([[8.7, mHome[0], mHome[1]], [9.6, 0.4, -0.75], [10.5, 3.2, -1.45], [12.4, 12.5, -1.75], [12.9, 15, -1.85]], u); mx = r.x; mz = r.z; ma = r.a; mw = r.mov ? 1 : 0; if (u < 9.0) ma = mixA(0.05, r.a, sm(seg(u, 8.7, 9.0))); }
-    if (u >= 41.5) { const r = route([[41.5, 13.5, -1.8], [42.5, 7.5, -1.6], [43.4, 3.6, -0.9], [44.0, mStop[0], mStop[1]]], u); mx = r.x; mz = r.z; ma = r.a; mw = r.mov ? 1.15 : 0;
-      const face = Math.atan2(kEnd[1] - mStop[1], kEnd[0] - mStop[0]); if (u >= 44.0) ma = mixA(r.a, face, sm(seg(u, 44.0, 44.35))); mo.sad = u > 44.3; mo.look = u > 44.0 && u <= 44.3 ? 0.1 : 0;
+    if (u >= 8.7 && u < 41.5) { // erst im Schritt, dann trabt sie an und springt den Waldweg hinunter
+      const r = route(M_OUT, u); mx = r.x; mz = r.z; ma = r.a; if (u < 9.0) ma = mixA(0.05, r.a, sm(seg(u, 8.7, 9.0)));
+      mo.gait = gaitOn(M_OUT, mama.s, u); mo.gait.amp = sm(seg(u, 8.7, 9.05)); }
+    const face = Math.atan2(kEnd[1] - mStop[1], kEnd[0] - mStop[0]);
+    if (u >= 41.5) { // im Galopp zurück, dann bremst sie ab
+      const r = route(M_BACK, u); mx = r.x; mz = r.z; ma = r.a;
+      mo.gait = gaitOn(M_BACK, mama.s, u); mo.gait.amp = 1 - sm(seg(u, 43.85, 44.25)); mo.shuffle = Math.sin(seg(u, 44.0, 44.45) * Math.PI) * 0.8;
+      if (u >= 44.0) ma = mixA(r.a, face, sm(seg(u, 44.0, 44.35))); mo.sad = u > 44.3; mo.look = u > 44.0 && u <= 44.3 ? 0.1 : 0;
       const up = sm(seg(u, 44.75, 45.4)) * (1 - sm(seg(u, 47.3, 47.5))); if (up > 0) { mo.look = 0.3 * up; mo.nod = 0.2 * up + Math.sin(u * 1.7) * 0.02; } } // in der Nahaufnahme hebt sie den Kopf ein Stück: man sieht ihr in die Augen
+    if (u >= 47.6) { // sie tritt neben ihr Kind, stupst es mit der Nase an, legt sich dazu und den Kopf über seinen Rücken
+      const r = route(M_NEAR, u); mx = r.x; mz = r.z; ma = mixA(face, Math.PI, sm(seg(u, 47.6, 49.2)));
+      const g = gaitOn(M_NEAR, mama.s, u); g.amp = sm(seg(u, 47.6, 47.9)) * (1 - sm(seg(u, 49.1, 49.4)));
+      const nuz = sm(seg(u, 49.2, 49.8)) * (1 - sm(seg(u, 50.1, 50.6))), lieF = sm(seg(u, 50.2, 51.3)), lieH = sm(seg(u, 50.8, 51.9)), lay = sm(seg(u, 51.5, 53.2));
+      mg = 1.25 * nuz;
+      mo = { gait: g, sad: true, downF: lieF, downH: lieH, roll: -0.1, rest: lerp(0.1, 0.42, lay), turn: 0.5 * nuz + 0.95 * lay, look: 0.25 * lieH * (1 - lay), nod: nuz * Math.sin(u * 9) * 0.07, closed: lerp(0.24, 0.62, sm(seg(u, 52.6, 53.8))) };
+    }
     mama.root.visible = u < 12.9 || u >= 41.5; mama.root.position.set(mx, 0, mz); mama.root.rotation.y = -ma;
-    poseDeer(mama, u, mw, mg, mo);
+    poseDeer(mama, u, 0, mg, mo);
+    if (u > 52.7 && u < 53.3) kitz.ears[0].rotation.z += Math.sin((u - 52.7) * 31) * 0.3 * Math.sin(seg(u, 52.7, 53.3) * Math.PI); // Pünktchens Ohr zuckt: Sie spürt, dass Mama da ist
     if (u >= 41.5) { // Zweig im Maul, fällt vor Schreck herunter
       const k = seg(u, 44.3, 44.75), tw = fx.twig; tw.visible = true; mama.mouthPt.getWorldPosition(wp);
       if (k <= 0) { tw.position.copy(wp); tw.rotation.set(0, -ma + Math.PI / 2, 0); } else { if (!tw.userData.p || u < tw.userData.u) tw.userData.p = wp.clone(); const p0 = tw.userData.p; tw.position.set(p0.x, lerp(p0.y, 0.035, k * k), p0.z); tw.rotation.set(k * 0.4, -ma + Math.PI / 2 + k * 0.5, k * 0.25); }
@@ -385,16 +422,17 @@
     for (let i = 0; i < 5; i++) { const k = seg(u, SHOT_AT + i * 0.04, SHOT_AT + 1.3 + i * 0.1); if (k > 0 && k < 1) puff(16 + i, wp.x + k * 0.5 + Math.sin(i * 2) * 0.05, wp.y + 0.02, wp.z + Math.cos(i * 3) * 0.06, k, 0.55, 0.6, 0xe8e4dc); }
     for (let i = 0; i < 4; i++) { const k = seg(u, SHOT_AT + 0.05 + i * 0.03, SHOT_AT + 1.2 + i * 0.05); if (k > 0 && k < 1) puff(21 + i, kEnd[0] + Math.sin(i * 2.1) * 0.22, 0.15, kEnd[1] + Math.cos(i * 1.7) * 0.2, k, 0.45, 0.5, 0xd8d0b8); }
     if (btank.root.visible) bossSmoke(u, bmov, u > 24.4 && u < 33.6);
+    const w = u < LIE_AT ? u : u < LIE_AT + LIE_LEN ? LIE_AT - 0.001 : u - LIE_LEN; // Uhr der Mäuse: steht still, während Mama sich hinlegt
     // --- Blechpanzer der Mäuse: stehen hinter dem Busch am Versteck; Luke springt auf, Mäuse hüpfen hinein, dann dem Baron hinterher
     const hatchAt = [53.7, 54.15], jumpAt = [54.2, 54.65], tw = new T.Vector3();
     const R0 = [[57.7, PLAN.park[0][0], PLAN.park[0][1]], [59.1, 6.35, -3.2], [60.3, 8.0, -1.8], [61.6, 11.5, -1.55], [63.8, 19, -1.75]], R1 = [[58.0, PLAN.park[1][0], PLAN.park[1][1]], [59.5, 6.55, -3.9], [60.8, 8.1, -2.5], [62.0, 11, -2.25], [64.4, 19, -2.45]];
     mtanks.forEach((tk, i) => {
-      const r = route(i ? R1 : R0, u), a = r.mov ? r.a : u >= 60 ? 0 : 0.68;
-      placeTank(tk, r.x, r.z, a, u, r.mov); tk.root.visible = u >= 36.2;
-      if (!r.mov) tk.key.rotation.x = u * (u > 56.4 ? 10 : 0.6); // Aufziehschlüssel dreht schneller, kurz bevor es losgeht
-      const ho = sm(seg(u, hatchAt[i], hatchAt[i] + 0.3));
+      const r = route(i ? R1 : R0, w), a = r.mov ? r.a : w >= 60 ? 0 : 0.68;
+      placeTank(tk, r.x, r.z, a, w, r.mov); tk.root.visible = w >= 36.2;
+      if (!r.mov) tk.key.rotation.x = w * (w > 56.4 ? 10 : 0.6); // Aufziehschlüssel dreht schneller, kurz bevor es losgeht
+      const ho = sm(seg(w, hatchAt[i], hatchAt[i] + 0.3));
       tk.hatch.rotation.z = ho * 1.95 + (ho > 0 && ho < 1 ? Math.sin(ho * 9) * 0.08 : 0);
-      if (r.mov) for (let j = 0; j < 3; j++) { const k = ((u * 2 + j * 0.33 + i * 0.2) % 1); puff(26 + i * 3 + j, r.x - Math.cos(a) * (0.3 + k * 0.35), 0.06, r.z - Math.sin(a) * (0.3 + k * 0.35), k, 0.22, 0.5, 0xcbb894); }
+      if (r.mov) for (let j = 0; j < 3; j++) { const k = ((w * 2 + j * 0.33 + i * 0.2) % 1); puff(26 + i * 3 + j, r.x - Math.cos(a) * (0.3 + k * 0.35), 0.06, r.z - Math.sin(a) * (0.3 + k * 0.35), k, 0.22, 0.5, 0xcbb894); }
       tk.root.updateMatrixWorld(true);
     });
     // --- Krümel und Flocke: ducken sich hinter den Felsen, tauchen nach dem Schuss auf, werden wütend, rennen zu ihren Panzern
@@ -407,31 +445,31 @@
       const side = [tw.x - 0.02, tw.z + 0.36]; // Absprungpunkt neben dem Panzer (zur Kamera hin)
       const peekAt = 36.7 + i * 0.7, peekY = topY[i] - (i ? 0.172 : 0.115), upAt = 47.7 + i * 0.45, runAt = 52.0 + i * 0.4;
       let x = HS[i][0], z = HS[i][1], a = faceK, y = -0.3, run = 0, crouch = 0, inside = false, o = { ph: i * 1.3 };
-      m.root.visible = u >= 36.4;
+      m.root.visible = w >= 36.4;
       // 1) vorsichtig hervorgucken: erst die Ohren, dann die Augen
-      const pk = sm(seg(u, peekAt, peekAt + 1.1)); y = lerp(-0.12, peekY, pk) - (u > 40.6 && u < 41.4 ? Math.sin(seg(u, 40.6, 41.4) * Math.PI) * 0.05 : 0);
-      o.scared = pk; o.cover = i === 0 && u > 38.6 && u < 47.3; o.sad = u > 41.5 && u < 47.5; o.earsBack = u < 41.5 ? 0.35 * pk : 0;
-      o.lookY = u > 39.4 && u < 40.5 ? (i ? 0.9 : -0.9) * sm(Math.min(seg(u, 39.4, 39.7), 1 - seg(u, 40.2, 40.5))) : 0;
+      const pk = sm(seg(w, peekAt, peekAt + 1.1)); y = lerp(-0.12, peekY, pk) - (w > 40.6 && w < 41.4 ? Math.sin(seg(w, 40.6, 41.4) * Math.PI) * 0.05 : 0);
+      o.scared = pk; o.cover = i === 0 && w > 38.6 && w < 47.3; o.sad = w > 41.5 && w < 47.5; o.earsBack = w < 41.5 ? 0.35 * pk : 0;
+      o.lookY = w > 39.4 && w < 40.5 ? (i ? 0.9 : -0.9) * sm(Math.min(seg(w, 39.4, 39.7), 1 - seg(w, 40.2, 40.5))) : 0;
       // 2) hinauf auf den Felsen: jetzt reicht es!
-      const uk = seg(u, upAt, upAt + 0.5);
-      if (uk > 0) { y = lerp(peekY, topY[i] - 0.012, uk) + Math.sin(uk * Math.PI) * 0.12; z = lerp(HS[i][1], RK[i].position.z - 0.02, sm(uk)); o = { ph: i * 1.3, angry: true, fists: u > upAt + 0.6 && u < 50.6, nod: u > 50.7 && u < 51.7 };
-        o.lookY = u > 49.6 && u < 50.7 ? (i ? 0.9 : -0.9) * sm(Math.min(seg(u, 49.6, 49.9), 1 - seg(u, 50.4, 50.7))) : 0; }
+      const uk = seg(w, upAt, upAt + 0.5);
+      if (uk > 0) { y = lerp(peekY, topY[i] - 0.012, uk) + Math.sin(uk * Math.PI) * 0.12; z = lerp(HS[i][1], RK[i].position.z - 0.02, sm(uk)); o = { ph: i * 1.3, angry: true, fists: w > upAt + 0.6 && w < 50.6, nod: w > 50.7 && w < 51.7 };
+        o.lookY = w > 49.6 && w < 50.7 ? (i ? 0.9 : -0.9) * sm(Math.min(seg(w, 49.6, 49.9), 1 - seg(w, 50.4, 50.7))) : 0; }
       // 3) hinunter und zum eigenen Panzer rennen – um Busch und Nachbarpanzer herum
-      const r1 = seg(u, runAt, runAt + 0.35), L = i ? [RK[1].position.x + 0.12, RK[1].position.z - 0.42] : [RK[0].position.x + 0.3, RK[0].position.z - 0.32], t0 = runAt + 0.35;
+      const r1 = seg(w, runAt, runAt + 0.35), L = i ? [RK[1].position.x + 0.12, RK[1].position.z - 0.42] : [RK[0].position.x + 0.3, RK[0].position.z - 0.32], t0 = runAt + 0.35;
       const way = i ? [[t0, L[0], L[1]], [t0 + 0.5, 3.95, -4.7], [t0 + 0.85, 4.4, -5.08], [t0 + 1.35, side[0], side[1]]] : [[t0, L[0], L[1]], [t0 + 0.5, 4.3, -4.12], [t0 + 1.1, side[0], side[1]]], tEnd = way[way.length - 1][0];
       if (r1 > 0) { x = lerp(HS[i][0], L[0], r1); z = lerp(RK[i].position.z - 0.02, L[1], r1); y = lerp(topY[i] - 0.012, 0, r1) + Math.sin(r1 * Math.PI) * 0.1; a = Math.atan2(L[1] - z, L[0] - x) || faceK; o = { ph: i, angry: true, armsUp: r1 < 1 };
-        if (u > t0) { const rr = route(way, u); x = rr.x; z = rr.z; y = 0; a = rr.a; run = rr.mov; o = { ph: i, angry: true, run }; } }
+        if (w > t0) { const rr = route(way, w); x = rr.x; z = rr.z; y = 0; a = rr.a; run = rr.mov; o = { ph: i, angry: true, run }; } }
       const look = Math.atan2(tw.z - side[1], tw.x - side[0]);
-      if (u >= tEnd) a = mixA(a, look, sm(seg(u, tEnd, tEnd + 0.2)));
-      if (u > jumpAt[i] - 0.25 && u < jumpAt[i]) crouch = sm(seg(u, jumpAt[i] - 0.25, jumpAt[i] - 0.05));
+      if (w >= tEnd) a = mixA(a, look, sm(seg(w, tEnd, tEnd + 0.2)));
+      if (w > jumpAt[i] - 0.25 && w < jumpAt[i]) crouch = sm(seg(w, jumpAt[i] - 0.25, jumpAt[i] - 0.05));
       // 4) Sprung im hohen Bogen durch die offene Luke – unterhalb des Lukenbodens wird die Figur abgeschnitten
-      const jk = seg(u, jumpAt[i], jumpAt[i] + 0.6);
+      const jk = seg(w, jumpAt[i], jumpAt[i] + 0.6);
       if (jk > 0) { const hz = sm(Math.min(1, jk * 1.3)); x = lerp(side[0], tw.x, hz); z = lerp(side[1], tw.z, hz); y = lerp(0, seatY - 0.1, jk) + 4 * 0.42 * jk * (1 - jk); a = mixA(look, tk.root.rotation.y * -1, sm(jk)); o = { ph: i, angry: true, armsUp: true, earsBack: jk > 0.6 ? 1 : 0, lookUp: jk > 0.6 ? 0.5 : 0 }; if (hz >= 1) m.clip.constant = -floorY; }
       if (jk >= 1) { // drin: kurz verschwunden, dann taucht der Kopf auf
-        const pop = sm(seg(u, jumpAt[i] + 0.75, jumpAt[i] + 1.1)); inside = true; m.clip.constant = -floorY;
+        const pop = sm(seg(w, jumpAt[i] + 0.75, jumpAt[i] + 1.1)); inside = true; m.clip.constant = -floorY;
         x = tw.x; z = tw.z; y = seatY - 0.1 + pop * 0.1 + (pop > 0 && pop < 1 ? Math.sin(pop * Math.PI) * 0.025 : 0); a = -tk.root.rotation.y;
-        o = { ph: i, angry: true, hold: pop >= 1 && !(i === 0 && u > 56.4 && u < 57.5), earsBack: 1 - pop, wave: i === 0 && u > 56.4 && u < 57.5, nod: u > 56.0 && u < 56.4 };
-        o.lookY = u > 55.6 && u < 56.4 ? (i ? 0.8 : -0.8) * sm(Math.min(seg(u, 55.6, 55.9), 1 - seg(u, 56.1, 56.4))) : 0;
+        o = { ph: i, angry: true, hold: pop >= 1 && !(i === 0 && w > 56.4 && w < 57.5), earsBack: 1 - pop, wave: i === 0 && w > 56.4 && w < 57.5, nod: w > 56.0 && w < 56.4 };
+        o.lookY = w > 55.6 && w < 56.4 ? (i ? 0.8 : -0.8) * sm(Math.min(seg(w, 55.6, 55.9), 1 - seg(w, 56.1, 56.4))) : 0;
       }
       m.root.position.set(x, y, z); m.root.rotation.y = -a;
       poseMouse(m, u, o);
@@ -471,7 +509,7 @@
       const tc = t - 6.5;
       kitz.band.visible = true;
       const hop = Math.abs(Math.sin(t * 4)) * 0.1;
-      kitz.root.position.set(0.9, hop, 0.9); kitz.root.rotation.y = -0.4; poseDeer(kitz, t, 0, 0, {});
+      kitz.root.position.set(0.9, hop, 0.9); kitz.root.rotation.y = -0.4; poseDeer(kitz, t, 0, 0, { hop: (t * 4 / Math.PI) % 1, lift: hop });
       mama.root.position.set(0.15, 0, 1.45); mama.root.rotation.y = 0.2; poseDeer(mama, t, 0, 0.15 + 0.15 * Math.sin(t), {});
       mice.forEach((m, i) => {
         const out = seg(tc, 9.8 + i * 0.3, 10.5 + i * 0.3), tk = mtanks[i];
@@ -490,7 +528,7 @@
         const x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R * 0.75;
         const deer = i < 2, j = deer ? beat * (i === 1 ? 0.18 : 0.08) : Math.abs(Math.sin(u * Math.PI * 2.1 + i)) * 0.12;
         d.root.position.set(x, j, z);
-        if (deer) { d.root.rotation.y = -(a + Math.PI / 2); poseDeer(d, t, 0.6, 0, { look: Math.sin(u * 6.6 + i) * 0.25 }); d.body.rotation.z = Math.sin(u * 6.6 + i) * 0.08; if (i === 1) d.band.visible = false; }
+        if (deer) { d.root.rotation.y = -(a + Math.PI / 2); poseDeer(d, t, 0, 0, { hop: (u * 2.1) % 1, lift: j, look: Math.sin(u * 6.6 + i) * 0.25 }); d.body.rotation.z = Math.sin(u * 6.6 + i) * 0.08; if (i === 1) d.band.visible = false; }
         else { d.root.rotation.y = u * (i === 2 ? 5 : -5); poseMouse(d, t, { ph: i, cheer: true, nod: true }); }
       });
       world.nearTrees.forEach((tr) => { tr.visible = false; });
@@ -512,7 +550,7 @@
     sway(t);
   }
   // Auf- und Abblenden gehört zur Szene (im Spiel und im Szenen-Studio gleich): Helligkeit statt Durchsicht, damit nichts durchscheint
-  function fadeK(which, t) { const S = window.TANK_STORY || {}, L = which === 'intro' ? S.INTRO_LEN || 64 : which === 'cliff' ? S.CLIFF_LEN || 10.2 : 1e9; return sm(clamp(Math.min(0.2 + t / 0.8, (L - t) / 0.9))); }
+  function fadeK(which, t) { const S = window.TANK_STORY || {}, L = which === 'intro' ? S.INTRO_LEN || 70.5 : which === 'cliff' ? S.CLIFF_LEN || 10.2 : 1e9; return sm(clamp(Math.min(0.2 + t / 0.8, (L - t) / 0.9))); }
   function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
   function render(which, t, colors, v) {
     if (!R) return;

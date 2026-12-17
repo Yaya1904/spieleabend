@@ -542,6 +542,12 @@ window.TankAudio = (() => {
     huf() { os(0, { f: R(150, 175), to: 88, a: 0.004, rel: 0.055, vol: 0.09 }); nz(0, { type: 'lowpass', f: 900, a: 0.004, rel: 0.045, vol: 0.06 }); nz(0.01, { type: 'highpass', f: 3500, a: 0.01, rel: 0.06, vol: 0.012 }); },
     // Flügelschlag eines Schmetterlings oder Vogels, ganz leise
     flatter() { [0, 0.09, 0.18].forEach((at) => nz(at, { type: 'bandpass', f: 1400, q: 1.2, a: 0.02, rel: 0.05, vol: 0.03 })); },
+    // Mama Reh klagt leise: zwei weiche, fallende Rufe
+    klage() { const fm = [[760, 4, 1], [1500, 5, 0.5], [2600, 6, 0.18]]; animal(0, { f: 520, to: 430, a: 0.06, hold: 0.22, rel: 0.22, vol: 0.32, vib: [7, 14], form: fm }); animal(0.62, { f: 470, to: 330, a: 0.07, hold: 0.34, rel: 0.4, vol: 0.27, vib: [6, 12], form: fm }); },
+    // ein großes Tier legt sich ins Gras: Halme rascheln, der Körper sinkt weich auf
+    ablegen() { nz(0, { type: 'bandpass', f: 2300, q: 0.8, a: 0.12, hold: 0.25, rel: 0.5, vol: 0.05, trem: [13, 0.6, 'triangle'] }); nz(0.5, { type: 'lowpass', f: 380, to: 160, a: 0.05, rel: 0.3, vol: 0.2 }); os(0.5, { f: 84, to: 52, a: 0.03, rel: 0.22, vol: 0.16 }); nz(0.75, { type: 'bandpass', f: 1900, q: 0.8, a: 0.1, rel: 0.5, vol: 0.035 }); },
+    // langes, trauriges Ausatmen durch die Nase
+    seufz() { nz(0, { type: 'bandpass', f: 900, to: 520, q: 1.4, a: 0.25, hold: 0.25, rel: 0.7, vol: 0.07 }); nz(0.05, { type: 'highpass', f: 2600, a: 0.3, hold: 0.1, rel: 0.6, vol: 0.012 }); },
   });
   // Lautstärke-Abgleich der Szenentöne nach Messung: Ereignisse deutlich, aber nie lauter als ein Schuss
   const SG = { lawine: 0.5, donner: 0.75, uhu: 0.55, fallgitter: 0.75, horn: 0.85, rutsch: 1.6, quak: 1.6, blasen: 1.5, schwinge: 2, schaufel: 1.8, kette: 1.8, knarz: 1.3, flatter: 4 };

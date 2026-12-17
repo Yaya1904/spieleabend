@@ -12,6 +12,28 @@
   }
 
   // ================= Rehe =================
+  const { seg, sm } = C3;
+  // Beinmaße in Körper-Einheiten: Oberschenkel, Unterschenkel bis zur Fessel, Hufhöhe; Rumpfhöhe im Stand
+  const LEG_A = 0.4, LEG_B = 0.38, HOOF = 0.038, STAND = 0.93;
+  // Zwei-Gelenk-Bein: Ziel der Fessel (x nach vorn, y nach oben, von der Hüfte aus) -> Hüft- und Kniewinkel.
+  // Vorn knickt das Gelenk nach vorn (Handwurzel), hinten nach hinten (Sprunggelenk).
+  function legIK(x, y, hind) {
+    const d = clamp(Math.hypot(x, y), 0.14, LEG_A + LEG_B - 0.002), th = Math.atan2(x, -y);
+    const al = Math.acos(clamp((LEG_A * LEG_A + d * d - LEG_B * LEG_B) / (2 * LEG_A * d), -1, 1)), bend = Math.PI - Math.acos(clamp((LEG_A * LEG_A + LEG_B * LEG_B - d * d) / (2 * LEG_A * LEG_B), -1, 1));
+    return hind ? [th - al, bend] : [th + al, -bend];
+  }
+  // Gangarten: halbe Schrittweite X, Anteil der Stützphase, Hub des Hufs, Einsatz der Beine (vorn links, vorn rechts, hinten links, hinten rechts)
+  const GAITS = [
+    { X: 0.22, duty: 0.62, lift: 0.1, off: [0.25, 0.75, 0, 0.5] },   // Schritt: vier Takte
+    { X: 0.36, duty: 0.48, lift: 0.17, off: [0.5, 1.0, 0, 0.5] },    // Trab: diagonal
+    { X: 0.55, duty: 0.34, lift: 0.24, off: [0.5, 0.62, 0, 0.12] },  // Galopp: erst die Hinterläufe, dann die Vorderläufe
+  ];
+  // vn = Tempo in Körperlängen je Sekunde -> Gangart (0 Schritt … 2 Galopp) und Weg D je Schrittfolge
+  function deerGait(vn) {
+    const g = sm(seg(vn, 1.15, 1.7)) + sm(seg(vn, 3.3, 4.2)), i = Math.min(1, Math.floor(g)), k = g - i, a = GAITS[i], b = GAITS[i + 1];
+    const X = lerp(a.X, b.X, k), duty = lerp(a.duty, b.duty, k);
+    return { g, X, duty, lift: lerp(a.lift, b.lift, k), off: a.off.map((o, j) => lerp(o, b.off[j], k)), D: 2 * X / duty };
+  }
   function makeDeer(s, kid) {
     const root = new T.Group(), body = new T.Group(); root.add(body); body.position.y = 0.95 * s;
     const coat = fur(kid ? 0xa8683a : 0x8a5532, { rep: 7 }), light = fur(0xf1e2cb, { rep: 6 }), dark = mat(0x2a1a12, 0.35), pink = fur(0xe9a7a2, { plain: true }), hoofM = mat(0x241812, 0.3);
@@ -55,39 +77,67 @@
       const ck = new T.Group(); head.add(ck); ck.position.set(0.1 * h, -0.03 * h, 0.115 * h * k); cheeks.push(ck); // hier laufen die Tränen los
     }
     // Beine mit Gelenk und Huf
-    const legs = [], shins = [];
+    const legs = [], shins = [], hoofs = [];
     for (const [x, z, hind] of [[0.3, 0.13, 0], [0.3, -0.13, 0], [-0.32, 0.13, 1], [-0.32, -0.13, 1]]) {
       const l = new T.Group(); body.add(l); l.position.set(x * s, (hind ? -0.146 : -0.12) * s, z * s);
       mesh(lathe(hind ? [[0, -0.42], [0.046, -0.4], [0.062, -0.22], [0.105, -0.03], [0, 0.06]] : [[0, -0.42], [0.044, -0.4], [0.054, -0.2], [0.082, -0.03], [0, 0.05]], 20), coat, l, 0, 0, 0, s, s, s);
       const k = new T.Group(); l.add(k); k.position.y = -0.4 * s;
       mesh(lathe([[0, -0.4], [0.03, -0.39], [0.031, -0.2], [0.046, -0.01], [0, 0.035]], 18), coat, k, 0, 0, 0, s, s, s);
-      mesh(lathe([[0.0, 0], [0.05, 0.004], [0.048, 0.05], [0.036, 0.075]], 16, false), hoofM, k, 0.004 * s, -0.418 * s, 0, s, s, s);
-      l.userData.hind = hind; legs.push(l); shins.push(k);
+      const hf = new T.Group(); k.add(hf); hf.position.y = -LEG_B * s; // Fesselgelenk: der Huf bleibt flach am Boden, auch wenn das Bein schräg steht
+      mesh(lathe([[0.0, 0], [0.05, 0.004], [0.048, 0.05], [0.036, 0.075]], 16, false), hoofM, hf, 0.004 * s, -HOOF * s, 0, s, s, s);
+      l.userData.hind = hind; l.userData.hx = x; l.userData.hy = hind ? -0.146 : -0.12; legs.push(l); shins.push(k); hoofs.push(hf);
     }
     const band = mesh(CYL, mat(0xffffff, 0.9), shins[0], 0, -0.16 * s, 0, 0.05 * s, 0.13 * s, 0.05 * s); band.visible = false; // Verband (Outro)
-    return { root, body, neck, head, eyes, lids, ears, cheeks, legs, shins, band, tail, mouthPt, s, kid };
+    return { root, body, neck, head, eyes, lids, ears, cheeks, legs, shins, hoofs, band, tail, mouthPt, s, kid };
   }
   // Lider: 0 = offen, 1 = zu
   function deerLids(d, k) { d.lids.forEach((l) => { l.rotation.x = l.userData.k * lerp(-1.0, Math.PI / 2, clamp(k, -0.3, 1)); }); }
+  // opt.gait = { ph, v, amp }: Schrittfolge-Zähler, Tempo und Stärke (aus der Route gerechnet, siehe cut3d.js gaitOn)
+  // opt.hop = 0…1 innerhalb eines Hüpfers, opt.lift = Höhe der Figur über dem Boden, opt.shuffle = Treten auf der Stelle (beim Drehen)
+  // opt.downF / opt.downH: Vorder- und Hinterhand getrennt ablegen (sonst beide nach opt.down)
   function poseDeer(d, t, walk, graze, opt = {}) {
-    const s = d.s, ph = t * 9 * (walk || 0), down = opt.down || 0;
+    const s = d.s, down = opt.down || 0, dF = opt.downF == null ? down : opt.downF, dH = opt.downH == null ? down : opt.downH, dn = (dF + dH) / 2;
+    const seed = d.kid ? 2.1 : 0.4, hop = opt.hop, sh = opt.shuffle || 0, lift = (opt.lift || 0) / s;
+    let ga = opt.gait; if (!ga && walk && hop == null) ga = { ph: t * 1.4 * walk, v: (walk > 1 ? 2.4 : 0.9) * s, amp: 1 };
+    const G = ga ? deerGait(ga.v / s) : null, amp = ga ? (ga.amp == null ? 1 : ga.amp) : 0, ph = ga ? ga.ph : 0, c2 = ph * Math.PI * 2;
+    const g0 = G ? clamp(1 - G.g) * amp : 0, g1 = G ? (1 - Math.abs(clamp(G.g, 0, 2) - 1)) * amp : 0, g2 = G ? clamp(G.g - 1) * amp : 0;
+    // Rumpf: nickt im Galopp, federt im Trab, wiegt sich im Schritt; im Stand verlagert es das Gewicht
+    let pitch = g2 * 0.11 * Math.sin(c2) - (dF - dH) * 0.3, bob = g0 * 0.008 * Math.cos(c2 * 2) + g1 * 0.02 * Math.cos(c2 * 2) + g2 * 0.05 * Math.cos(c2 + 0.19);
+    if (hop != null) pitch += 0.1 * Math.sin(hop * Math.PI * 2);
+    const quiet = !ga && hop == null && !dn && !sh, calm = quiet && !opt.scared && !opt.sad && !opt.still;
+    const sway = quiet ? Math.sin(t * 0.6 + seed) * 0.014 : 0;
+    const stamp = calm ? ((t + seed * 3) % (d.kid ? 4.3 : 7.1)) / 0.5 : 9; // ab und zu hebt es einen Vorderhuf
+    const bodyY = lerp(STAND, 0.335, dn) + bob + Math.sin(t * 2) * 0.006 * (1 + dn * 2);
     d.legs.forEach((l, i) => {
-      const hind = l.userData.hind, p = ph + (i === 0 || i === 3 ? 0 : Math.PI), w = walk || 0;
-      let hip = Math.sin(p) * 0.42 * w + (hind ? 0.25 : 0), knee = hind ? -0.5 + Math.max(0, Math.cos(p)) * 0.55 * w : -Math.max(0, Math.cos(p)) * 0.95 * w;
-      if (down) { hip = lerp(hip, hind ? 1.5 : 1.35, down); knee = lerp(knee, hind ? -2.75 : -2.6, down); }
-      l.rotation.set(0, 0, hip); d.shins[i].rotation.z = knee;
+      const hind = l.userData.hind, k = hind ? dH : dF;
+      const hy = bodyY + l.userData.hy + l.userData.hx * Math.sin(pitch) + lift; // Höhe der Hüfte über dem Boden
+      let x = hind ? 0.03 : 0, y = 0, droop = 0; // Ziel des Hufs: x vor der Hüfte, y über dem Boden
+      if (G && amp > 0) {
+        const c = ((ph - G.off[i]) % 1 + 1) % 1; let gx, gy = 0, gd = 0;
+        if (c < G.duty) gx = G.X * (1 - 2 * c / G.duty); // Stützphase: der Huf steht, der Körper zieht darüber hinweg
+        else { const q = (c - G.duty) / (1 - G.duty); gx = G.X * (2 * sm(q) - 1); gy = G.lift * Math.sin(Math.PI * q); gd = -Math.sin(Math.PI * Math.min(1, q * 1.5)) * (0.5 + 0.3 * G.g); } // Schwungphase
+        x += gx * amp + (hind ? 0.06 : 0.03) * g2; y = gy * amp; droop = gd * amp;
+      }
+      if (hop != null) { const c = (hop + (hind ? 0.94 : 0)) % 1, air = Math.sin(Math.PI * c); x -= Math.cos(Math.PI * 2 * c) * 0.1; y = lift * 0.8 + 0.08 * air; droop = -0.6 * air; }
+      if (sh) { const up = Math.max(0, Math.sin(t * 16 + (i === 0 || i === 3 ? 0 : Math.PI))) * sh; y = Math.max(y, 0.07 * up); droop -= 0.35 * up; }
+      if (stamp < 1 && i === 0) { const up = Math.sin(Math.PI * stamp); y = 0.13 * up; x += 0.07 * up; droop = -0.7 * up; }
+      let [hip, knee] = legIK(x, y - (hy - HOOF), hind), hoof = -(hip + knee) + droop; hip -= pitch;
+      if (k > 0.45) { const f = sm(seg(k, 0.45, 1)); hip = lerp(hip, hind ? -1.2 : 1.35, f); knee = lerp(knee, hind ? 2.72 : -2.6, f); hoof = lerp(hoof, 0, f); } // erst knickt das Bein ein (Huf bleibt stehen), dann legt es sich unter den Rumpf
+      l.rotation.set(sway / Math.max(0.3, hy), 0, hip); d.shins[i].rotation.z = knee; d.hoofs[i].rotation.z = hoof;
     });
-    d.body.position.y = lerp(0.95, 0.335, down) * s + (walk ? Math.abs(Math.sin(ph)) * 0.035 * s : Math.sin(t * 2) * 0.006 * s * (1 + down * 2));
-    d.body.rotation.set(down * (opt.roll == null ? 0.22 : opt.roll), 0, walk ? Math.sin(ph * 2) * 0.012 : 0);
-    d.neck.rotation.z = -(graze || 0) * 1.15 + (opt.sad ? -0.5 : 0) + (opt.look || 0) - down * 1.2;
+    d.body.position.y = bodyY * s; d.body.position.z = sway * s;
+    d.body.rotation.set(dn * (opt.roll == null ? 0.22 : opt.roll) + g0 * 0.03 * Math.sin(c2), g0 * 0.025 * Math.sin(c2), pitch);
+    const nodW = g0 * 0.05 * Math.sin(c2 * 2), chew = (graze || 0) > 0.3 ? Math.sin(t * 7) * 0.015 : 0;
+    const rest = opt.rest == null ? 1 : opt.rest; // wie weit der Kopf im Liegen abgelegt ist
+    d.neck.rotation.z = -(graze || 0) * 1.15 + (opt.sad ? -0.5 : 0) + (opt.look || 0) - dn * 1.2 * rest - pitch * 0.8 + nodW - g2 * 0.18;
     d.neck.rotation.y = opt.turn || 0;
-    d.head.rotation.z = (graze || 0) * 0.4 + (opt.sad ? -0.3 : 0) + down * 0.75 + (opt.nod || 0);
-    d.head.rotation.y = opt.headTurn || 0; d.head.rotation.x = opt.tilt || 0;
+    d.head.rotation.z = (graze || 0) * 0.4 + (opt.sad ? -0.3 : 0) + dn * 0.75 * rest + (opt.nod || 0) - nodW * 0.6 + chew + g2 * 0.2;
+    d.head.rotation.y = opt.headTurn != null ? opt.headTurn : calm ? Math.sin(t * 0.45 + seed) * 0.07 : 0; d.head.rotation.x = opt.tilt || 0;
     const blink = (t % 3.7) < 0.13;
     deerLids(d, opt.closed != null ? opt.closed : blink ? 1 : opt.sad ? 0.24 : opt.scared ? -0.25 : 0);
     d.eyes.forEach((e) => { e.visible = true; e.scale.set(1, 1, 1); });
-    d.ears.forEach((e, k) => { const sg = k ? 1 : -1; e.rotation.x = sg * (opt.scared ? 0.15 : 0.5 + Math.sin(t * 1.3 + k) * 0.08) + (opt.sad || down ? sg * 0.75 : 0); e.rotation.z = opt.scared ? 0.55 : (opt.sad || down ? 0.5 : 0) + (Math.sin(t * 0.7 + k * 2) > 0.96 ? 0.25 : 0); });
-    d.tail.rotation.z = 0.5 + (walk ? Math.sin(t * 11) * 0.25 : Math.sin(t * 1.7) > 0.9 ? Math.sin(t * 30) * 0.3 : 0) - down * 0.6;
+    d.ears.forEach((e, k) => { const sg = k ? 1 : -1; e.rotation.x = sg * (opt.scared ? 0.15 : 0.5 + Math.sin(t * 1.3 + k) * 0.08) + (opt.sad || dn ? sg * 0.75 : 0); e.rotation.z = (opt.scared ? 0.55 : (opt.sad || dn ? 0.5 : 0) + (Math.sin(t * 0.7 + k * 2) > 0.96 ? 0.25 : 0)) + g2 * 0.5; });
+    d.tail.rotation.z = 0.5 + (ga || hop != null ? Math.sin(t * 11) * 0.25 : Math.sin(t * 1.7) > 0.9 ? Math.sin(t * 30) * 0.3 : 0) - dn * 0.6 + g2 * 0.8; // im Galopp steht der weiße Wedel hoch
     d.root.rotation.x = 0;
   }
 
@@ -227,5 +277,5 @@
     b.arm2.rotation.set(0.3, 0, 0.75);
   }
 
-  Object.assign(C3, { makeDeer, poseDeer, deerLids, makeMouse, poseMouse, makeBaron, poseBaron, stick });
+  Object.assign(C3, { makeDeer, poseDeer, deerGait, deerLids, makeMouse, poseMouse, makeBaron, poseBaron, stick });
 })();
