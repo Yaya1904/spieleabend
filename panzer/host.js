@@ -8,7 +8,7 @@
   // ---------- Zustand ----------
   const S = {
     screen: 'splash', phase: 'none', mode: 'arcade',
-    diff: localStorage.getItem('bp_diff') || 'normal', ff: localStorage.getItem('bp_ff') !== '0', voice: localStorage.getItem('bp_voice') !== '0',
+    diff: localStorage.getItem('bp_diff') || 'normal', ff: localStorage.getItem('bp_ff') !== '0', voice: localStorage.getItem('bp_voice') !== '0', rumble: +(localStorage.getItem('bp_rumble') || 2),
     players: [], // {pid:'padN', name, stats, perks, missiles, guards}
     level: 0, room: 0, lives: 3, paused: false, pauseWhy: '', phaseT: 0, count: 0, ready: false,
     campaign: null, storyT: 0,
@@ -222,6 +222,7 @@
       { icon: '🎯', label: 'Eigenbeschuss', hide: () => inGame, val: () => onOff(S.ff), change: () => { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }, info: () => '<h2>Eigenbeschuss</h2><p>Wenn an, können eigene Abpraller und der Partner euch treffen.</p>' },
       { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
       { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
+      { icon: '📳', label: 'Vibration', val: () => ['Aus', 'Sanft', 'Normal', 'Stark'][S.rumble], change: (d) => { S.rumble = (S.rumble + (d < 0 ? 3 : 1)) % 4; localStorage.setItem('bp_rumble', S.rumble); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 220)); }, info: () => '<h2>Vibration</h2><p>Der Controller rumpelt bei Schüssen, Treffern, Explosionen, beim Fahren und in besonderen Story-Momenten.</p><p class="muted">Klappt am PC und Mac in Chrome oder Edge. Das iPad kann im Browser leider nicht vibrieren.</p>' },
       { icon: '🗣️', label: 'Brabbel-Stimmen', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Brabbel-Stimmen</h2><p>Figuren und Erzähler brabbeln in ihrer eigenen Fantasiesprache, der Text steht dazu im Bild.</p>' },
       { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
       { icon: '🎨', label: 'Farbe Spieler 2', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(1)}"></i>${esc(colorName(pc(1)))}`, change: (d) => cycleColor(1, d) },
@@ -352,6 +353,7 @@
     inputs.forEach((x) => { x.aiming = false; });
     S.phase = 'intro'; S.phaseT = 0; S.count = 4; S.ready = localStorage.getItem('bp_autogo') === '1';
     A.music(null); A.stopMusic(); A.play('start');
+    [0, 780, 1560].forEach((d) => [0, 110, 220].forEach((e) => setTimeout(() => rumbleAll(0, 0.35, 50), d + e))); setTimeout(() => rumbleAll(0.6, 0.6, 320), 2360);
     const id = S.levelId = (S.levelId || 0) + 1;
     setTimeout(() => { if (S.levelId === id && S.phase === 'intro') A.music(song); }, 2900);
     if (L.cameo) setTimeout(() => { if (S.levelId === id) say('Hahaha!', 'baron'); }, 900);
@@ -435,12 +437,14 @@
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
     if (S.cutWhich === 'intro') { // Geräusche zur Szene
       const at = (t) => S.cutT >= t && S.cutT - dt < t;
-      if (at(21.5)) A.play('summon'); if (at(30.22)) { A.play('shot'); } if (at(30.58)) A.play('mboom');
+      if (at(21.5)) A.play('summon'); if (at(30.22)) { A.play('shot'); rumbleAll(0.9, 0.9, 200); } if (at(30.58)) { A.play('mboom'); rumbleAll(1, 1, 600); }
+      if (S.cutT > 21.5 && S.cutT < 25.6 && Math.floor(S.cutT / 0.2) !== Math.floor((S.cutT - dt) / 0.2)) { const q = (S.cutT - 21.5) / 4.1; rumbleAll(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
+      if (at(48.5) || at(49.0)) rumbleAll(0.1, 0.4, 70); if (at(49.6) || at(50.1)) rumbleAll(0.35, 0.2, 110); if (at(52.4)) rumbleAll(0.1, 0.5, 900); if (at(53.4)) rumbleAll(0.5, 0.4, 500);
       if (S.cutT > 46.6 && S.cutT < 48.7 && Math.floor(S.cutT / 0.11) !== Math.floor((S.cutT - dt) / 0.11)) A.play('patter'); // Mäusefüßchen
       if (at(48.5) || at(49.0)) A.play('clunk'); if (at(49.0) || at(49.5) || at(49.85) || at(50.35)) A.play('squeak');
       if (at(52.4)) A.play('drillon'); if (at(53.4)) A.play('respawn');
-    } else if (cl) { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(0.2)) A.play('summon'); if (at(6.2)) A.play(S.cutVar === 'nacht' ? 'hoot' : S.cutVar === 'sumpf' ? 'croak' : S.cutVar === 'burg' ? 'thunder' : S.cutVar === 'berg' ? 'avwarn' : 'splash');
-    } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) A.play('firework'); }
+    } else if (cl) { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(0.2)) A.play('summon'); if (S.cutT < 3.4 && Math.floor(S.cutT / 0.2) !== Math.floor((S.cutT - dt) / 0.2)) rumbleAll(0.3, 0.1, 210); if (at(6.2)) rumbleAll(0.6, 0.5, 400); if (at(6.2)) A.play(S.cutVar === 'nacht' ? 'hoot' : S.cutVar === 'sumpf' ? 'croak' : S.cutVar === 'burg' ? 'thunder' : S.cutVar === 'berg' ? 'avwarn' : 'splash');
+    } else { const at = (t) => S.cutT >= t && S.cutT - dt < t; if (at(16)) A.play('won'); if (at(22)) A.play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { A.play('firework'); rumbleAll(0.3, 0.6, 180); } }
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
@@ -520,7 +524,8 @@
     p.wallet -= r.cost; p.shop[r.it.id] = r.n + 1; sh.bought = r.it.id; sh.boughtAt = Date.now();
     { const SND = { mag: 'reload', twin: 'reload', guard: 'armor', hull: 'armor', speed: 'rev', missile: 'lockon', homing: 'lockon', cluster: 'lockon', mines: 'clunk', bounce: 'armor', spec: 'charge', heli: 'spinup' };
       A.play('buy'); setTimeout(() => A.play(SND[r.it.id] || 'select'), 120);
-      if (r.n + 1 === r.max) setTimeout(() => A.play('rankup'), 650); } // Stufe voll: Erfolgston
+      rumble(i, 0.3, 0.5, 130);
+      if (r.n + 1 === r.max) setTimeout(() => { A.play('rankup'); rumble(i, 0.6, 0.8, 320); }, 650); } // Stufe voll: Erfolgston
     rumble(i, 0.3, 0.6, 140);
     if (r.it.id === 'hull' && r.n + 1 === 3) toast(`🤖 <b style="color:${pc(i)}">${esc(p.name)}</b> fährt jetzt einen <b>Kampfroboter</b>!`, 'perk');
     if (r.it.id === 'heli') toast(`🚁 <b style="color:${pc(i)}">${esc(p.name)}</b> fliegt jetzt einen <b>Helikopter</b>!`, 'perk');
@@ -1025,34 +1030,34 @@
     for (const ev of evs) {
       switch (ev.e) {
         case 'shot': A.play(ev.rocket ? 'rocket' : 'shot'); hudDirty = true; break;
-        case 'mg': A.play('mg'); if (Math.random() < 0.5) setTimeout(() => A.play('casing'), 260 + Math.random() * 120); break;
+        case 'mg': rumble(ev.p, 0.12, 0.3, 45); A.play('mg'); if (Math.random() < 0.5) setTimeout(() => A.play('casing'), 260 + Math.random() * 120); break;
         case 'mghit': A.play('mghit'); break;
-        case 'bomb': A.play('bombdrop'); break;
+        case 'bomb': A.play('bombdrop'); rumble(ev.p, 0.2, 0.2, 90); break;
         case 'bounce': A.play('bounce'); break;
         case 'fizzle': A.play('fizzle'); break;
         case 'clash': A.play('clash'); break;
-        case 'boom': A.play(ev.boss ? 'bossdown' : 'boom'); hudDirty = true; if (ev.team === 'e') perkCheckSoon = true; break;
-        case 'blast': A.play('blast'); hudDirty = true; break;
+        case 'boom': if (ev.boss) rumbleAll(1, 1, 900); else rumbleAt(ev.x, ev.y, 7, 0.55, 0.7, 220); A.play(ev.boss ? 'bossdown' : 'boom'); hudDirty = true; if (ev.team === 'e') perkCheckSoon = true; break;
+        case 'blast': A.play('blast'); rumbleAt(ev.x, ev.y, 9, 0.9, 1, 380); hudDirty = true; break;
         case 'mine': A.play('mine'); hudDirty = true; break;
         case 'armed': A.play('armed'); break;
         case 'crate': A.play('crate'); break;
-        case 'avwarn': A.play('avwarn'); break;
-        case 'snowpuff': A.play('snowpuff'); break;
-        case 'dashwarn': A.play('charge'); break;
+        case 'avwarn': A.play('avwarn'); rumbleAll(0.25, 0.1, 500); break;
+        case 'snowpuff': A.play('snowpuff'); if (ev.x != null) rumbleAt(ev.x, ev.y, 5, 0.5, 0.4, 200); break;
+        case 'dashwarn': A.play('charge'); rumbleAll(0.15, 0.3, 350); break;
         case 'dash': A.play('mlaunch'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
         case 'bonk': A.play('clang'); A.play('stun'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
         case 'eject': { const EJ = { hochnase: ['minister', 'Unerhört! Das gibt ein Nachspiel, ein Nachspiel!'], eule: ['eule', 'Schuhu! Ich komme wieder, ihr Leckerbissen!'], frostig: ['frostig', 'Unerhört! Das melde ich, das melde ich alles!'], jaeger: ['jaeger', 'Mein Hut! Mein schöner Hut!'], fuchs: ['fuchs', 'Grrr! Das zahle ich euch heim, ihr Nager!'] }, [vc, txt] = EJ[ev.pilot] || EJ.fuchs; let k = 0; const iv = setInterval(() => { const ch = txt[k++]; if (!ch) return clearInterval(iv); if (/[a-zäöü]/i.test(ch) && k % 2) A.blip(vc, ch, k); }, 32); break; }
         case 'lantern': A.play('lantern'); hudDirty = true; break;
-        case 'owlwarn': A.play('avwarn'); A.play('hoot'); break;
+        case 'owlwarn': A.play('avwarn'); A.play('hoot'); rumbleAll(0.1, 0.35, 450); break;
         case 'owlland': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 300)); break;
-        case 'shadegrab': A.play('hiss'); break;
+        case 'shadegrab': A.play('hiss'); rumbleAll(0.9, 0.4, 350); break;
         case 'buoydrop': A.play('splash'); break;
         case 'netted': A.play('net'); toast('🦌 <b>Mama Reh ist im Netz!</b> Schießt das Netz kaputt (3 Treffer).', 'perk'); hudDirty = true; break;
         case 'nethit': A.play('wallhit'); break;
         case 'netfree': A.play('netfree'); toast('🦌 <b>Mama Reh ist frei!</b> Gleich nimmt sie Anlauf …', 'perk'); hudDirty = true; break;
-        case 'deercharge': A.play('deer'); break;
+        case 'deercharge': A.play('deer'); rumbleAll(0.2, 0.2, 600); break;
         case 'deerram': A.play('mboom'); toast('💥 <b>RUMMS!</b> Mama Reh hat den Jäger umgerannt – die Kuppel ist offen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
-        case 'ultimate': A.play('ultimate'); toast('🐭🐭🐭 <b>Mausfreunde!</b> Alle Freunde kommen zu Hilfe!', 'perk'); hudDirty = true; break;
+        case 'ultimate': [0, 110, 220, 330, 440, 550].forEach((d) => setTimeout(() => rumbleAll(0.1, 0.45, 70), d)); A.play('ultimate'); toast('🐭🐭🐭 <b>Mausfreunde!</b> Alle Freunde kommen zu Hilfe!', 'perk'); hudDirty = true; break;
         case 'poof': A.play('poof'); break;
         case 'splash': A.play('splash'); if (ev.up && Math.random() < 0.5) setTimeout(() => A.play('croak'), 180); break;
         case 'pumpsdown': A.play('pumpdown'); A.play('stun'); toast('💥 <b>Kraftfeld weg!</b> Die Kuppel ist offen – jetzt treffen!', 'perk'); S.players.forEach((p, k) => rumble(k, 0.6, 0.9, 300)); break;
@@ -1060,12 +1065,12 @@
         case 'gondola': A.play('ring'); break;
         case 'gondolastop': A.play('crate'); break;
         case 'step': A.play(ev.n % 7 === 0 ? 'squeak' : 'patter'); break;
-        case 'alarm': A.play('spotted'); break;
+        case 'alarm': A.play('spotted'); rumbleAll(0, 0.4, 90); break;
         case 'caught': A.play('alarm'); S.players.forEach((p, k) => rumble(k, 0.6, 0.8, 300)); break;
-        case 'treefall': A.play('barrel'); toast('🔥 <b>Das Feuer kommt auch von rechts!</b> Der Weg ist versperrt …', 'perk'); break;
+        case 'treefall': rumbleAll(0.8, 0.5, 500); A.play('barrel'); toast('🔥 <b>Das Feuer kommt auch von rechts!</b> Der Weg ist versperrt …', 'perk'); break;
         case 'cheese': { const now = performance.now(); if (ev.big) A.play('cheesebig'); else if (now - (S.lastCheeseSnd || 0) > 55) { S.lastCheeseSnd = now; A.play('cheese'); } hudDirty = true; break; }
         case 'empty': A.play('empty'); break;
-        case 'respawn': A.play('respawn'); hudDirty = true; break;
+        case 'respawn': A.play('respawn'); if (ev.p !== undefined) rumble(ev.p, 0.2, 0.5, 300); hudDirty = true; break;
         case 'drop': A.play('drop'); break;
         case 'hurt': A.play(ev.boss ? 'bosshit' : 'hurt'); if (ev.boss) hudDirty = true; if (ev.p !== undefined) rumble(ev.p, 0.8, 0.8, 250); break;
         case 'wallhit': A.play('wallhit'); break;
@@ -1075,34 +1080,34 @@
         case 'mlaunch': A.play('mlaunch'); rumble(ev.p, 0.9, 0.9, 380); hudDirty = true; break;
         case 'mboom': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 500)); hudDirty = true; break;
         case 'wallbreak': A.play('crate'); break;
-        case 'barrel': A.play('barrel'); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 300)); hudDirty = true; break;
+        case 'barrel': A.play('barrel'); if (ev.x != null) rumbleAt(ev.x, ev.y, 9, 0.9, 1, 360); else rumbleAll(0.5, 0.8, 300); hudDirty = true; break;
         case 'ring': A.play('ring'); break;
-        case 'shield': A.play('shieldbreak'); break;
+        case 'shield': A.play('shieldbreak'); if (ev.p !== undefined) rumble(ev.p, 0.4, 0.9, 160); break;
         case 'guard': A.play('guard'); rumble(ev.p, 0.3, 0.6, 200); hudDirty = true; break;
         case 'guardend': A.play('guardend'); hudDirty = true; break;
         case 'noguard': A.play('empty'); break;
         case 'deflect': A.play('deflect'); rumble(ev.p, 0.2, 0.5, 80); break;
         case 'lob': A.play('lob'); break;
         case 'empthrow': A.play('empthrow'); hudDirty = true; break;
-        case 'shellboom': A.play('shellboom'); S.players.forEach((p, k) => rumble(k, 0.3, 0.5, 200)); break;
-        case 'emp': A.play('emp'); break;
+        case 'shellboom': A.play('shellboom'); if (ev.x != null) rumbleAt(ev.x, ev.y, 7, 0.7, 0.8, 260); else rumbleAll(0.3, 0.5, 200); break;
+        case 'emp': A.play('emp'); if (ev.x != null) rumbleAt(ev.x, ev.y, 8, 0.3, 0.9, 260); break;
         case 'stun': A.play('stun'); break;
         case 'clang': A.play('clang'); break;
         case 'drillon': A.play('drillon'); rumble(ev.p, 0.2, 0.4, 150); hudDirty = true; break;
         case 'drilloff': A.play('drilloff'); hudDirty = true; break;
-        case 'drillhit': A.play('drillhit'); break;
+        case 'drillhit': A.play('drillhit'); if (ev.p !== undefined) rumble(ev.p, 0.5, 0.7, 110); break;
         case 'split': A.play('split'); break;
-        case 'summon': A.play('summon'); toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;
+        case 'summon': rumbleAll(0.4, 0.2, 500); A.play('summon'); toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;
         case 'repair': A.play('repair'); break;
         case 'tone': A.toneNote(ev.note); break;
         case 'wrong': A.play('wrong'); toast('🎵 Falsche Reihenfolge – hört noch einmal zu!'); break;
-        case 'solved': A.play('solved'); toast('✨ <b>Rätsel gelöst!</b>', 'perk'); hudDirty = true; break;
-        case 'gate': A.play('gate'); break;
-        case 'door': A.play('door'); toast('🚪 <b>Die Tür ist offen!</b> Fahrt hindurch.', 'perk'); hudDirty = true; break;
+        case 'solved': [0, 140, 280].forEach((d) => setTimeout(() => rumbleAll(0.1, 0.5, 80), d)); A.play('solved'); toast('✨ <b>Rätsel gelöst!</b>', 'perk'); hudDirty = true; break;
+        case 'gate': A.play('gate'); rumbleAll(0.35, 0.15, 400); break;
+        case 'door': rumbleAll(0.4, 0.2, 450); A.play('door'); toast('🚪 <b>Die Tür ist offen!</b> Fahrt hindurch.', 'perk'); hudDirty = true; break;
         case 'rockbreak': A.play('rockbreak'); break;
         case 'zap': A.play('zap'); break;
         case 'switch': A.play('switchon'); hudDirty = true; break;
-        case 'fire': A.play('fire'); toast('🔥 <b>Der Wald brennt!</b> Schnell nach rechts!', 'perk'); hudDirty = true; break;
+        case 'fire': rumbleAll(0.5, 0.3, 700); A.play('fire'); toast('🔥 <b>Der Wald brennt!</b> Schnell nach rechts!', 'perk'); hudDirty = true; break;
         case 'mega': {
           A.play('mega'); S.players.forEach((p, k) => rumble(k, 1, 1, 1200)); hudDirty = true;
           const a = S.players[ev.ps[0]], b = S.players[ev.ps[1]];
@@ -1149,8 +1154,38 @@
     const p = S.players[i]; if (!p || !navigator.getGamepads) return null;
     return navigator.getGamepads()[+String(p.pid).slice(3)] || null;
   }
+  // Vibration: Stärke aus den Optionen; ein laufender kräftiger Effekt wird nicht von einem schwachen (z. B. Fahr-Rumpeln) überschrieben
+  const RUMBLE_LV = [0, 0.55, 1, 1.5], rumbleBusy = {}, rdState = {};
   function rumble(i, strong, weak, ms) {
-    try { const gp = gpFor(i), va = gp && gp.vibrationActuator; if (va && va.playEffect) va.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) {}
+    try {
+      const k = RUMBLE_LV[S.rumble] || 0; if (!k || i == null) return;
+      const now = performance.now(), b = rumbleBusy[i], pow = Math.max(strong, weak);
+      if (b && now < b.until && pow < b.pow * 0.7) return;
+      const gp = gpFor(i), va = gp && gp.vibrationActuator; if (!va || !va.playEffect) return;
+      rumbleBusy[i] = { until: now + ms, pow };
+      const pr = va.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong * k), weakMagnitude: Math.min(1, weak * k) }); if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) {}
+  }
+  const rumbleAll = (s, w, ms) => S.players.forEach((p, k) => rumble(k, s, w, ms));
+  // je näher am Geschehen, desto kräftiger
+  function rumbleAt(x, y, reach, s, w, ms) {
+    if (!game) return;
+    game.players.forEach((p, k) => { const t = p.tank; if (!t) return; const f = 1 - Math.hypot(t.x - x, t.y - y) / reach; if (f > 0.08) rumble(k, s * f, w * f, ms * (0.6 + 0.4 * f)); });
+  }
+  // Fahr-Rumpeln, Matsch, Floß, Helikopter und Herzklopfen, wenn ein Schattenschleicher nah ist
+  function rumbleDrive(i, now) {
+    if (!S.rumble || !game) return;
+    const t = game.players[i] && game.players[i].tank, st = rdState[i] || (rdState[i] = {}); if (!t || !t.alive) return;
+    if (now < (st.rdT || 0)) return;
+    const sp = Math.hypot(t.vx || 0, t.vy || 0);
+    let shade = 9; for (const o of game.tanks) if (o.alive && o.T && o.T.shade) shade = Math.min(shade, Math.hypot(o.x - t.x, o.y - t.y));
+    if (shade < 3.6) { st.hb = !st.hb; rumble(i, st.hb ? 0.5 : 0.25, 0.1, 90); st.rdT = now + (st.hb ? 160 : 380 + shade * 160); return; }
+    if (t.heli) { rumble(i, 0, 0.1 + Math.min(0.08, sp * 0.03), 110); st.rdT = now + 100; return; }
+    if (sp < 0.5) { st.rdT = now + 80; return; }
+    const c = game.cell(Math.floor(t.x), Math.floor(t.y));
+    if (c === '%') { rumble(i, 0.22, 0.12, 130); st.rdT = now + 170; }
+    else if (c === '~') { rumble(i, 0.1 + 0.06 * Math.sin(now / 300), 0, 160); st.rdT = now + 150; }
+    else { rumble(i, 0, 0.09, 70); st.rdT = now + 150; }
   }
   function stick(x, y) {
     const m = Math.hypot(x, y), dz = 0.18;
@@ -1227,11 +1262,12 @@
       const kf = 1 - Math.exp(-Math.min(0.1, (now - (st.lastT || now)) / 1000) / 0.045); st.lastT = now;
       if (aiming) { if (st.avx == null) { st.avx = rx; st.avy = ry; } else { st.avx += (rx - st.avx) * kf; st.avy += (ry - st.avy) * kf; } } else st.avx = st.avy = null;
       game.setInput(i, mx, my, aiming ? Math.atan2(st.avy, st.avx) : undefined);
+      if (ph === 'play') rumbleDrive(i, now);
       if (ph === 'play' && game.mice) { if (down(0) || down(7) || down(5)) A.play('squeak'); }
       else if (ph === 'play') {
         const fireBtn = btn(7) || btn(5);
         if (fireBtn && (!st.held || now >= st.nextFire)) {
-          if (game.fire(i)) rumble(i, 0.15, 0.35, 60);
+          if (game.fire(i)) rumble(i, 0.3, 0.55, 75);
           st.nextFire = now + 320;
         }
         st.held = fireBtn;
