@@ -222,7 +222,7 @@
       { icon: '🎯', label: 'Eigenbeschuss', hide: () => inGame, val: () => onOff(S.ff), change: () => { S.ff = !S.ff; localStorage.setItem('bp_ff', S.ff ? '1' : '0'); }, info: () => '<h2>Eigenbeschuss</h2><p>Wenn an, können eigene Abpraller und der Partner euch treffen.</p>' },
       { icon: '🎵', label: 'Musik', val: () => onOff(A.musicOn), change: () => A.setMusic(!A.musicOn) },
       { icon: '💥', label: 'Effekte', val: () => onOff(A.sfxOn), change: () => A.setSfx(!A.sfxOn) },
-      { icon: '🔊', label: 'Geräusche', val: () => A.recOn ? 'Aufnahmen' : 'Klassisch', change: () => { A.setRec(!A.recOn); setTimeout(() => A.play('shot'), 120); setTimeout(() => A.play('boom'), 520); }, info: () => '<h2>Geräusche</h2><p><b>Aufnahmen:</b> Schüsse, Einschläge, Explosionen und Menü-Klicks kommen aus aufgenommenen Geräuschen.<br><b>Klassisch:</b> die bisherigen, selbst erzeugten Klänge.</p><p class="muted">Beim Umschalten hört ihr zum Vergleich einen Schuss und eine Explosion.</p>' },
+      { icon: '🔊', label: 'Geräusche', val: () => A.recOn ? 'Gemischt' : 'Klassisch', change: () => { A.setRec(!A.recOn); setTimeout(() => A.play('clang'), 120); setTimeout(() => A.play('crate'), 520); }, info: () => '<h2>Geräusche</h2><p><b>Aufnahmen:</b> Schüsse, Einschläge, Explosionen und Menü-Klicks kommen aus aufgenommenen Geräuschen.<br><b>Klassisch:</b> die bisherigen, selbst erzeugten Klänge.</p><p class="muted">Beim Umschalten hört ihr zum Vergleich einen Schuss und eine Explosion.</p>' },
       { icon: '📳', label: 'Vibration', val: () => ['Aus', 'Sanft', 'Normal', 'Stark'][S.rumble], change: (d) => { S.rumble = (S.rumble + (d < 0 ? 3 : 1)) % 4; localStorage.setItem('bp_rumble', S.rumble); S.players.forEach((p, k) => rumble(k, 0.5, 0.8, 220)); }, info: () => '<h2>Vibration</h2><p>Der Controller rumpelt bei Schüssen, Treffern, Explosionen, beim Fahren und in besonderen Story-Momenten.</p><p class="muted">Klappt am PC und Mac in Chrome oder Edge. Das iPad kann im Browser leider nicht vibrieren.</p>' },
       { icon: '🗣️', label: 'Brabbel-Stimmen', val: () => onOff(S.voice), change: () => { S.voice = !S.voice; localStorage.setItem('bp_voice', S.voice ? '1' : '0'); }, info: () => '<h2>Brabbel-Stimmen</h2><p>Figuren und Erzähler brabbeln in ihrer eigenen Fantasiesprache, der Text steht dazu im Bild.</p>' },
       { icon: '🎨', label: 'Farbe Spieler 1', hide: () => inGame, val: () => `<i class="swd" style="background:${pc(0)}"></i>${esc(colorName(pc(0)))}`, change: (d) => cycleColor(0, d) },
@@ -259,7 +259,7 @@
     const c = cv.getContext('2d');
     if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) {
       if (!Cut3D.wald && !cv.dataset.again) { cv.dataset.again = '1'; Cut3D.ready().then((ok) => { if (ok && cv.isConnected) drawInfoArt(cv); }); } // Wald-Modelle noch unterwegs: danach neu zeichnen
-      try { const s = Cut3D.still('intro', 42.2, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); }
+      try { const s = Cut3D.still('intro', 39.6, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); }
     }
     try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
@@ -425,7 +425,7 @@
   function endCut() {
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
     A.ambient(false);
-    if (S.cutWhich === 'intro') startRoom(0);
+    if (S.cutWhich === 'intro') { fade(true, 0); startRoom(0); setTimeout(() => fade(false, 800), 60); } // die Szene endet im Schwarz, der erste Raum blendet auf
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
