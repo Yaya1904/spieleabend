@@ -841,8 +841,9 @@
     if (which === 'intro') {
       if (every(8.8, 10.4, 0.3) || every(10.4, 12.7, 0.16) || every(12.9, 16.4, 0.6) || every(41.5, 44.0, 0.15)) play('huf'); // Mama geht Beeren holen, Pünktchen hüpft, Mama kommt angerannt
       if (every(12.6, 16.8, 1.3)) play('flatter'); // der Schmetterling
-      if (every(20.0, 24.4, 0.2)) { const q = (t - 20) / 4.4; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
-      baron = t < 20 ? 0 : t < 24.4 ? 0.12 + 0.88 * ramp(20, 23.4) : t < 33.6 ? 0.28 : t < 37.8 ? (0.4 + 0.6 * ramp(33.6, 34.3)) * (1 - ramp(35.4, 37.8)) : 0;
+      if (every(18.8, 20.5, 0.2)) { const q = ramp(18.8, 20.3); rb(0.1 + 0.5 * q, 0.1, 210); } // der Boden bebt: Der Baron rollt heran, noch sieht man ihn nicht
+      // Motor: erst fern im Wald, dann nah; er hält am Waldrand (20,3 s) und tuckert; als die Kamera ihn findet, gibt er einmal drohend Gas
+      baron = t < 17.8 ? 0 : t < 20.3 ? 0.06 + 0.74 * ramp(17.8, 20.2) * ramp(17.8, 20.2) : t < 33.6 ? 0.28 + 0.52 * (1 - ramp(20.3, 21.2)) + 0.3 * Math.max(0, 1 - Math.abs(t - 22.9) / 0.6) : t < 37.8 ? (0.4 + 0.6 * ramp(33.6, 34.3)) * (1 - ramp(35.4, 37.8)) : 0;
       if (at(29.3)) play('clunk'); // er legt das Gewehr an
       if (at(30.9)) { play('schuss'); rb(1, 1, 260); } // der Schuss: ein lauter Knall, der durch den Wald schallt
       if (every(47.6, 49.3, 0.42)) play('huf'); if (at(49.7)) play('klage'); if (at(50.3)) play('ablegen'); if (at(52.3)) play('seufz'); // Mama tritt heran, klagt leise und legt sich zu Pünktchen

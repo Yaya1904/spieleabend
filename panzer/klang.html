@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217p';
+  var V = '20261217q';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -55,7 +55,10 @@
   <a href="host.html">← zum Spiel</a>
 </header>
 <main>
-  <p class="lead">Jede Zeile ist ein Platz im Spiel. Der grüne Knopf spielt, was jetzt im Spiel läuft (deine Auswahl vom 17.12.). Daneben stehen neue, echte Aufnahmen zum Vergleich. Rechts legst du fest, was im Spiel laufen soll: „Jetzt“ lässt es, wie es ist, „Neu 1“ bis „Neu 5“ nimmt die Aufnahme. Die Auswahl gilt sofort auf diesem Gerät. Mit „Auswahl kopieren“ schickst du sie Claude, dann wird sie für alle fest eingebaut.</p>
+  <p class="lead">Jede Zeile ist ein Platz im Spiel. Der grüne Knopf spielt, was jetzt im Spiel läuft (deine Auswahl vom 17.12., 22:09 Uhr). Daneben stehen neue, echte Aufnahmen zum Vergleich. Rechts legst du fest, was im Spiel laufen soll: „Jetzt“ lässt es, wie es ist, „Neu 1“ bis „Neu 5“ nimmt die Aufnahme. Die Auswahl gilt sofort auf diesem Gerät. Mit „Auswahl kopieren“ schickst du sie Claude, dann wird sie für alle fest eingebaut.</p>
+  <h2>Neu: Nachhall und Mausfreunde-Musik</h2>
+  <p class="lead">Alles, was knallt (Explosionen, Raketen, Mörser, Boss-Kanone), hallt jetzt im Freien nach: zwei, drei Echos vom Waldrand, nach etwa zwei Sekunden ist es verklungen. Zum Vergleichen kannst du den Nachhall hier aus- und einschalten und unten dieselben Klänge noch einmal anhören.</p>
+  <div class="rest"><button id="tail"></button> <button id="hvgo">▶ Mausfreunde-Musik (7 Sekunden)</button> <button id="hvlong">▶ lang (14 Sekunden)</button> <button id="hvstop">■ Stopp</button></div>
   <h2>Schussklänge je Waffe und Panzer</h2>
   <p class="lead">Jede Waffe hat mehrere eigene Varianten. Mit ▶ hörst du sie, mit den Nummern rechts legst du fest, welche im Spiel läuft.</p>
   <div id="guns"></div>
@@ -66,9 +69,9 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217p"></script>
-<script src="sfx.js?v=20261217p"></script>
-<script src="audio.js?v=20261217p"></script>
+<script src="samples.js?v=20261217q"></script>
+<script src="sfx.js?v=20261217q"></script>
+<script src="audio.js?v=20261217q"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
@@ -89,7 +92,7 @@
       list.forEach((i) => { const b = el('button', i === d.def ? 'now' : '', '▶ ' + label(i)); b.onclick = () => A.gunAs(k, i); play.append(b); });
       row.append(play);
       const pick = el('div', 'row pick');
-      list.forEach((i, n) => { const b = el('button', cur === i ? 'on' : '', i === d.def ? 'Jetzt' : 'Neu ' + n); b.title = d.names[i]; b.onclick = () => { A.setGunPick(k, i); A.gunAs(k, i); draw(); }; pick.append(b); });
+      list.forEach((i, n) => { const b = el('button', cur === i ? 'on' : '', i === d.def ? 'Jetzt' : (/^Neu \d+/.exec(d.names[i]) || ['Neu ' + n])[0]); b.title = d.names[i]; b.onclick = () => { A.setGunPick(k, i); A.gunAs(k, i); draw(); }; pick.append(b); });
       row.append(pick); gb.append(row);
     }
     const box = $('slots'); box.textContent = '';
@@ -111,6 +114,10 @@
     A.fxNames.filter((n) => !SFX[n]).sort().forEach((n) => { const b = el('button', '', '▶ ' + n); b.onclick = () => A.playAs(n, 'syn'); rest.append(b); });
   }
   $('go').onclick = () => { A.init(); A.sfxReady().then(() => { $('gate').remove(); draw(); }); };
+  const tailBtn = () => { $('tail').textContent = 'Nachhall im Freien: ' + (A.tail ? 'AN' : 'AUS'); $('tail').classList.toggle('on', A.tail); };
+  $('tail').onclick = () => { A.setTail(!A.tail); tailBtn(); say(A.tail ? 'Nachhall an.' : 'Nachhall aus (nur auf diesem Gerät).'); }; tailBtn();
+  let hvT = 0; const hvPlay = (secs) => { clearTimeout(hvT); A.play('ultimate'); A.heaven(true); setTimeout(() => A.play('ultgo'), 1500); hvT = setTimeout(() => A.heaven(false), secs * 1000); };
+  $('hvgo').onclick = () => hvPlay(7); $('hvlong').onclick = () => hvPlay(14); $('hvstop').onclick = () => { clearTimeout(hvT); A.heaven(false); };
   $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); Object.keys(A.gunPick).forEach((k) => A.setGunPick(k, null)); draw(); say('Alles wieder wie im Spiel.'); };
   $('notes').value = localStorage.getItem('bp_klang_notes') || '';
   $('notes').oninput = () => localStorage.setItem('bp_klang_notes', $('notes').value);
