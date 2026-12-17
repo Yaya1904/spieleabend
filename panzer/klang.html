@@ -39,7 +39,7 @@
   <h1>Klang-Studio</h1>
   <span id="out"></span>
   <button id="copy">Auswahl kopieren</button>
-  <button id="reset">Alles auf Automatisch</button>
+  <button id="reset">Alles wie im Spiel</button>
   <a href="host.html">← zum Spiel</a>
 </header>
 <main>
@@ -51,19 +51,19 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217b"></script>
-<script src="sfx.js?v=20261217b"></script>
-<script src="audio.js?v=20261217b"></script>
+<script src="samples.js?v=20261217c"></script>
+<script src="sfx.js?v=20261217c"></script>
+<script src="audio.js?v=20261217c"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
-  const MODES = [['', 'Automatisch'], ['syn', 'Bisher'], ['rec', 'Aufnahme'], ['both', 'Beides']];
+  const MODES = [['', 'Wie im Spiel'], ['syn', 'Bisher'], ['rec', 'Aufnahme'], ['both', 'Beides']];
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   function draw() {
     const box = $('slots'); box.textContent = '';
     for (const k in SFX) {
       const d = SFX[k], row = el('div', 'slot');
-      const nm = el('div', 'nm'); nm.append(el('b', '', d.de || k), el('small', '', k + ' · automatisch: ' + (d.also ? 'beides' : 'Aufnahme'))); row.append(nm);
+      const nm = el('div', 'nm'); nm.append(el('b', '', d.de || k), el('small', '', k + ' · im Spiel: ' + (d.use === 'both' ? 'beides' : d.use === 'rec' ? 'Aufnahme' + (d.pick ? ' ' + (d.f.indexOf(d.pick[0]) + 1) : '') : 'bisher'))); row.append(nm);
       const play = el('div', 'row');
       const b1 = el('button', '', '▶ Bisher'); b1.onclick = () => A.playAs(k, 'syn'); play.append(b1);
       d.f.forEach((f, i) => { const b = el('button', '', '▶ Aufnahme' + (d.f.length > 1 ? ' ' + (i + 1) : '')); b.onclick = () => A.playAs(k, 'rec', f); play.append(b); });
@@ -77,7 +77,7 @@
     A.fxNames.filter((n) => !SFX[n]).sort().forEach((n) => { const b = el('button', '', '▶ ' + n); b.onclick = () => A.playAs(n, 'syn'); rest.append(b); });
   }
   $('go').onclick = () => { A.init(); A.sfxReady().then(() => { $('gate').remove(); draw(); }); };
-  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); draw(); say('Alles wieder auf Automatisch.'); };
+  $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); draw(); say('Alles wieder wie im Spiel.'); };
   $('notes').value = localStorage.getItem('bp_klang_notes') || '';
   $('notes').oninput = () => localStorage.setItem('bp_klang_notes', $('notes').value);
   function say(t) { $('out').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { $('out').textContent = ''; }, 4000); }

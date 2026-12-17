@@ -510,7 +510,9 @@ window.TankAudio = (() => {
   }
   function playSfx(name, variant) { // true = Aufnahme gespielt
     const d = SFX[name]; if (!d || !d.f) return false;
-    const ok = d.f.filter((n) => sbuf[n]); if (!ok.length) return false;
+    const ok = ((!variant && d.pick) || d.f).filter((n) => sbuf[n]); if (!ok.length) return false;
+    if (!variant && d.at && ctx.currentTime - d.at < 0.05) return true; // derselbe Klang nicht mehrfach im selben Augenblick: sonst wird es laut und matschig
+    d.at = ctx.currentTime;
     let nm = ok[Math.floor(Math.random() * ok.length)];
     if (ok.length > 1 && nm === d.last) nm = ok[(ok.indexOf(nm) + 1) % ok.length]; // nie zweimal dieselbe Variante
     if (variant && sbuf[variant]) nm = variant;
@@ -528,9 +530,10 @@ window.TankAudio = (() => {
   try { sfxPick = JSON.parse(localStorage.getItem('bp_sfxpick') || '{}') || {}; } catch (e) { sfxPick = {}; }
   function playSyn(name) { if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); }
   function playMode(name, mode, variant) {
+    if (mode === 'auto') mode = (SFX[name] && SFX[name].use) || 'syn'; // im Spiel gilt die feste Auswahl aus sfx.js
     if (mode === 'syn' || !SFX[name]) { playSyn(name); return; }
     const got = playSfx(name, variant);
-    if (!got || mode === 'both' || (mode === 'auto' && SFX[name].also)) playSyn(name);
+    if (!got || mode === 'both') playSyn(name);
   }
   function makeReverb() { // kleiner Saal: generierte Impulsantwort
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);

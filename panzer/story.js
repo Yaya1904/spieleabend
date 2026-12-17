@@ -573,23 +573,25 @@
 
   // ---------- Zwischensequenzen (eigene Figuren: Rehkitz Pünktchen, Mama Reh, Baron Krawall) ----------
   const TAU = Math.PI * 2;
-  const INTRO = [
+  const INTRO = [ // Zeiten passend zu den Einstellungen in cut3d.js (INTRO_SHOTS)
     { t: 0, d: 7, cap: 'Im Zauberwald lebt das kleine Rehkitz Pünktchen mit seiner Mama.' },
     { t: 7, d: 5.5, say: 'mama', cap: '„Ich hole uns schnell ein paar Beeren. Bleib schön hier, Pünktchen!“' },
-    { t: 12.5, d: 4, cap: 'Pünktchen spielt mit einem Schmetterling …' },
-    { t: 16.5, d: 5, cap: 'Hinter einem Pilz sitzen Krümel und Flocke, zwei kleine Mäuse, und schauen zu.' },
-    { t: 21.5, d: 3.5, cap: 'Doch plötzlich bebt der Boden …' },
-    { t: 25, d: 4.5, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
-    { t: 29.5, d: 3, cap: '' },
-    { t: 32.5, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
-    { t: 36, d: 5, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
-    { t: 41, d: 5.5, cap: 'Krümel und Flocke haben alles gesehen. Das lassen sie nicht zu!' },
-    { t: 46.5, d: 7, cap: 'Schnell zu ihren Blechpanzern: Klappe auf und rein!' },
-    { t: 53.5, d: 6.5, cap: 'Die Verfolgung beginnt!' },
+    { t: 12.5, d: 4.5, cap: 'Pünktchen spielt mit einem Schmetterling …' },
+    { t: 17, d: 3, cap: '… und der landet mitten auf ihrer Nase.' },
+    { t: 20, d: 4.6, cap: 'Doch plötzlich bebt der Boden …' },
+    { t: 24.6, d: 4.9, say: 'baron', cap: '„Hahaha! Ein Reh! Perfekt zum Zielüben!“' },
+    { t: 29.5, d: 3.5, cap: '' },
+    { t: 33, d: 3.5, say: 'baron', cap: '„HAHAHA! Baron Krawall trifft immer!“' },
+    { t: 36.5, d: 5, cap: 'Hinter den Felsen haben zwei kleine Mäuse alles gesehen: Krümel und Flocke.' },
+    { t: 41.5, d: 6, cap: 'Pünktchen ist verletzt! Mama Reh ist ganz traurig.' },
+    { t: 47.5, d: 4.5, cap: 'Das lassen Krümel und Flocke nicht zu!' },
+    { t: 52, d: 5.5, cap: 'Schnell zu ihren Blechpanzern: Klappe auf und rein!' },
+    { t: 57.5, d: 6.5, cap: 'Die Verfolgung beginnt!' },
   ];
-  // Das Intro wurde ruhiger geschnitten: neue Zeit -> alte Choreografie-Zeit (für Figuren und die 2D-Ersatzfassung)
-  const INTRO_MAP = [[0, 7, 0, 5], [7, 12.5, 5, 9.5], [12.5, 16.5, 9.5, 11.7], [16.5, 21.5, 11.7, 13], [21.5, 25, 13, 16], [25, 29.5, 16, 20], [29.5, 32.5, 20, 22.5], [32.5, 36, 22.5, 26], [36, 41, 26, 30.5], [41, 46.5, 30.5, 35], [46.5, 60, 35, 42.5]];
-  function introOld(t) { for (const [a, b, c, d] of INTRO_MAP) if (t < b) return c + (Math.max(t, a) - a) / (b - a) * (d - c); return 42.5 + (t - 60); }
+  // Nur für die gezeichnete 2D-Ersatzfassung (ohne WebGL): neue Zeit -> Zeit der ursprünglichen Choreografie.
+  // Dort tauchen die Mäuse erst nach Mamas Rückkehr auf, deshalb springt die Zuordnung einmal zurück.
+  const INTRO_MAP = [[0, 7, 0, 5], [7, 12.5, 5, 9.5], [12.5, 20, 9.5, 13], [20, 24.6, 13, 16], [24.6, 29.5, 16, 20], [29.5, 30.9, 20, 20.6], [30.9, 33, 20.6, 22.5], [33, 36.5, 22.5, 26], [36.5, 41.5, 30.5, 32], [41.5, 47.5, 26, 30.5], [47.5, 52, 32, 35], [52, 64, 35, 42.5]];
+  function introOld(t) { for (const [a, b, c, d] of INTRO_MAP) if (t < b) return c + (Math.max(t, a) - a) / (b - a) * (d - c); return 42.5 + (t - 64); }
   const OUTRO = [
     { t: 0, d: 4.5, say: 'baron', cap: '„Mein schöner Panzer! Mamaaa!“' },
     { t: 4.5, d: 5, cap: 'Baron Krawall sitzt im Matsch – und wird nie wieder auf Rehe schießen.' },
@@ -832,12 +834,14 @@
   function cutSound(which, v, t, dt, play, rumble) {
     const at = (x) => t >= x && t - dt < x, every = (a, b, step) => t > a && t < b && Math.floor(t / step) !== Math.floor((t - dt) / step), rb = rumble || (() => {});
     if (which === 'intro') {
-      if (at(21.5)) play('summon'); if (at(30.22)) { play('shot'); rb(0.9, 0.9, 200); } if (at(30.58)) { play('mboom'); rb(1, 1, 600); }
-      if (every(21.5, 25.6, 0.2)) { const q = (t - 21.5) / 4.1; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
-      if (at(48.5) || at(49.0)) rb(0.1, 0.4, 70); if (at(49.6) || at(50.1)) rb(0.35, 0.2, 110); if (at(52.4)) rb(0.1, 0.5, 900); if (at(53.4)) rb(0.5, 0.4, 500);
-      if (every(46.6, 48.7, 0.11)) play('patter'); // Mäusefüßchen
-      if (at(48.5) || at(49.0)) play('clunk'); if (at(49.0) || at(49.5) || at(49.85) || at(50.35)) play('squeak');
-      if (at(52.4)) play('drillon'); if (at(53.4)) play('respawn');
+      if (at(20.0)) play('summon');
+      if (every(20.0, 24.4, 0.2)) { const q = (t - 20) / 4.4; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
+      if (at(29.3)) play('clunk'); // er legt das Gewehr an
+      if (at(30.9)) { play('mg'); play('bounce'); rb(0.9, 0.9, 220); } if (at(31.05)) play('poof'); // Schuss
+      if (at(36.7) || at(37.4) || at(47.7) || at(48.15)) play('squeak'); // die Mäuse tauchen auf, springen auf die Felsen
+      if (every(52.0, 53.95, 0.11)) play('patter'); // Mäusefüßchen
+      if (at(53.7) || at(54.15)) { play('clunk'); rb(0.1, 0.4, 70); } if (at(54.2) || at(54.65) || at(55.0) || at(55.45)) play('squeak');
+      if (at(54.8) || at(55.25)) rb(0.35, 0.2, 110); if (at(56.6)) { play('drillon'); rb(0.1, 0.5, 900); } if (at(57.7)) { play('respawn'); rb(0.5, 0.4, 500); }
     } else if (which === 'cliff') {
       if (at(0.2)) play('summon'); if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210);
       if (at(6.2)) { rb(0.6, 0.5, 400); play(v === 'nacht' ? 'hoot' : v === 'sumpf' ? 'croak' : v === 'burg' ? 'thunder' : v === 'berg' ? 'avwarn' : 'splash'); }
@@ -845,5 +849,5 @@
       if (at(16)) play('won'); if (at(22)) play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); }
     }
   }
-  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 60, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 10.2, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 64, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();
