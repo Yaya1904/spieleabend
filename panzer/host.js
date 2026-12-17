@@ -125,7 +125,7 @@
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
     ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
-    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'R3 (rechten Stick drücken), wenn die 🐭-Leiste voll ist – dann zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
+    ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 + R3 (beide Sticks gleichzeitig drücken), wenn die 🐭-Leiste voll ist – dann zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
   ];
   const TIPS = [
@@ -448,7 +448,7 @@
     { h: 'So steuert ihr euren Panzer', art: () => PAD_SVG, wide: true, text: () => `<div class="gd-keys">
         <div>${gk('ls')}<b>Fahren</b><small>linker Stick</small></div><div>${gk('rs')}<b>Zielen</b><small>rechter Stick, der Turm folgt</small></div>
         <div>${gk('r2')}<b>Schießen</b><small>halten = Dauerfeuer, Schüsse prallen einmal ab</small></div><div>${gk('opt')}<b>Pause</b><small>dort steht alles noch einmal</small></div>
-        <div>${gk('tr')}<b>Fähigkeit</b><small>${S.players.length === 1 ? '△ EMP-Granate, ○ Bohrer (ab Raum 3)' : 'EMP-Granate oder Bohrer (ab Raum 3)'}</small></div><div>${gk('rs')}<b>Mausfreunde</b><small>rechten Stick drücken, wenn die 🐭-Leiste voll ist</small></div>
+        <div>${gk('tr')}<b>Fähigkeit</b><small>${S.players.length === 1 ? '△ EMP-Granate, ○ Bohrer (ab Raum 3)' : 'EMP-Granate oder Bohrer (ab Raum 3)'}</small></div><div>${gk('ls')}${gk('rs')}<b>Mausfreunde</b><small>beide Sticks gleichzeitig drücken, wenn die 🐭-Leiste voll ist</small></div>
       </div><div class="gd-keys buy"><div>${gk('l1')}<b>Rakete</b><small>2 Sekunden halten</small></div><div>${gk('l2')}<b>Mine</b><small>legen</small></div><div>${gk('sq')}<b>Schild</b><small>4 Sekunden sicher</small></div></div>
       <p class="gd-note">Die untere Reihe gibt es erst, wenn ihr sie in der Werkstatt gekauft habt.</p>` },
     { h: 'Ihr seid ein Team', art: () => `<div class="gd-team">${mouseFace(0, 108)}<div class="gd-hearts">${hearts(storyLives(), storyLives())}<small>eure gemeinsamen Herzen</small></div>${mouseFace(1, 108)}</div>`,
@@ -460,7 +460,7 @@
     { h: 'Was die Mäuse können', art: () => `<div class="gd-abil"><div style="--pc:${pc(0)}">${mouseFace(0, 84)}<b>${esc(ST.MICE[0].name)}</b><span>⚡ EMP-Granate</span><small>${gk('tr')} werfen: betäubt Gegner und schaltet Strom-Schalter</small></div><div style="--pc:${pc(1)}">${mouseFace(1, 84)}<b>${esc(ST.MICE[1].name)}</b><span>🔩 Bohrer</span><small>${S.players.length === 1 ? gk('o') : gk('tr')} halten: bohrt Felsbrocken aus dem Weg</small></div></div>`,
       text: () => `<p class="gd-p">Beides bekommt ihr <b>nach Raum 2</b> geschenkt. ${S.players.length === 1 ? 'Wer allein spielt, hat beide Fähigkeiten: △ EMP-Granate, ○ Bohrer.' : 'Manche Räume schafft ihr nur zusammen: Einer schaltet den Strom, der andere bohrt den Weg frei.'}</p><p class="gd-note">Über jedem Raum steht ein Tipp, was dort zu tun ist. Neue Gegner werden vor dem Start kurz vorgestellt.</p>` },
     { h: 'Mausfreunde: Hilfe in der Not', art: () => `<div class="gd-ult"><div class="gd-bar"><span>🐭</span><i></i></div><div class="gd-lane">${Array.from({ length: 9 }, (_, k) => MOUSE_SVG(['#cfc7cc', '#dcb48e', '#f2e6da', '#8d8791'][k % 4], -(k * 0.07))).join('')}</div></div>`,
-      text: () => `<div class="gd-steps">${step(1, 'Jeder Abschuss füllt die <b>🐭-Leiste</b> oben in der Mitte.')}${step(2, 'Ist sie voll: <b>rechten Stick drücken</b>. Das Spiel hält kurz an, und ihr zielt die breite Bahn.')}${step(3, 'Dann stürmen eure Freunde los. Kleine Panzer in der Bahn <b>verpuffen</b>, Bosse verlieren <b>die Hälfte</b> ihrer Leben.')}</div><p class="gd-note">Das war alles. Nachlesen könnt ihr es jederzeit: ${gk('opt')} Pause, dann „So geht's“. Viel Glück – für Pünktchen!</p>` },
+      text: () => `<div class="gd-steps">${step(1, 'Jeder Abschuss füllt die <b>🐭-Leiste</b> oben in der Mitte.')}${step(2, 'Ist sie voll: <b>beide Sticks gleichzeitig drücken</b>. Das Spiel hält kurz an, und ihr zielt die breite Bahn.')}${step(3, 'Dann stürmen eure Freunde los. Kleine Panzer in der Bahn <b>verpuffen</b>, Bosse verlieren <b>die Hälfte</b> ihrer Leben.')}</div><p class="gd-note">Das war alles. Nachlesen könnt ihr es jederzeit: ${gk('opt')} Pause, dann „So geht's“. Viel Glück – für Pünktchen!</p>` },
   ];
   function renderGuide() {
     const g = S.guide, el = $('guide'); if (!g) { el.classList.add('hidden'); return; }
@@ -907,7 +907,7 @@
     $('hEnemies').innerHTML = (goal ? `<span class="hgoal">${goal}</span>` : '') + enemies;
     $('hLives').innerHTML = hearts(S.lives, story ? storyLives() : maxLives());
     const ul = $('hUlt'), uv = story && game && !game.mice ? Math.round(game.ult || 0) : -1;
-    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
+    ul.className = 'ult' + (uv >= 100 ? ' full' : ''); ul.innerHTML = uv < 0 ? '' : uv >= 100 ? '🐭 Mausfreunde bereit! <b>L3 + R3</b>' : `🐭 <span class="ub"><i style="width:${uv}%"></i></span>`;
     [0, 1].forEach((i) => {
       const el = $('side' + i), p = S.players[i];
       if (!p) { el.innerHTML = ''; el.classList.add('empty'); return; }
@@ -1387,7 +1387,7 @@
         st.held = fireBtn;
         if (game.ultRun && game.ultRun.hold > 0) continue; // Mausfreunde-Pause: nur zielen
         if (down(6)) game.layMine(i);
-        if ((down(10) || down(11)) && game.ultimate(i)) continue;
+        if (btn(10) && btn(11) && (down(10) || down(11)) && game.ultimate(i)) continue; // nur beide Sticks zusammen (L3 allein ist für den Boost reserviert)
         if (down(2)) game.activateGuard(i);
         if (down(4)) game.chargeMissile(i, true);
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);
