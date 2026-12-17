@@ -832,41 +832,54 @@
   }
   // Geräusche und Controller-Rumpeln zu den Zwischensequenzen – ein Zeitplan für Spiel und Szenen-Studio.
   // t = Szenenzeit nach diesem Schritt, dt = Länge des Schritts; play(name) spielt einen Klang, rumble(stark, schwach, ms) ist optional.
-  function cutSound(which, v, t, dt, play, rumble) {
+  // Ton und Rumpeln zu den Szenen. play(name) = einzelner Klang, loop(name, stärke) = Dauergeräusch (Motoren), jedes Bild neu gesetzt.
+  function cutSound(which, v, t, dt, play, rumble, loop) {
     const at = (x) => t >= x && t - dt < x, every = (a, b, step) => t > a && t < b && Math.floor(t / step) !== Math.floor((t - dt) / step), rb = rumble || (() => {});
+    const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+    let baron = 0, mice = 0; // Motor des Barons (schwerer Diesel) und der Mäusepanzer
     if (which === 'intro') {
-      if (at(20.0)) play('summon');
+      if (every(8.8, 12.7, 0.3) || every(12.9, 16.4, 0.6) || every(41.5, 44.0, 0.17)) play('huf'); // Mama geht Beeren holen, Pünktchen hüpft, Mama kommt angerannt
+      if (every(12.6, 16.8, 1.3)) play('flatter'); // der Schmetterling
       if (every(20.0, 24.4, 0.2)) { const q = (t - 20) / 4.4; rb(0.15 + 0.45 * q, 0.1, 210); } // der Boden bebt, der Baron rollt heran
+      baron = t < 20 ? 0 : t < 24.4 ? 0.12 + 0.88 * ramp(20, 23.4) : t < 33.6 ? 0.28 : t < 37.8 ? (0.4 + 0.6 * ramp(33.6, 34.3)) * (1 - ramp(35.4, 37.8)) : 0;
       if (at(29.3)) play('clunk'); // er legt das Gewehr an
       if (at(30.9)) { play('mg'); play('bounce'); rb(0.9, 0.9, 220); } if (at(31.05)) play('poof'); // Schuss
       if (at(36.7) || at(37.4) || at(47.7) || at(48.15)) play('squeak'); // die Mäuse tauchen auf, springen auf die Felsen
       if (every(52.0, 53.95, 0.11)) play('patter'); // Mäusefüßchen
       if (at(53.7) || at(54.15)) { play('clunk'); rb(0.1, 0.4, 70); } if (at(54.2) || at(54.65) || at(55.0) || at(55.45)) play('squeak');
-      if (at(54.8) || at(55.25)) rb(0.35, 0.2, 110); if (at(56.6)) { play('drillon'); rb(0.1, 0.5, 900); } if (at(57.7)) { play('respawn'); rb(0.5, 0.4, 500); }
+      if (at(54.8) || at(55.25)) rb(0.35, 0.2, 110); if (at(56.6)) rb(0.1, 0.5, 900); if (at(57.7)) rb(0.5, 0.4, 500);
+      mice = t < 56.5 ? 0 : 0.3 + 0.7 * ramp(57.5, 58.4); // Motoren an, dann Vollgas
     } else if (which === 'cliff') { // jede Zwischenszene hat ihren eigenen Ort und ihre eigene Handlung (cut3d-orte.js)
-      if (at(0.2)) play('summon'); if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210); // der Baron rollt heran
+      if (every(0, 3.4, 0.2)) rb(0.3, 0.1, 210); // der Baron rollt heran
+      baron = t < 3.5 ? 1 - 0.7 * ramp(2.9, 3.5) : 0.28; mice = t < 11.4 ? 0 : t < 12.5 ? 1 : 0.25;
       if (v === 'berg') {
-        if (at(6.3)) play('avwarn'); if (every(6.7, 8.9, 0.45)) { play('snowpuff'); rb(0.2, 0.3, 120); }
-        if (at(9.0)) { play('rockbreak'); rb(1, 0.8, 900); } if (at(9.4)) play('rev'); if (every(9.2, 11.2, 0.3)) { play('snowpuff'); rb(0.6, 0.4, 250); }
-        if (at(12.0) || at(12.4)) { play('squeak'); rb(0.3, 0.5, 120); } if (at(14.15)) play('snowpuff');
+        if (at(6.3) || at(7.3) || at(8.2) || at(8.75)) play('knirsch'); if (every(6.6, 8.9, 0.5)) { play('rutsch'); rb(0.2, 0.3, 120); }
+        if (at(8.95)) { play('lawine'); rb(1, 0.8, 900); } if (every(9.2, 11.6, 0.3)) rb(0.6, 0.4, 250);
+        if (t > 9.3) baron = (0.5 + 0.5 * ramp(9.3, 9.8)) * (1 - ramp(10.4, 11.5));
+        if (at(12.0) || at(12.4)) { play('squeak'); rb(0.3, 0.5, 120); } if (at(14.15)) play('plumps');
       } else if (v === 'sumpf') {
-        if (at(1.0) || at(13.4)) play('pumpdown'); if (at(6.5) || at(7.1) || at(12.4)) play('splash');
-        if (at(9.25)) { play('croak'); rb(0.8, 0.6, 350); } if (at(9.9)) play('rev'); if (every(9.9, 11.5, 0.2)) rb(0.4, 0.2, 210); if (at(10.6)) play('splash'); if (at(13.8)) play('squeak');
+        if (every(0.4, 15, 1.9)) play('stampf'); if (at(6.5) || at(7.2) || at(12.3)) play('blasen');
+        if (at(8.5) || at(10.6)) play('platsch'); if (at(9.25)) { play('quak'); rb(0.8, 0.6, 350); } if (every(9.9, 11.5, 0.2)) rb(0.4, 0.2, 210);
+        if (t > 9.8) baron = (0.5 + 0.5 * ramp(9.8, 10.2)) * (1 - ramp(10.7, 11.6)); if (at(13.8)) play('squeak');
       } else if (v === 'nacht') {
-        if (at(0.9) || at(1.85) || at(2.8) || at(6.4) || at(8.9)) play('lantern');
-        if (at(7.0)) play('hoot'); if (at(9.3)) { play('hoot'); rb(0.5, 0.5, 300); } if (at(10.7)) play('rev'); if (at(11.2)) rb(0.8, 0.4, 250);
-        if (at(11.8)) play('switchon'); if (at(13.0)) play('spotted'); if (at(13.6)) play('squeak');
+        if (at(0.9) || at(1.85) || at(2.8) || at(6.4) || at(8.9)) play('lichtaus');
+        if (at(7.0)) play('uhu'); if (at(9.3)) { play('schwinge'); rb(0.5, 0.5, 300); } if (at(10.2)) play('schwinge'); if (at(11.2)) rb(0.8, 0.4, 250);
+        if (t > 10.6) baron = (0.5 + 0.5 * ramp(10.6, 11.0)) * (1 - ramp(11.2, 12.2));
+        if (at(11.8)) play('switchon'); if (at(13.1) || at(13.5)) play('flatter'); if (at(13.6)) play('squeak'); if (at(14.2)) play('uhu');
       } else if (v === 'fluss') {
-        if (at(5.5)) play('ring'); if (at(7.3)) { play('clunk'); rb(0.5, 0.3, 200); } if (at(8.4)) play('hiss');
-        if (every(8.6, 11.5, 0.45)) play('splash'); if (at(12.3)) { play('squeak'); rb(0.4, 0.5, 150); } if (at(14.1)) play('squeak');
+        if (at(5.5)) play('dampf'); if (t > 6.3) baron = 0.75 * (1 - ramp(8.0, 8.5)); if (at(7.3)) { play('rumms'); rb(0.5, 0.3, 200); }
+        if (at(8.5)) play('glocke'); if (at(9.0)) play('horn'); if (every(8.7, 12.6, 0.4)) play('schaufel');
+        mice = t < 10.9 ? 0 : t < 12.4 ? 1 : 0.25; if (at(12.3)) { play('squeak'); rb(0.4, 0.5, 150); } if (at(14.1)) play('squeak');
       } else {
-        if (at(1.45) || at(12.95)) { play('thunder'); rb(0.5, 0.3, 350); }
-        if (at(8.05)) play('gate'); if (at(8.35)) { play('clang'); play('thunder'); rb(1, 0.8, 400); }
-        if (every(9.2, 11.3, 0.24)) play('casing'); if (at(11.3)) { play('clunk'); rb(0.5, 0.5, 200); } if (at(12.3)) play('squeak');
+        if (at(1.4) || at(8.5) || at(13.0)) { play('donner'); rb(0.5, 0.3, 350); }
+        if (t > 6.3) baron = (0.5 + 0.5 * ramp(6.3, 6.8)) * (1 - ramp(7.9, 8.4));
+        if (at(8.0)) play('fallgitter'); if (at(8.36)) rb(1, 0.8, 400);
+        if (every(9.2, 11.3, 0.22)) play('kette'); if (at(9.3) || at(10.4)) play('knarz'); if (at(11.3)) { play('rumms'); rb(0.5, 0.5, 200); } if (at(12.3)) play('squeak');
       }
     } else {
       if (at(16)) play('won'); if (at(22)) play('victory'); if (at(23.5) || at(25.5) || at(27.5)) { play('firework'); rb(0.3, 0.6, 180); }
     }
+    if (loop) { loop('baron', baron); loop('mice', mice); }
   }
   window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 64, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

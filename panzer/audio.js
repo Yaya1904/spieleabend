@@ -28,6 +28,7 @@ window.TankAudio = (() => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
     probe = ctx.createAnalyser(); probe.fftSize = 256; probeBuf = new Float32Array(probe.fftSize); comp.connect(probe);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
+    scBus = null; for (const n in LOOPS) delete LOOPS[n]; if (sc) { clearInterval(sc.timer); sc = null; }
     musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
     // Hall für Musik und Jingles
     try {
@@ -422,6 +423,154 @@ window.TankAudio = (() => {
     extra() { [76, 79, 84, 88, 91].forEach((m, i) => tone(n(m), 0.2, { type: 'triangle', vol: 0.16, at: i * 0.07 })); },
   };
 
+  // ---------- Szenentöne: eigene Klänge aus mehreren Schichten, weich einsetzend, mit etwas Raum ----------
+  // (statt der kurzen Spiel-Piepser: Eine Lawine soll rollen und nicht knallen.)
+  let scBus = null;
+  function sceneBus() {
+    if (scBus) return scBus;
+    scBus = ctx.createGain(); scBus.gain.value = 1; scBus.connect(sfxBus);
+    try { if (rev) { const send = ctx.createGain(); send.gain.value = 0.3; scBus.connect(send); send.connect(rev); } } catch (e) {}
+    return scBus;
+  }
+  function bedBuf() { if (!bedNoise) { bedNoise = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 7), ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = bedNoise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } } return bedNoise; }
+  function toBus(node, pan) { const b = sceneBus(); if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(b); } else node.connect(b); }
+  // Hüllkurve: weich an (a), halten (hold), ausklingen (rel)
+  let sg = 1; // Abgleich je Klang (gemessen, siehe SG unten)
+  function shape(g, t0, a, hold, rel, vol) { vol *= sg; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + a); g.gain.setValueAtTime(vol, t0 + a + hold); g.gain.setTargetAtTime(0.0001, t0 + a + hold, Math.max(0.01, rel / 4)); }
+  function wobble(node, t0, dur, tr) { // tr: [Hz, Tiefe 0..1, Form]
+    const tg = ctx.createGain(); tg.gain.value = 1 - tr[1] / 2; const l = ctx.createOscillator(), lg = ctx.createGain(); l.type = tr[2] || 'sine'; l.frequency.value = tr[0]; lg.gain.value = tr[1] / 2; l.connect(lg); lg.connect(tg.gain); l.start(t0); l.stop(t0 + dur + 0.4); node.connect(tg); return tg;
+  }
+  // Rauschen: at = Beginn in s; o: type, f, to, q, a, hold, rel, vol, trem, pan
+  function nz(at, o) {
+    const t0 = ctx.currentTime + at, hold = o.hold || 0, dur = o.a + hold + o.rel;
+    const src = ctx.createBufferSource(); src.buffer = bedBuf(); src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = o.type || 'lowpass'; f.frequency.setValueAtTime(o.f, t0); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t0 + dur); f.Q.value = o.q || 0.7;
+    const g = ctx.createGain(); shape(g, t0, o.a, hold, o.rel, o.vol);
+    src.connect(f); (o.trem ? wobble(f, t0, dur, o.trem) : f).connect(g); toBus(g, o.pan); src.start(t0, Math.random() * 6); src.stop(t0 + dur + 0.4);
+  }
+  // Ton: o: type, f, to, a, hold, rel, vol, lp (Tiefpass), trem, vib [Hz, Hub in Hz], pan
+  function os(at, o) {
+    const t0 = ctx.currentTime + at, hold = o.hold || 0, dur = o.a + hold + o.rel;
+    const osc = ctx.createOscillator(); osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t0); if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t0 + dur);
+    if (o.vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(osc.frequency); l.start(t0); l.stop(t0 + dur + 0.4); }
+    let last = osc; if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; osc.connect(f); last = f; }
+    if (o.trem) last = wobble(last, t0, dur, o.trem);
+    const g = ctx.createGain(); shape(g, t0, o.a, hold, o.rel, o.vol); last.connect(g); toBus(g, o.pan); osc.start(t0); osc.stop(t0 + dur + 0.4);
+  }
+  // Stimme eines Tiers: Sägezahn durch zwei Mundräume (Formanten), dazu Flattern
+  function animal(at, o) {
+    const t0 = ctx.currentTime + at, hold = o.hold || 0, dur = o.a + hold + o.rel;
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(o.f, t0); osc.frequency.exponentialRampToValueAtTime(o.to || o.f, t0 + dur);
+    if (o.vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(osc.frequency); l.start(t0); l.stop(t0 + dur + 0.4); }
+    const src = o.trem ? wobble(osc, t0, dur, o.trem) : osc, mix = ctx.createGain(); mix.gain.value = 1;
+    (o.form || [[500, 5, 1], [1200, 6, 0.6]]).forEach(([fq, q, v]) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fq; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = v; src.connect(b); b.connect(bg); bg.connect(mix); });
+    const g = ctx.createGain(); shape(g, t0, o.a, hold, o.rel, o.vol); mix.connect(g); toBus(g, o.pan); osc.start(t0); osc.stop(t0 + dur + 0.4);
+  }
+  const blubb = (at, f, vol, pan) => os(at, { f, to: f * 2.1, a: 0.008, rel: 0.09, vol, pan });
+  const R = (a, b) => a + Math.random() * (b - a);
+  Object.assign(fx, {
+    // Wechte knirscht: gepresster Schnee, der nachgibt
+    knirsch() { nz(0, { type: 'bandpass', f: 430, to: 330, q: 5, a: 0.05, hold: 0.22, rel: 0.3, vol: 0.5, trem: [R(26, 34), 0.9, 'sawtooth'] }); nz(0.04, { type: 'bandpass', f: 1500, q: 3, a: 0.04, hold: 0.1, rel: 0.2, vol: 0.06, trem: [47, 0.9, 'square'] }); os(0, { type: 'triangle', f: 92, to: 76, a: 0.04, hold: 0.2, rel: 0.25, vol: 0.14 }); },
+    // Schnee rieselt und rutscht
+    rutsch() { nz(0, { type: 'highpass', f: 1700, a: 0.14, hold: 0.1, rel: 0.45, vol: 0.05, pan: R(-0.4, 0.4) }); nz(0.02, { type: 'lowpass', f: 420, a: 0.12, hold: 0.05, rel: 0.4, vol: 0.2 }); },
+    // Lawine: tiefes, anschwellendes Rollen mit polternden Brocken – kein Knall
+    lawine() {
+      nz(0, { type: 'lowpass', f: 260, to: 105, q: 0.6, a: 0.7, hold: 1.3, rel: 1.9, vol: 0.95, trem: [6.5, 0.35] });
+      nz(0.1, { type: 'bandpass', f: 540, to: 300, q: 0.8, a: 0.9, hold: 0.9, rel: 1.6, vol: 0.3, trem: [11, 0.5] });
+      nz(0.2, { type: 'highpass', f: 2600, a: 0.9, hold: 0.9, rel: 1.7, vol: 0.04 });
+      os(0, { f: 47, to: 33, a: 0.5, hold: 1.4, rel: 1.7, vol: 0.5 });
+      for (let i = 0; i < 16; i++) { const at = 0.25 + Math.pow(Math.random(), 0.8) * 2.6, p = R(-0.6, 0.6); os(at, { f: R(70, 125), to: 44, a: 0.014, rel: 0.2, vol: R(0.12, 0.26), pan: p }); nz(at, { type: 'lowpass', f: R(380, 620), a: 0.012, rel: 0.14, vol: 0.14, pan: p }); }
+    },
+    // ein Schneeklumpen landet weich
+    plumps() { os(0, { f: 112, to: 54, a: 0.014, rel: 0.17, vol: 0.34 }); nz(0, { type: 'lowpass', f: 720, to: 240, a: 0.014, rel: 0.2, vol: 0.3 }); nz(0.02, { type: 'highpass', f: 3000, a: 0.03, rel: 0.28, vol: 0.035 }); },
+    // Blasen steigen auf
+    blasen() { for (let i = 0; i < 8; i++) blubb(R(0, 0.9), R(170, 430), R(0.06, 0.13), R(-0.5, 0.5)); },
+    // etwas Großes taucht auf oder ab
+    platsch() {
+      nz(0, { type: 'bandpass', f: 1900, to: 520, q: 0.7, a: 0.016, hold: 0.05, rel: 0.5, vol: 0.36 }); nz(0, { type: 'lowpass', f: 300, a: 0.02, rel: 0.32, vol: 0.4 });
+      nz(0.08, { type: 'highpass', f: 4000, a: 0.06, hold: 0.1, rel: 0.7, vol: 0.05 }); os(0, { f: 95, to: 50, a: 0.012, rel: 0.2, vol: 0.25 });
+      for (let i = 0; i < 7; i++) blubb(R(0.25, 1.0), R(600, 1500), R(0.02, 0.045), R(-0.7, 0.7));
+    },
+    // die Riesenkröte: zwei tiefe, schnarrende Silben
+    quak() {
+      const fm = [[360, 5, 1], [920, 6, 0.7], [1900, 5, 0.18]];
+      animal(0, { f: 82, to: 70, a: 0.03, hold: 0.16, rel: 0.12, vol: 0.55, trem: [23, 0.95, 'sawtooth'], form: fm });
+      animal(0.34, { f: 78, to: 58, a: 0.04, hold: 0.36, rel: 0.25, vol: 0.62, trem: [21, 0.95, 'sawtooth'], form: fm });
+      nz(0.34, { type: 'lowpass', f: 320, a: 0.05, hold: 0.3, rel: 0.25, vol: 0.12 });
+    },
+    // die Eule: hu – huuu, hauchig
+    uhu() {
+      [[0, 372, 352, 0.06, 0.13, 0.16], [0.44, 352, 304, 0.08, 0.36, 0.4]].forEach(([at, f, to, a, hold, rel]) => {
+        os(at, { f, to, a, hold, rel, vol: 0.3, vib: [5.5, 3] }); os(at, { type: 'triangle', f: f * 2, to: to * 2, a, hold, rel, vol: 0.035 });
+        nz(at, { type: 'bandpass', f, to, q: 9, a, hold, rel, vol: 0.2 });
+      });
+    },
+    // die Eule stößt herab: Rauschen der Schwingen
+    schwinge() { nz(0, { type: 'bandpass', f: 260, to: 1100, q: 1.1, a: 0.4, hold: 0.05, rel: 0.5, vol: 0.3 }); [0.1, 0.42, 0.74].forEach((at) => nz(at, { type: 'lowpass', f: 520, a: 0.05, rel: 0.13, vol: 0.26 })); },
+    // eine Laterne verlischt
+    lichtaus() { nz(0, { type: 'highpass', f: 2200, a: 0.012, rel: 0.15, vol: 0.1 }); os(0, { f: 880, to: 300, a: 0.006, rel: 0.11, vol: 0.045 }); },
+    // Schiffsglocke, zwei Schläge
+    glocke() { [0, 0.42].forEach((at) => [[1, 0.2, 1.3], [2.76, 0.1, 0.8], [5.4, 0.05, 0.45], [8.93, 0.025, 0.25]].forEach(([k, v, r]) => os(at, { f: 560 * k, a: 0.004, rel: r, vol: v }))); },
+    // Schiffshorn: tief und breit
+    horn() { [[146.8, 0.17], [148.1, 0.15], [220.3, 0.09], [293.7, 0.04]].forEach(([f, v]) => os(0, { type: 'sawtooth', f, a: 0.14, hold: 0.9, rel: 0.5, vol: v, lp: 900 })); nz(0, { type: 'bandpass', f: 600, q: 1, a: 0.1, hold: 0.9, rel: 0.5, vol: 0.03 }); },
+    // Dampf zischt ab
+    dampf() { nz(0, { type: 'highpass', f: 2800, a: 0.05, hold: 0.5, rel: 1.0, vol: 0.1 }); nz(0, { type: 'bandpass', f: 1300, to: 900, q: 0.6, a: 0.05, hold: 0.4, rel: 0.8, vol: 0.09 }); },
+    // Schaufelrad schlägt ins Wasser
+    schaufel() { nz(0, { type: 'bandpass', f: 820, to: 420, q: 0.8, a: 0.02, rel: 0.17, vol: 0.15, pan: R(-0.2, 0.2) }); nz(0, { type: 'lowpass', f: 250, a: 0.02, rel: 0.15, vol: 0.15 }); blubb(R(0.05, 0.14), R(500, 900), 0.03, R(-0.3, 0.3)); },
+    // etwas Schweres setzt auf Holz auf
+    rumms() { os(0, { f: 72, to: 42, a: 0.012, rel: 0.36, vol: 0.5 }); nz(0, { type: 'lowpass', f: 520, to: 200, a: 0.012, rel: 0.26, vol: 0.3 }); os(0.01, { type: 'triangle', f: 180, to: 120, a: 0.008, rel: 0.12, vol: 0.08 }); },
+    // Donner: kurzes Reißen, dann langes Grollen, das wegrollt
+    donner() {
+      nz(0, { type: 'lowpass', f: 2600, to: 320, a: 0.02, hold: 0.05, rel: 0.5, vol: 0.3 });
+      nz(0.05, { type: 'lowpass', f: 150, q: 0.5, a: 0.15, hold: 0.8, rel: 2.4, vol: 0.9, trem: [5.2, 0.6] });
+      nz(0.2, { type: 'bandpass', f: 330, to: 200, q: 0.8, a: 0.3, hold: 0.5, rel: 1.7, vol: 0.24, trem: [8.7, 0.7] });
+      os(0.05, { f: 43, to: 30, a: 0.2, hold: 0.6, rel: 1.9, vol: 0.4 });
+    },
+    // Fallgitter: Kette rasselt, dann schlägt das Eisen auf
+    fallgitter() {
+      for (let i = 0; i < 11; i++) { const at = 0.34 * (1 - Math.pow(1 - i / 11, 1.7)); os(at, { f: R(1900, 3300), a: 0.002, rel: 0.05, vol: 0.05 }); nz(at, { type: 'bandpass', f: R(3200, 4600), q: 3, a: 0.002, rel: 0.04, vol: 0.07 }); }
+      os(0.36, { f: 64, to: 40, a: 0.008, rel: 0.5, vol: 0.6 }); nz(0.36, { type: 'lowpass', f: 950, to: 200, a: 0.008, rel: 0.36, vol: 0.42 });
+      [233, 377, 610, 987].forEach((f, i) => os(0.36, { f, a: 0.004, rel: 1.2 - i * 0.2, vol: 0.06 }));
+    },
+    // ein Kettenglied der Zugbrücke
+    kette() { os(0, { f: R(2000, 2300), a: 0.002, rel: 0.07, vol: 0.035 }); os(0, { f: R(2700, 3000), a: 0.002, rel: 0.05, vol: 0.025 }); nz(0, { type: 'bandpass', f: 2600, q: 4, a: 0.002, rel: 0.05, vol: 0.05 }); },
+    // Holz ächzt
+    knarz() { os(0, { type: 'sawtooth', f: R(80, 92), to: R(104, 118), a: 0.08, hold: 0.25, rel: 0.2, vol: 0.12, lp: 700, trem: [R(20, 26), 0.85, 'sawtooth'] }); nz(0, { type: 'bandpass', f: 640, q: 4, a: 0.08, hold: 0.2, rel: 0.2, vol: 0.05, trem: [24, 0.9, 'sawtooth'] }); },
+    // eine Pumpe stampft im Nebel
+    stampf() { os(0, { f: 62, to: 44, a: 0.02, rel: 0.32, vol: 0.2, pan: R(-0.5, 0.5) }); nz(0.05, { type: 'bandpass', f: 900, q: 1, a: 0.06, rel: 0.3, vol: 0.035 }); },
+    // Huf auf Waldboden
+    huf() { os(0, { f: R(150, 175), to: 88, a: 0.004, rel: 0.055, vol: 0.09 }); nz(0, { type: 'lowpass', f: 900, a: 0.004, rel: 0.045, vol: 0.06 }); nz(0.01, { type: 'highpass', f: 3500, a: 0.01, rel: 0.06, vol: 0.012 }); },
+    // Flügelschlag eines Schmetterlings oder Vogels, ganz leise
+    flatter() { [0, 0.09, 0.18].forEach((at) => nz(at, { type: 'bandpass', f: 1400, q: 1.2, a: 0.02, rel: 0.05, vol: 0.03 })); },
+  });
+  // Lautstärke-Abgleich der Szenentöne nach Messung: Ereignisse deutlich, aber nie lauter als ein Schuss
+  const SG = { lawine: 0.5, donner: 0.75, uhu: 0.55, fallgitter: 0.75, horn: 0.85, rutsch: 1.6, quak: 1.6, blasen: 1.5, schwinge: 2, schaufel: 1.8, kette: 1.8, knarz: 1.3, flatter: 4 };
+  Object.keys(SG).forEach((n) => { const f = fx[n]; fx[n] = () => { sg = SG[n]; try { f(); } finally { sg = 1; } }; });
+  // Dauergeräusche mit Regler: schwerer Diesel des Barons, kleine Motoren der Mäuse, Bohrer.
+  // level 0..1 = wie stark (Gas); wird jedes Bild neu gesetzt und gleitet weich.
+  const LOOPS = {};
+  function loop(name, level) {
+    if (!ctx) return; level = isFinite(level) ? Math.max(0, Math.min(1.2, level)) : 0;
+    let L = LOOPS[name];
+    if (!L) {
+      if (level <= 0) return;
+      const t0 = ctx.currentTime, out = ctx.createGain(); out.gain.value = 0; out.connect(sceneBus());
+      const nsrc = (type, f, q, vol, am, amForm) => { const s = ctx.createBufferSource(); s.buffer = bedBuf(); s.loop = true; const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ctx.createGain(); g.gain.value = vol; s.connect(b); let last = b, l = null; if (am) { const tg = ctx.createGain(); tg.gain.value = 0.5; l = ctx.createOscillator(); l.type = amForm || 'square'; l.frequency.value = am; const lg = ctx.createGain(); lg.gain.value = 0.5; l.connect(lg); lg.connect(tg.gain); l.start(t0); b.connect(tg); last = tg; } last.connect(g); g.connect(out); s.start(t0, Math.random() * 5); return { l, am0: am }; };
+      const osrc = (type, f, lp, vol, am) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = lp; const g = ctx.createGain(); g.gain.value = vol; o.connect(b); let last = b, l = null; if (am) { const tg = ctx.createGain(); tg.gain.value = 0.6; l = ctx.createOscillator(); l.type = 'sawtooth'; l.frequency.value = am; const lg = ctx.createGain(); lg.gain.value = 0.4; l.connect(lg); lg.connect(tg.gain); l.start(t0); b.connect(tg); last = tg; } last.connect(g); g.connect(out); o.start(t0); return { o, f0: f, l, am0: am }; };
+      if (name === 'baron') L = { out, vol: 0.19, parts: [osrc('sawtooth', 41, 230, 0.55, 9), osrc('square', 20.5, 120, 0.4, 0), nsrc('lowpass', 95, 0.5, 0.9, 0), nsrc('bandpass', 1500, 1.2, 0.16, 12.5), nsrc('bandpass', 420, 1.4, 0.2, 9)] };
+      else if (name === 'foes') L = { out, vol: 0.15, parts: [osrc('sawtooth', 47, 250, 0.55, 10.5), osrc('square', 23.5, 130, 0.35, 0), nsrc('lowpass', 100, 0.5, 0.8, 0), nsrc('bandpass', 1650, 1.2, 0.18, 14), nsrc('bandpass', 460, 1.4, 0.2, 10.5)] };
+      else if (name === 'mice') L = { out, vol: 0.16, parts: [osrc('sawtooth', 96, 520, 0.5, 17), nsrc('bandpass', 2300, 1.4, 0.12, 21), nsrc('bandpass', 520, 1.4, 0.3, 15)] };
+      else if (name === 'bohrer') L = { out, vol: 0.26, parts: [osrc('sawtooth', 236, 1500, 0.4, 58), osrc('sawtooth', 241, 1500, 0.3, 0), osrc('sine', 1850, 4000, 0.035, 0), nsrc('bandpass', 2900, 2, 0.16, 58, 'sawtooth'), nsrc('highpass', 5000, 0.5, 0.03, 0)] };
+      else return;
+      LOOPS[name] = L;
+    }
+    const t = ctx.currentTime, k = 0.8 + 0.35 * Math.min(1, level);
+    L.out.gain.setTargetAtTime(L.vol * Math.min(1.2, level), t, 0.12);
+    L.parts.forEach((p) => { if (p.o) p.o.frequency.setTargetAtTime(p.f0 * k, t, 0.15); if (p.l) p.l.frequency.setTargetAtTime(p.am0 * k, t, 0.15); }); // mehr Gas = höhere Drehzahl
+  }
+  function loopsOff() { for (const n in LOOPS) { try { LOOPS[n].out.gain.setTargetAtTime(0, ctx.currentTime, 0.1); } catch (e) {} } }
+
+
   // ---------- Musik: eigene Marsch-Stücke mit Trommel und Flöte ----------
   // Melodie: [Midi-Note (0 = Pause), Länge in 16teln]; 8 Takte à 16 Schritte. Bass: Grundton pro Takt.
   const SONGS = {
@@ -788,8 +937,8 @@ window.TankAudio = (() => {
   const VOICES = {
     kruemel: { f: 640, sp: 0.35, type: 'triangle', vol: 0.16, glide: 1.12, len: 0.075 },
     flocke: { f: 500, sp: 0.3, type: 'square', vol: 0.07, glide: 0.92, len: 0.07 },
-    kitz: { f: 860, sp: 0.4, type: 'sine', vol: 0.18, glide: 1.2, len: 0.08 },
-    mama: { f: 370, sp: 0.25, type: 'triangle', vol: 0.17, glide: 1.03, len: 0.09 },
+    kitz: { f: 640, sp: 0.4, type: 'sine', vol: 0.5, glide: 1.2, len: 0.07, deer: true },
+    mama: { f: 410, sp: 0.25, type: 'triangle', vol: 0.55, glide: 1.03, len: 0.13, deer: true },
     baron: { f: 135, sp: 0.3, type: 'sawtooth', vol: 0.09, glide: 0.85, len: 0.095 },
     fuchs: { f: 210, sp: 0.4, type: 'sawtooth', vol: 0.07, glide: 1.15, len: 0.08 },
     robo: { f: 180, sp: 0.1, type: 'square', vol: 0.05, glide: 1, len: 0.06 },
@@ -802,6 +951,8 @@ window.TankAudio = (() => {
   const FORMANT = { a: [800, 1200], e: [500, 1900], i: [320, 2400], o: [500, 900], u: [350, 800], 'ä': [650, 1700], 'ö': [450, 1500], 'ü': [320, 1800], y: [320, 2000] };
   function blip(voice, ch, k) {
     if (!ctx) return; const V = VOICES[voice]; if (!V) return;
+    // Rehe brabbeln nicht: ein weiches, kurzes Blöken alle paar Buchstaben (nasaler Mundraum, leichtes Zittern)
+    if (V.deer) { if ((k || 0) % 10) return; const f = V.f * (0.94 + Math.random() * 0.12); animal(0, { f, to: f * 0.84, a: 0.035, hold: V.len, rel: 0.12, vol: V.vol, vib: [9, f * 0.035], form: [[760, 4, 1], [1500, 5, 0.55], [2700, 4, 0.12]] }); return; }
     ch = (ch || 'a').toLowerCase();
     const code = ch.charCodeAt(0) || 97, vow = FORMANT[ch] || FORMANT['aeiou'[code % 5]];
     const t0 = ctx.currentTime, f = V.f * (1 + ((code * 37 + (k || 0) * 13) % 100) / 100 * V.sp - V.sp / 2);
@@ -914,6 +1065,8 @@ window.TankAudio = (() => {
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on, quick) { try { if (!ctx) init(); ambient(on, quick); } catch (e) {} },
     scene(kind) { try { if (!ctx) init(); scene(kind || null); } catch (e) { console.warn(e); } },
+    loop(name, level) { try { if (!ctx) return; loop(name, level); } catch (e) { console.warn(e); } },
+    loopsOff() { try { if (ctx) loopsOff(); } catch (e) {} },
     play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
     playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },

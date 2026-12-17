@@ -158,9 +158,10 @@
     fx.dust = Array.from({ length: 46 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,250,220,.9)', 'rgba(255,250,220,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 })); s.scale.setScalar(0.028); s.userData = { x: (rd() - 0.5) * 9, y: 0.25 + rd() * 2.5, z: (rd() - 0.5) * 6, p: rd() * 6 }; scene.add(s); return s; });
     // Schmetterling mit gemusterten Flügeln
     const wt = canvasTex(64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.fillStyle = '#ffb02e'; g.beginPath(); g.ellipse(34, 22, 26, 18, -0.3, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(26, 46, 18, 14, 0.4, 0, 6.3); g.fill(); g.strokeStyle = '#3a2410'; g.lineWidth = 3; g.beginPath(); g.ellipse(34, 22, 25, 17, -0.3, 0, 6.3); g.stroke(); g.beginPath(); g.ellipse(26, 46, 17, 13, 0.4, 0, 6.3); g.stroke(); g.fillStyle = '#fff'; for (const [x, y] of [[50, 14], [44, 28], [34, 52]]) { g.beginPath(); g.arc(x, y, 3, 0, 6.3); g.fill(); } });
-    const bf = new T.Group(); bf.scale.setScalar(1.5); scene.add(bf); mesh(SPH_LO, mat(0x2a1c12), bf, 0, 0, 0, 0.03, 0.007, 0.007).castShadow = false;
+    const bfo = new T.Group(); bfo.scale.setScalar(1.5); scene.add(bfo); const bf = new T.Group(); bfo.add(bf);
+    mesh(SPH_LO, mat(0x2a1c12), bf, 0, 0, 0, 0.03, 0.007, 0.007).castShadow = false;
     fx.wings = [-1, 1].map((k) => { const w = new T.Group(); bf.add(w); const m = mesh(new T.PlaneGeometry(0.1, 0.1), new T.MeshStandardMaterial({ map: wt, transparent: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.7, emissive: 0x553300, emissiveIntensity: 0.4 }), w, 0.005, 0, 0.05 * k); m.rotation.x = -Math.PI / 2 * k; m.scale.y = k; return w; });
-    fx.bf = bf;
+    fx.bf = bfo;
     // Beerenzweig, den Mama im Maul trägt
     const tw = fx.twig = new T.Group(); scene.add(tw);
     const wood = mat(0x5a3d22, 0.9), leaf = new T.MeshStandardMaterial({ color: 0x4f9a35, roughness: 0.7, side: T.DoubleSide }), berry = shiny(0x7a1f8a);

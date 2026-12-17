@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217f';
+  var V = '20261217g';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -98,16 +98,16 @@
   <div id="bar"><div id="tl"><div class="track"></div><div class="fill"></div><div class="head"></div></div></div>
 </main>
 <script src="../vendor/three.min.js?v=r187b"></script>
-<script src="story.js?v=20261217f"></script>
-<script src="cut3d-base.js?v=20261217f"></script>
-<script src="cut3d-figs.js?v=20261217f"></script>
-<script src="cut3d-tanks.js?v=20261217f"></script>
-<script src="cut3d-set.js?v=20261217f"></script>
-<script src="cut3d-orte.js?v=20261217f"></script>
-<script src="cut3d.js?v=20261217f"></script>
-<script src="samples.js?v=20261217f"></script>
-<script src="sfx.js?v=20261217f"></script>
-<script src="audio.js?v=20261217f"></script>
+<script src="story.js?v=20261217g"></script>
+<script src="cut3d-base.js?v=20261217g"></script>
+<script src="cut3d-figs.js?v=20261217g"></script>
+<script src="cut3d-tanks.js?v=20261217g"></script>
+<script src="cut3d-set.js?v=20261217g"></script>
+<script src="cut3d-orte.js?v=20261217g"></script>
+<script src="cut3d.js?v=20261217g"></script>
+<script src="samples.js?v=20261217g"></script>
+<script src="sfx.js?v=20261217g"></script>
+<script src="audio.js?v=20261217g"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id), ST = window.TANK_STORY, C3 = window.Cut3D;
@@ -148,13 +148,13 @@
   function sound(step, dt) {
     if (!S.sound || !A) return;
     try {
-      ST.cutSound(S.which, S.v, S.t, step, (n) => A.play(n));
+      ST.cutSound(S.which, S.v, S.t, step, (n) => A.play(n), null, (n, l) => A.loop(n, l));
       const list = beats(), k = list.indexOf(ST.beatAt(list, S.t));
       if (k !== S.beat) { S.beat = k; const b = list[k]; S.bab = b.cap && b.cap !== 'ENDE' ? { text: b.cap.replace(/[„“]/g, ''), voice: b.say || 'erzaehler', n: 0, t: 0 } : null; }
       if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
     } catch (e) { console.error(e); }
   }
-  function bed() { if (!A) return; try { if (S.playing && S.sound) { A.init(); A.scene(S.which === 'cliff' ? S.v : 'wald'); } else if (A.state !== 'none') A.scene(null); } catch (e) {} }
+  function bed() { if (!A) return; try { if (S.playing && S.sound) { A.init(); A.scene(S.which === 'cliff' ? S.v : 'wald'); } else if (A.state !== 'none') { A.scene(null); A.loopsOff(); } } catch (e) {} }
   $('scene').addEventListener('change', () => bed());
   function setSnd(on) { S.sound = on; localStorage.setItem('bp_studio_snd', on ? '1' : '0'); $('snd').textContent = on ? '🔊 Ton an' : '🔇 Ton aus'; $('snd').classList.toggle('on', on); bed(); }
   $('snd').onclick = () => setSnd(!S.sound);

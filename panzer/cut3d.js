@@ -44,6 +44,9 @@
     world.grass = C3.makeGrass(forest, false); world.grassFar = C3.makeGrass(forest, true);
     world.flowers = C3.makeFlowers(forest);
     world.fx = C3.makeFx(scene);
+    // Abgas des Barons: dicke schwarze Wolken aus beiden Rohren (er verpestet den Wald)
+    { const maps = [1, 2, 3, 4].map((i) => C3.tex('rauch' + i + '.webp', { srgb: true }));
+      world.soot = Array.from({ length: 28 }, (_, i) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: maps[i % 4], color: 0x17141a, transparent: true, depthWrite: false, opacity: 0, rotation: i * 1.7 })); sp.userData.r = i * 1.7; sp.scale.setScalar(0.01); sp.renderOrder = 3; scene.add(sp); return sp; }); }
     const cc = new T.Color();
     // Bäume (bis die Modelle geladen sind: einfache Platzhalter). Der Waldweg bleibt frei.
     const bark = mat(0x5a3d26, 0.95), nearTrees = [], trees = [], stones = [];
@@ -276,7 +279,7 @@
   function hideFx() {
     const fx = world.fx;
     fx.flash.visible = false; fx.flashL.intensity = 0; fx.tracer.visible = false; fx.twig.visible = false; fx.bf.visible = false;
-    fx.puffs.forEach((p) => { p.material.opacity = 0; }); fx.tears.forEach((s) => { s.visible = false; }); fx.birds.forEach((b) => { b.visible = false; }); fx.dust.forEach((d) => { d.visible = true; });
+    fx.puffs.forEach((p) => { p.material.opacity = 0; }); world.soot.forEach((p) => { p.material.opacity = 0; }); fx.tears.forEach((s) => { s.visible = false; }); fx.birds.forEach((b) => { b.visible = false; }); fx.dust.forEach((d) => { d.visible = true; });
     world.mud.visible = false; world.kitz.band.visible = false;
     world.hosp.visible = world.bed.visible = false; world.hearts.forEach((h) => { h.visible = false; }); world.confetti.visible = false; world.party.forEach((l) => { l.intensity = 0; });
     world.nearTrees.forEach((tr) => { tr.visible = true; });
@@ -298,7 +301,16 @@
   // Abgaswolken aus den Rohren des Baron-Panzers und Staub hinter den Ketten
   function bossSmoke(t, mov, idle, dust) { // dust: Farbe des Staubs hinter den Ketten (false = keiner)
     const b = world.btank; b.root.updateMatrixWorld(true);
-    b.pipes.forEach((p, j) => { wq.set(p[0], p[1], p[2]); b.body.localToWorld(wq); for (let i = 0; i < 4; i++) { const k = ((t * (mov ? 1.5 : 0.7) + i / 4 + j * 0.13) % 1); puff(j * 4 + i, wq.x - k * (mov ? 1.3 : 0.15), wq.y, wq.z + Math.sin(i * 2.3 + j) * 0.08 * k, k, mov ? 0.75 : 0.5, mov ? 0.55 : idle ? 0.3 : 0, 0x4a4650); } });
+    const ha = -b.root.rotation.y, hx = Math.cos(ha), hz = Math.sin(ha), N = world.soot.length / 2, vis = b.root.visible && (mov || idle);
+    b.pipes.forEach((p, j) => {
+      wq.set(p[0], p[1], p[2]); b.body.localToWorld(wq);
+      for (let i = 0; i < N; i++) {
+        const sp = world.soot[j * N + i], k = ((t * (mov ? 0.6 : 0.34) + i / N + j * 0.037) % 1), w = Math.sin(i * 2.3 + j * 1.7), back = (mov ? 4.2 : 0.5) * k, side = w * 0.4 * k;
+        sp.position.set(wq.x - hx * back - hz * side, wq.y + 0.06 + k * (mov ? 2.3 : 2.6) + Math.sin(i * 1.3) * 0.15 * k, wq.z - hz * back + hx * side);
+        sp.scale.setScalar((mov ? 0.5 : 0.34) + k * (mov ? 3.3 : 2.0)); sp.material.rotation = sp.userData.r + k * 1.4 * (i % 2 ? 1 : -1);
+        sp.material.opacity = vis ? Math.sin(Math.min(1, k * 8) * Math.PI / 2) * Math.pow(1 - k, 1.2) * (mov ? 0.96 : 0.7) : 0;
+      }
+    });
     if (mov) for (let i = 0; i < 8; i++) { const k = ((t * 1.2 + i / 8) % 1), a = -b.root.rotation.y; puff(8 + i, b.root.position.x - Math.cos(a) * (2.0 + k * 1.6) - Math.sin(a) * Math.sin(i * 3) * 0.9, b.root.position.y + 0.12, b.root.position.z - Math.sin(a) * (2.0 + k * 1.6) + Math.cos(a) * Math.sin(i * 3) * 0.9, k, 1.0, dust === false ? 0 : 0.42, dust == null ? 0xcbb894 : dust); }
   }
 
@@ -349,7 +361,8 @@
     if (u < 12.5) { const a = u * 1.3; bf.position.set(1.7 + Math.cos(a) * 0.5, 0.55 + Math.sin(u * 3) * 0.1, 0.9 + Math.sin(a * 1.3) * 0.35); bf.rotation.y = -a - Math.PI / 2; }
     else if (u < 17) { const a = ang + 0.75, k = sm(seg(u, 16.2, 17)); bf.position.set(cx + Math.cos(a) * 0.62, 0.5 + Math.sin(u * 3) * 0.1, cz + Math.sin(a) * 0.45); bf.rotation.y = -a - Math.PI / 2; kitz.head.getWorldPosition(wp); bf.position.lerp(wq.set(wp.x, wp.y + 0.1, wp.z), k * 0.9); }
     else { kitz.head.updateWorldMatrix(true, false); wp.set(0.3 * kitz.s * 1.25, 0.0, 0); kitz.head.localToWorld(wp); const away = Math.max(0, u - 20.15); bf.position.set(wp.x + away * 1.5, wp.y + 0.012 + away * (1.2 + away * 0.4), wp.z + away * 0.6); bf.rotation.y = -ka + Math.PI + away; flap = away ? 30 : 5; }
-    fx.wings.forEach((w, k) => { w.rotation.x = (k ? 1 : -1) * (0.15 + Math.abs(Math.sin(u * flap)) * (flap < 10 ? 0.5 : 1.15)); });
+    // Flügel schlagen nach OBEN (vorher hingen sie nach unten: Der Falter stand kopf)
+    fx.wings.forEach((w, k) => { w.rotation.x = (k ? -1 : 1) * (0.15 + Math.abs(Math.sin(u * flap)) * (flap < 10 ? 0.5 : 1.15)); });
     // --- Vögel fliegen auf, als der Boden bebt
     if (u > 20.2 && u < 25) fx.birds.forEach((b, i) => { b.visible = true; const k = u - 20.2 - i * 0.07; b.position.set(-9 + i * 0.9 + k * 2.4, 3.2 + Math.max(0, k) * 1.7 + (i % 3) * 0.3, -6.5 + (i % 4) * 0.7 - k * 0.5); b.rotation.y = 0.3; b.children.forEach((w, j) => { if (j) w.rotation.x = (j === 1 ? 1 : -1) * Math.sin(u * 19 + i) * 0.8; }); });
     // --- Baron Krawall: rollt auf dem Waldweg heran, lacht, legt das Gewehr an, schießt, fährt lachend davon
