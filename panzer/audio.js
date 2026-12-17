@@ -18,7 +18,7 @@ window.TankAudio = (() => {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     buildGraph();
-    loadSamples();
+    loadSamples(); loadSfx();
   }
   // Signalweg (Busse, Kompressor, Hall). Kann neu gebaut werden, falls er hängen bleibt.
   let probe = null, probeBuf = null;
@@ -496,6 +496,32 @@ window.TankAudio = (() => {
       .then(() => { loaded = Object.keys(buf).length >= names.length * 0.9; });
     return loadP;
   }
+  // ---------- Aufgenommene Geräusche (CC0-Pakete), siehe sfx.js ----------
+  // Platz -> { f: [Dateien in sounds/sfx/], vol, rate: [min, max], also: true (Synth-Klang zusätzlich), wet: Hall-Anteil }
+  const SFX = window.TANK_SFX || {}, sbuf = {}; let sfxP = null;
+  function loadSfx() {
+    if (sfxP) return sfxP;
+    const names = []; for (const k in SFX) (SFX[k].f || []).forEach((n) => { if (!names.includes(n)) names.push(n); });
+    if (!names.length || !window.fetch) { sfxP = Promise.resolve(); return sfxP; }
+    sfxP = Promise.all(names.map((nm) => fetch(BASE + 'sfx/' + nm + '.mp3')
+      .then((r) => { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); })
+      .then(decode).then((b) => { sbuf[nm] = { b, off: leadIn(b) }; }).catch(() => {})));
+    return sfxP;
+  }
+  function playSfx(name) { // true = Aufnahme gespielt
+    const d = SFX[name]; if (!d || !d.f) return false;
+    const ok = d.f.filter((n) => sbuf[n]); if (!ok.length) return false;
+    let nm = ok[Math.floor(Math.random() * ok.length)];
+    if (ok.length > 1 && nm === d.last) nm = ok[(ok.indexOf(nm) + 1) % ok.length]; // nie zweimal dieselbe Variante
+    d.last = nm;
+    const e = sbuf[nm], src = ctx.createBufferSource(), g = ctx.createGain(), r = d.rate || [0.96, 1.04];
+    src.buffer = e.b; src.playbackRate.value = r[0] + Math.random() * (r[1] - r[0]);
+    g.gain.value = (d.vol == null ? 0.8 : d.vol) * (0.94 + Math.random() * 0.12);
+    src.connect(g); g.connect(sfxBus);
+    if (d.wet && rev) { const w = ctx.createGain(); w.gain.value = d.wet; g.connect(w); w.connect(rev); }
+    src.start(ctx.currentTime, e.off);
+    return true;
+  }
   function makeReverb() { // kleiner Saal: generierte Impulsantwort
     const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
@@ -818,7 +844,7 @@ window.TankAudio = (() => {
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on) { try { if (!ctx) init(); ambient(on); } catch (e) {} },
-    play(name) { try { if (!ctx) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
+    play(name) { try { if (!ctx) return; if (playSfx(name) && !SFX[name].also) return; if (loaded && fxBand[name]) fxBand[name](); else if (fx[name]) fx[name](); } catch (e) {} },
     get ready() { return loaded; },
     testNote(inst, m, at, dur, vol) { if (loaded) note(inst, m, ctx.currentTime + at, dur, vol, jBus); },
     get muted() { return muted; },

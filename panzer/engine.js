@@ -478,7 +478,7 @@
       let ok;
       if (t.heli) { // Bombe: fällt unter den Helikopter und zündet kurz danach
         ok = this.mines.filter((m) => m.owner === t.id).length < (t.mineMax || 2);
-        if (ok) { this.mines.push({ id: this.nid++, x: t.x, y: t.y, owner: t.id, team: t.team, t: 0, trig: 0.75, bomb: true }); this.events.push({ e: 'bomb', x: t.x, y: t.y }); }
+        if (ok) { this.mines.push({ id: this.nid++, x: t.x, y: t.y, owner: t.id, team: t.team, t: 0, trig: 0.75, bomb: true }); this.events.push({ e: 'bomb', x: t.x, y: t.y, p: t.pIdx }); }
       } else ok = this.placeMine(t);
       if (ok) p.stats.mines++;
       return ok;
