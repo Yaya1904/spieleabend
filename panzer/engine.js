@@ -659,6 +659,7 @@
 
     kill(t, by, via) {
       if (!t.alive) return false;
+      if (this.god && t.team === 'p') return false; // Testmodus: Spieler unverwundbar
       if (t.sub) return false; // abgetaucht
       if (t.guardT > 0) return false;
       if (t.shield) { t.shield = false; t.shieldHit = 1; this.events.push({ e: 'shield', x: t.x, y: t.y, p: t.pIdx }); return false; }
