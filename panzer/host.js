@@ -945,6 +945,7 @@
   function puzzleHint() {
     const pz = game.puzzles.find((q) => !q.solved); if (!pz) return '';
     if (pz.kind === 'tones') return pz.demo >= 0 ? '🎵 Gut zuhören …' : `🎵 Klangsteine in der richtigen Reihenfolge abschießen (${pz.pos}/${pz.seq.length})`;
+    if (pz.kind === 'plates' && game.cover && game.plates.some((i) => { const cv = game.cover.get(i); return cv && !cv.gone; })) { const n = game.plates.length, f = game.plates.filter((i) => { const cv = game.cover.get(i); return !cv || cv.gone; }).length; return `🔎 Findet die ${n === 2 ? 'zwei' : n} versteckten Platten (${f}/${n} gefunden)`; }
     if (pz.kind === 'plates') return `🟨 Beide gleichzeitig auf die gelben Platten (${pz.on || 0}/${Math.min(game.plates.length, game.players.filter((p) => p.tank && p.tank.alive).length)})`;
     if (pz.kind === 'switches') return `⚡ Beide Strom-Schalter mit EMP treffen (${game.switches.filter((s) => s.on > 0).length}/${game.switches.length})`;
     if (pz.kind === 'lamps') return `🏮 Alle Laternen anschießen (${game.lanterns.filter((l) => l.lit).length}/${game.lanterns.length})`;
@@ -1230,6 +1231,11 @@
         case 'wrong': A.play('wrong'); toast('🎵 Falsche Reihenfolge – hört noch einmal zu!'); break;
         case 'solved': [0, 140, 280].forEach((d) => setTimeout(() => rumbleAll(0.1, 0.5, 80), d)); A.play('solved'); toast('✨ <b>Rätsel gelöst!</b>', 'perk'); hudDirty = true; break;
         case 'gate': A.play('gate'); rumbleAll(0.35, 0.15, 400); break;
+        case 'uncover': { // Wiese oder Beet wird platt gewalzt; lag eine Platte darunter, gibt es einen Hinweis
+          const now = performance.now(); if (now - (S.crunchAt || 0) > 230) { S.crunchAt = now; A.play('knirsch'); }
+          if (ev.plate) { A.play('switchon'); rumbleAll(0.3, 0.2, 200); toast(`🟨 <b>Eine Platte!</b> Sie lag ${ev.kind === 'gras' ? 'unter der Wiese' : 'im Gemüsebeet'} versteckt.`, 'perk'); hudDirty = true; }
+          break; }
+        case 'coverhint': if (!game.hintSaid) { game.hintSaid = true; A.play('ring'); toast('✨ Da blitzt etwas Gelbes unter dem Grün …', 'perk'); } break;
         case 'door': rumbleAll(0.4, 0.2, 450); A.play('door'); toast('🚪 <b>Die Tür ist offen!</b> Fahrt hindurch.', 'perk'); hudDirty = true; break;
         case 'rockbreak': A.play('rockbreak'); break;
         case 'zap': A.play('zap'); break;

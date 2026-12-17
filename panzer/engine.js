@@ -190,6 +190,9 @@
       this.mode = level.mode || (this.doors.length ? 'exit' : this.goal.size ? 'goal' : 'clear');
       if (level.open) this.openDoors(true);
       // Rätsel: Klangsteine (Reihenfolge nachschießen), Bodenplatten (gleichzeitig besetzen), Strom-Schalter (mit EMP)
+      // Verstecke: hohes Wiesengras oder ein Gemüsebeet verdeckt den Boden, bis ein Panzer darüberfährt
+      this.cover = new Map(); this.coverHintT = 0;
+      for (const cv of level.covers || []) for (let y = cv.y; y < cv.y + cv.h; y++) for (let x = cv.x; x < cv.x + cv.w; x++) if (this.grid[y * W + x] === '.') this.cover.set(y * W + x, { kind: cv.kind, gone: false });
       this.puzzles = [];
       if (this.tones.size && level.seq) this.puzzles.push({ kind: 'tones', seq: String(level.seq).split('').map(Number), pos: 0, demoT: 2.2, demo: -1, idle: 0, solved: false });
       if (this.plates.length) this.puzzles.push({ kind: 'plates', hold: 0, solved: false });
@@ -891,6 +894,7 @@
       if (this.buoys.length) this.updateBuoys(dt);
       if (this.deer) this.updateDeer(dt);
       if (this.secret) this.updateSecret(dt);
+      if (this.cover.size) this.updateCover(dt);
       // Gegner
       for (const t of this.tanks) if (t.alive && t.team === 'e') {
         if (t.stunT > 0) { t.stunT -= dt; t.moving = 0; if (t.T.shade) t.lit = this.litAt(t.x, t.y, true); continue; } // vom EMP betäubt
@@ -1124,6 +1128,22 @@
         if (pz.pos >= pz.seq.length) { pz.solved = true; this.events.push({ e: 'solved', x, y }); this.checkSolved(); }
       } else { pz.pos = 0; pz.demoT = 1.4; this.events.push({ e: 'wrong', x, y }); this.toneFx[this.toneFx.length - 1].ok = false; }
     }
+    // Wer über Wiese oder Beet fährt, walzt es platt: Darunter kommt zum Vorschein, was versteckt war
+    updateCover(dt) {
+      for (const t of this.tanks) {
+        if (!t.alive || flying(t) || t.sub) continue;
+        for (const [ox, oy] of [[0, 0], [0.26, 0.26], [-0.26, 0.26], [0.26, -0.26], [-0.26, -0.26]]) {
+          const x = Math.floor(t.x + ox), y = Math.floor(t.y + oy), i = y * W + x, cv = this.cover.get(i);
+          if (cv && !cv.gone) { cv.gone = true; this.events.push({ e: 'uncover', x: x + 0.5, y: y + 0.5, kind: cv.kind, plate: this.plates.includes(i), byP: t.team === 'p' }); }
+        }
+      }
+      // Sind alle Gegner weg und eine Platte liegt noch versteckt, blitzt es dort ab und zu verräterisch
+      const hidden = this.plates.filter((i) => { const cv = this.cover.get(i); return cv && !cv.gone; });
+      if (hidden.length && !this.tanks.some((t) => t.alive && t.team === 'e')) {
+        this.coverHintT += dt;
+        if (this.coverHintT > 9) { this.coverHintT = 3; for (const i of hidden) this.events.push({ e: 'coverhint', x: (i % W) + 0.5, y: ((i / W) | 0) + 0.5 }); }
+      }
+    }
     checkSolved() {
       if (this.puzzles.every((q) => q.solved) && !this.solvedAll) {
         this.solvedAll = true;
@@ -1295,7 +1315,7 @@
       let best = null, bs = -1;
       for (const [i, d] of dist) {
         const x = i % W, y = (i / W) | 0;
-        if (this.cell(x, y) !== '.' || this.goal.has(i) || this.plates.includes(i)) continue;
+        if (this.cell(x, y) !== '.' || this.goal.has(i) || this.plates.includes(i) || this.cover.has(i)) continue;
         const nearDoor = this.doors.some((di) => Math.abs(di % W - x) + Math.abs(((di / W) | 0) - y) < 3);
         const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => this.solidT(x + dx, y + dy)).length; // Ecken bevorzugen
         const sc = d + walls * 2 - (nearDoor ? 12 : 0) - (this.tanks.some((t) => t.team === 'e' && Math.hypot(t.x - x - 0.5, t.y - y - 0.5) < 1.2) ? 6 : 0);
