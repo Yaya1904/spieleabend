@@ -28,7 +28,7 @@ window.TankAudio = (() => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
     probe = ctx.createAnalyser(); probe.fftSize = 256; probeBuf = new Float32Array(probe.fftSize); comp.connect(probe);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 0.9 : 0; sfxBus.connect(comp);
-    scBus = null; for (const n in LOOPS) delete LOOPS[n]; if (sc) { clearInterval(sc.timer); sc = null; }
+    scoreBus = null; scBus = null; for (const n in LOOPS) delete LOOPS[n]; if (sc) { clearInterval(sc.timer); sc = null; }
     musBus = ctx.createGain(); musBus.gain.value = musicOn ? 0.32 : 0; musBus.connect(comp);
     // Hall für Musik und Jingles
     try {
@@ -1063,6 +1063,135 @@ window.TankAudio = (() => {
     }, 200) };
     amb.lfo = lfo;
   }
+  // ---------- Filmmusik der Szenen (eigene Stücke) ----------
+  // Jede Szene hat eine Partitur: Liste von Einsätzen [Zeit in s, Funktion]. score(name, t) wird jedes Bild mit der Szenenzeit
+  // aufgerufen und setzt alles ein, was gerade fällig ist. Pausiert die Szene, kommt nichts nach; springt sie, setzt die Musik dort neu ein.
+  // Besetzung: Streicherfläche (Synthese), dazu die echten Instrumente der Kapelle (Harfe, Flöte, Klarinette, Horn, Tuba, Pauke …).
+  let scoreBus = null, scoreSt = null;
+  const SCORE_GAIN = 2; // nach Messung: deutlich hörbar, aber unter Stimmen und Geräuschen
+  const SCORES = {};
+  function scoreOut() { if (!scoreBus) { scoreBus = ctx.createGain(); scoreBus.gain.value = 0; scoreBus.connect(musBus); } return scoreBus; }
+  // weiche Streicherfläche: je Ton zwei leicht verstimmte Sägezähne, dunkel gefiltert, langsam ein- und ausschwingend
+  function pad(ms, T, dur, vol, o = {}) {
+    const a = o.a == null ? 0.7 : o.a, rel = o.rel == null ? 1.2 : o.rel, hold = Math.max(a, dur), end = T + hold + rel + 0.1;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.setValueAtTime(o.lp0 || 420, T); lp.frequency.linearRampToValueAtTime(o.lp || 1300, T + a + hold * 0.4);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + a); if (o.swell) g.gain.linearRampToValueAtTime(vol * o.swell, T + hold); else g.gain.setValueAtTime(vol, T + hold); g.gain.linearRampToValueAtTime(0.0001, T + hold + rel);
+    let out = lp;
+    if (o.trem) { const tg = ctx.createGain(); tg.gain.value = 0.62; const l = ctx.createOscillator(), lg = ctx.createGain(); l.type = 'triangle'; l.frequency.value = o.trem; lg.gain.value = 0.38; l.connect(lg); lg.connect(tg.gain); l.start(T); l.stop(end); lp.connect(tg); out = tg; }
+    out.connect(g); g.connect(scoreOut());
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.9; vg.gain.value = o.vib == null ? 6 : o.vib; vib.connect(vg); vib.start(T); vib.stop(end);
+    ms.forEach((m, i) => { for (const det of [-7, 6]) {
+      const osc = ctx.createOscillator(), og = ctx.createGain(); osc.type = 'sawtooth'; osc.frequency.value = n(m); osc.detune.value = det + (i % 2 ? 3 : -2); vg.connect(osc.detune); og.gain.value = 0.5 / Math.sqrt(ms.length); osc.connect(og);
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = (det < 0 ? -0.4 : 0.4) * (i % 2 ? 1 : 0.6); og.connect(p); p.connect(lp); } else og.connect(lp);
+      osc.start(T); osc.stop(end); } });
+  }
+  // ein Ton eines echten Instruments; ohne geladene Samples ersatzweise ein weicher Dreieckston
+  function sNote(inst, m, T, dur, vol, o) {
+    if (loaded) return note(inst, m, T, dur, vol, scoreOut(), o);
+    const osc = ctx.createOscillator(), g = ctx.createGain(); osc.type = 'triangle'; osc.frequency.value = n(m); g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol * 0.35, T + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, T + dur + 0.25); osc.connect(g); g.connect(scoreOut()); osc.start(T); osc.stop(T + dur + 0.3);
+  }
+  function buildScore(name) {
+    const ev = [], add = (t, f) => ev.push([t, f]);
+    const N = (inst, t, m, dur, vol, o) => add(t, (T) => sNote(inst, m, T, dur, vol, o));
+    const PAD = (t, ms, dur, vol, o) => add(t, (T) => pad(ms, T, dur, vol, o));
+    const HIT = (t, nm, vol, o) => add(t, (T) => { if (loaded) hit(nm, T, vol, scoreOut(), o); });
+    // Folge: [Schlag, Note, Länge in Schlägen, Lautstärke-Faktor]
+    const SEQ = (inst, t0, b, list, vol, o) => list.forEach(([at, m, len, k]) => { if (m) N(inst, t0 + at * b, m, (len || 1) * b * 0.96, vol * (k || 1), o); });
+    const ARP = (t0, b, tones, count, vol) => { for (let i = 0; i < count; i++) N('harp', t0 + i * b, tones[i % tones.length], b * 3, vol * (i % tones.length === 0 ? 1.15 : 0.85)); };
+    const MARSCH = (t0, b, bars, vol) => { for (let k = 0; k < bars * 4; k++) { const t = t0 + k * b; HIT(t, 'sn_' + (k % 2 ? 2 : 3), vol * (k % 4 === 0 ? 0.5 : 0.3)); HIT(t + b / 2, 'sn_1', vol * 0.22); if (k % 2 === 1) HIT(t + b * 0.75, 'sn_1', vol * 0.18); if (k % 4 === 0) HIT(t, 'bd_2', vol * 0.5); } };
+    // Motiv des Barons: schwerer, hinkender Marsch in d-Moll (Tuba, tiefe Klarinette, Hornstoß)
+    const BARON = (t0, t1, vol, fade) => { const b = 0.6; for (let k = 0, t = t0; t < t1 - 0.2; k++, t += b) { const v = 0.6 * vol * (fade ? 1 - (t - t0) / (t1 - t0) * fade : 1), m = [38, 38, 41, 40, 38, 38, 44, 45][k % 8];
+      N('tuba', t, m, b * 0.55, 0.7 * v); if (k % 2) N('horn', t, [50, 53, 57][k % 3], b * 0.3, 0.3 * v); if (k % 4 === 0) HIT(t, 'timp_1', 0.4 * v, { rate: 0.84 }); if (k % 8 === 4) N('clar', t, 62, b * 1.6, 0.34 * v); if (k % 8 === 6) N('clar', t, 61, b * 1.6, 0.34 * v); } };
+    // Mäuse geben nicht auf: steigender Hornruf, leise Trommel, offener Schlussklang (es geht weiter …)
+    const MUT = (t0, key, vol) => { const k = key || 0; [[0, 57], [0.42, 60], [0.84, 64], [1.26, 69]].forEach(([at, m], i) => N(i < 3 ? 'horn' : 'tpt', t0 + at, m + k, i < 3 ? 0.36 : 1.1, (i < 3 ? 0.5 : 0.36) * vol));
+      MARSCH(t0, 0.42, 1.5, vol * 0.8); PAD(t0 + 1.26, [45 + k, 52 + k, 57 + k, 62 + k], 1.5, 0.075 * vol, { a: 0.3, rel: 0.9, lp: 1700 }); N('glock', t0 + 2.5, 88 + k, 1.2, 0.22 * vol); HIT(t0 + 1.26, 'timp_2', 0.4 * vol); };
+
+    if (name === 'intro') {
+      // 1) Morgen auf der Lichtung (0–12,5): C-Dur, Harfe, Flöte
+      const b = 0.9; [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]].forEach((c, i) => { const t = 0.3 + i * b * 3.2; PAD(t, c.slice(0, 3).concat(c[3] + 12), b * 3.2, 0.06, { lp: 1500 }); ARP(t, b * 0.4, [c[0], c[1], c[2], c[3], c[2] + 12, c[3], c[2], c[1]], 8, 0.36); });
+      SEQ('flute', 0.3, b, [[0.4, 76, 1.4], [1.8, 79, 0.5], [2.3, 84, 1.8], [4.4, 81, 1.2], [5.6, 79, 0.5], [6.1, 76, 1.8], [8.2, 77, 0.9], [9.1, 76, 0.9], [10.0, 74, 1.4], [11.4, 72, 0.5], [11.9, 74, 1.4]], 0.34);
+      // 2) Pünktchen und der Schmetterling (12,5–20): hüpfend, dann ganz still und funkelnd
+      const b2 = 0.3; for (let k = 0; k < 14; k++) { const t = 12.6 + k * b2; N('harp', t, k % 2 ? [55, 57, 53, 55][Math.floor(k / 2) % 4] : [48, 45, 41, 43][Math.floor(k / 4) % 4], b2 * 1.5, 0.4); N('xylo', t, [72, 76, 79, 76, 81, 79, 76, 79, 77, 81, 84, 81, 83, 86][k], b2 * 0.8, 0.3); }
+      SEQ('flute', 12.6, b2, [[1, 88, 0.5], [1.5, 86, 0.5], [2, 88, 1], [7, 91, 0.5], [7.5, 88, 0.5], [8, 91, 1], [12, 93, 0.5], [12.5, 91, 0.5], [13, 96, 2]], 0.24);
+      PAD(16.9, [60, 67, 74, 76], 2.6, 0.045, { lp: 1800 }); [[17.05, 91], [17.5, 96], [17.95, 98], [18.5, 103], [19.2, 96]].forEach(([t, m]) => N('glock', t, m, 1.2, 0.2));
+      // 3) Der Boden bebt (20–30,9): Baron-Motiv schwillt an; vor dem Schuss hält alles den Atem an
+      PAD(20.0, [26, 33], 4.4, 0.085, { a: 2.6, lp0: 180, lp: 520, trem: 7, rel: 0.5 }); for (let k = 0; k < 7; k++) HIT(20.2 + k * 0.6, 'timp_1', 0.16 + k * 0.05, { rate: 0.8 });
+      BARON(24.6, 27.7, 1); HIT(24.6, 'timp_2', 0.6, { rate: 0.8 }); [50, 53, 57, 62].forEach((m) => N('horn', 24.6, m, 0.7, 0.34));
+      PAD(27.8, [38, 44, 45, 51], 2.95, 0.07, { a: 2.4, lp0: 300, lp: 2200, trem: 11, rel: 0.06, swell: 1.9 }); HIT(28.9, 'roll_1', 0.2, { len: 1.9, to: 0.55 }); N('clar', 29.4, 63, 1.4, 0.3);
+      // 4) Stille nach dem Schuss, dann ein einzelner fallender Ruf
+      PAD(32.0, [38, 50], 1.6, 0.05, { a: 0.9, lp: 700 }); SEQ('clar', 31.9, 0.55, [[0, 69, 1], [1, 65, 1], [2, 62, 1.6]], 0.3);
+      // 5) Der Baron fährt lachend davon, die Mäuse haben alles gesehen
+      BARON(33.2, 36.6, 0.8, 0.8); PAD(36.6, [57, 64, 69, 72], 4.6, 0.07, { lp: 1500, trem: 6 }); [[36.9, 57], [38.0, 64], [39.1, 69], [40.2, 64]].forEach(([t, m]) => N('harp', t, m, 2, 0.55));
+      // 6) Mama kommt zurück (41,5–47,5): drängende Harfe, dann das Klagelied
+      ARP(41.5, 0.156, [45, 52, 57, 60, 64, 60, 57, 52], 16, 0.34); PAD(41.5, [45, 57, 60, 64], 2.6, 0.06, { a: 1.6, lp: 1700, swell: 1.5, rel: 0.5 }); PAD(44.3, [41, 53, 57, 64], 1.2, 0.07, { a: 0.15, lp: 1200, rel: 1.4 });
+      const L = 1.08, T0 = 45.0; // Klagelied in a-Moll
+      [[0, [45, 52, 60, 64]], [2.4, [41, 53, 57, 60]], [4.7, [38, 50, 53, 57]], [6.4, [40, 52, 56, 59]], [7.9, [45, 52, 57, 60, 64]]].forEach(([at, c], i, all) => PAD(T0 + at, c, (i < all.length - 1 ? all[i + 1][0] - at : 2.6), i === 4 ? 0.085 : 0.075, { lp: 1500, a: 0.6 }));
+      SEQ('clar', T0, L, [[0, 76, 1.5], [1.5, 74, 0.5], [2.2, 72, 1.6], [4.35, 74, 1.1], [5.5, 77, 0.45], [5.95, 76, 1.4], [7.4, 72, 0.9]], 0.42);
+      SEQ('flute', T0, L, [[4.35, 77, 1.1], [5.95, 80, 1.4], [7.4, 76, 0.9]], 0.2);
+      [[45.0, 45], [46.3, 52], [47.6, 41], [48.9, 53], [50.1, 38], [51.2, 50], [51.9, 40], [52.6, 52]].forEach(([t, m]) => { N('harp', t, m, 2, 0.4); N('harp', t + 0.45, m + 12, 2, 0.3); N('harp', t + 0.9, m + 19, 2, 0.28); });
+      N('clar', 53.96, 69, 1.5, 0.4); N('glock', 52.95, 100, 1.4, 0.16); // Pünktchens Ohr zuckt: ein heller Ton Hoffnung
+      // 7) „Das lassen wir nicht zu!“ (54–58,5)
+      MUT(54.3, 0, 1); MARSCH(56.6, 0.42, 1, 0.9); HIT(57.6, 'roll_1', 0.25, { len: 0.85, to: 0.6 }); PAD(56.4, [43, 50, 55, 59], 2.0, 0.07, { a: 0.8, lp: 1900, swell: 1.5, rel: 0.3 });
+      // 8) Aufbruch (58,5–70,5): der Marsch der Mäuse, hier noch ohne Eile – erst zur Verfolgung zieht er an
+      const st = 60 / 132 / 4, M0 = 58.55, mel = SONGS.sand.mel, bass = SONGS.sand.bass; let pos = 0;
+      for (const [m, len] of mel) { const t = M0 + pos * st; if (t > 69.4) break; if (m) { N('tpt', t, m, len * st * 0.9, 0.34); if (pos >= 48) N('picc', t, m + 12, len * st * 0.8, 0.2); } pos += len; }
+      for (let k = 0; k < 24; k++) { const t = M0 + k * st * 4, r = bass[Math.floor(k / 4) % 8]; if (t > 69.4) break; N('tuba', t, k % 2 ? r + 7 : r, st * 2.6, 0.6); N('horn', t + st * 2, r + 12, st * 1.2, 0.26); N('horn', t + st * 2, r + 16, st * 1.2, 0.22); }
+      MARSCH(M0, st * 4, 6, 1); HIT(M0, 'crash_2', 0.42); HIT(64.0, 'crash_1', 0.36);
+      [48, 55, 64, 72].forEach((m) => N('tpt', 69.45, m, 0.9, 0.3)); N('tuba', 69.45, 36, 0.9, 0.7); HIT(69.45, 'crash_2', 0.5); HIT(69.45, 'bd_3', 0.6);
+    } else if (name.startsWith('cliff')) {
+      const v = name.slice(6);
+      BARON(0.2, 3.5, 0.95); HIT(0.2, 'timp_2', 0.5, { rate: 0.8 }); PAD(3.5, [38, 45, 50], 2.9, 0.05, { lp: 800, trem: 5 }); SEQ('clar', 3.7, 0.3, [[0, 62, 1], [1, 65, 1], [2, 64, 1], [3, 61, 2], [6, 62, 1], [7, 57, 2.4]], 0.3);
+      if (v === 'berg') { // kalt und hoch: Glockenspiel, Flöten; die Wechte knirscht, dann rollt es
+        PAD(6.3, [62, 65, 68, 71], 2.6, 0.05, { a: 2.2, lp0: 600, lp: 2600, trem: 10, rel: 0.1, swell: 2 }); [[6.3, 98], [7.3, 97], [8.2, 95], [8.75, 94]].forEach(([t, m]) => N('glock', t, m, 0.8, 0.2));
+        HIT(8.95, 'timp_1', 0.7, { rate: 0.7 }); PAD(9.0, [26, 33, 38], 2.4, 0.095, { a: 0.1, lp0: 500, lp: 260, rel: 1.4 }); for (let k = 0; k < 12; k++) N('harp', 9.1 + k * 0.13, 86 - k * 4 + (k % 2), 1.5, 0.3 - k * 0.012);
+        MUT(11.9, 2, 0.9);
+      } else if (v === 'sumpf') { // schwül und schief: Ganztonleiter auf der Harfe, tiefe Klarinette
+        ARP(6.3, 0.3, [50, 54, 56, 60, 62, 66, 62, 60, 56, 54], 9, 0.32); PAD(6.3, [38, 44, 48, 54], 2.8, 0.06, { lp: 900, trem: 4 }); N('clar', 7.4, 54, 1.6, 0.36);
+        N('tuba', 9.25, 34, 0.7, 0.9); N('tuba', 9.6, 39, 0.5, 0.7); N('glock', 9.3, 91, 0.8, 0.22); N('glock', 9.45, 92, 0.8, 0.2); PAD(9.6, [39, 46, 51], 1.6, 0.06, { a: 0.2, lp: 700 });
+        MUT(11.8, -2, 0.9);
+      } else if (v === 'nacht') { // geheimnisvoll: schwebende Fläche, Glockenspiel wie Sterne
+        PAD(6.2, [50, 57, 64, 68], 5.0, 0.055, { a: 1.6, lp: 1600 }); [[6.4, 88], [7.0, 93], [7.6, 90], [8.2, 95], [8.9, 88], [9.3, 100]].forEach(([t, m]) => N('glock', t, m, 1.4, 0.18));
+        for (let k = 0; k < 10; k++) N('harp', 9.3 + k * 0.07, 62 + [0, 2, 4, 6, 7, 9, 11, 12, 14, 16][k], 1.6, 0.26); N('clar', 10.2, 56, 1.6, 0.34); HIT(11.2, 'timp_1', 0.5, { rate: 0.75 });
+        MUT(12.0, 4, 0.85);
+      } else if (v === 'fluss') { // wiegend im 6/8-Takt: Harfe und Klarinette, dann zieht der Dampfer davon
+        for (let k = 0; k < 12; k++) N('harp', 5.6 + k * 0.27, [43, 55, 59, 62, 59, 55][k % 6], 1.2, 0.36); PAD(5.6, [43, 55, 59, 62], 3.0, 0.05, { lp: 1400 }); SEQ('clar', 5.6, 0.27, [[0, 74, 3], [3, 71, 2], [5, 72, 1], [6, 74, 3], [9, 79, 3]], 0.32);
+        PAD(9.3, [41, 53, 57, 60], 2.4, 0.06, { lp: 1200 }); SEQ('clar', 9.5, 0.4, [[0, 77, 1.5], [1.5, 76, 0.5], [2, 72, 1.5], [3.5, 69, 2.2]], 0.34);
+        MUT(11.9, -5, 0.9);
+      } else { // Burg: dunkle, orgelhafte Akkorde, Pauke zum Donner; das Gitter fällt in die Stille
+        PAD(6.4, [38, 45, 50, 53, 57], 1.5, 0.085, { a: 0.3, lp: 1000, rel: 0.2 }); HIT(6.4, 'timp_2', 0.5, { rate: 0.8 });
+        HIT(8.38, 'timp_1', 0.7, { rate: 0.66 }); PAD(8.45, [34, 41, 46, 50], 1.0, 0.09, { a: 0.1, lp: 800, rel: 0.6 });
+        [[9.2, [33, 45, 52, 57]], [9.9, [34, 46, 53, 58]], [10.6, [35, 47, 54, 59]]].forEach(([t, c], i) => PAD(t, c, 0.7, 0.06 + i * 0.012, { a: 0.25, lp: 1100 + i * 300, rel: 0.3 })); PAD(11.3, [36, 48, 55, 60, 63], 0.9, 0.09, { a: 0.1, lp: 1500, rel: 0.5 });
+        MUT(12.2, 3, 0.95);
+      }
+    } else if (name === 'outro') {
+      // 1) Der Baron heult im Matsch (0–9,5): jammernder Walzer, Tuba und näselnde Klarinette
+      const w = 0.5; for (let k = 0; k < 6; k++) { const t = 0.3 + k * w * 3, r = [38, 43, 45, 38, 43, 45][k], c = [[57, 62, 65], [58, 62, 67], [57, 61, 64], [57, 62, 65], [58, 62, 67], [57, 61, 64]][k]; N('tuba', t, r, w * 0.8, 0.7); c.forEach((m) => { N('clar', t + w, m, w * 0.5, 0.2); N('clar', t + w * 2, m, w * 0.5, 0.2); }); }
+      SEQ('clar', 0.3, w, [[0, 81, 1.6], [2, 82, 0.5], [2.5, 81, 0.5], [3, 77, 2.2], [6, 76, 1.6], [8, 77, 0.5], [8.5, 76, 0.5], [9, 74, 2.2], [12, 74, 1], [13, 79, 1], [14, 82, 1], [15, 79, 1.4], [17, 76, 0.9], [18, 74, 2.5]], 0.36);
+      // 2) Waldkrankenhaus (9,5–16): Wiegenlied, Glockenspiel und Harfe
+      const q = 0.8; [[41, 53, 57, 60], [46, 53, 58, 62], [48, 52, 55, 60], [41, 53, 57, 60]].forEach((c, i) => { const t = 9.6 + i * q * 2; PAD(t, c, q * 2, 0.05, { lp: 1500 }); ARP(t, q / 2, [c[0], c[1], c[2], c[3]], 4, 0.34); });
+      SEQ('glock', 9.6, q, [[0, 84, 1], [1, 81, 1], [2, 82, 1], [3, 86, 1], [4, 84, 1], [5, 79, 1], [6, 81, 2]], 0.2); SEQ('flute', 9.6, q, [[0, 72, 2], [2, 74, 2], [4, 72, 2], [6, 69, 2]], 0.24);
+      // 3) Wieder gesund (16–22): es wird hell
+      [[16.3, [41, 53, 57, 60]], [18.2, [46, 53, 58, 62]], [20.1, [48, 55, 58, 64]]].forEach(([t, c], i) => { PAD(t, c, 1.9, 0.055 + i * 0.01, { lp: 1700 + i * 300 }); ARP(t, 0.24, [c[0], c[1], c[2], c[3], c[2] + 12, c[3]], 8, 0.3); });
+      SEQ('flute', 17.4, 0.48, [[0, 81, 1], [1, 84, 1], [2, 89, 2], [4, 86, 1], [5, 89, 1], [6, 91, 2], [8, 88, 1], [9, 96, 2]], 0.3);
+      // 4) Tanzfest (22–29): die ganze Kapelle
+      const st = 60 / 144 / 4, M0 = 22.3, mel = SONGS.fair.mel, bass = SONGS.fair.bass; let pos = 0;
+      for (const [m, len] of mel) { const t = M0 + pos * st; if (t > 28.9) break; if (m) { N('picc', t, m + 12, len * st * 0.8, 0.26); N('clar', t, m, len * st * 0.9, 0.3); } pos += len; }
+      for (let k = 0; k < 17; k++) { const t = M0 + k * st * 4, r = bass[Math.floor(k / 4) % 8]; if (t > 28.9) break; N('tuba', t, k % 2 ? r + 7 : r, st * 2.4, 0.6); N('horn', t + st * 2, r + 12, st, 0.26); N('horn', t + st * 2, r + 16, st, 0.22); HIT(t, 'bd_2', 0.4); HIT(t + st * 2, 'sn_2', 0.3); if (k % 4 === 0) HIT(t, 'tri_1', 0.25); }
+      // 5) ENDE (29–34,5): Schlussklang
+      [41, 53, 57, 60, 65].forEach((m, i) => N(i < 2 ? 'tuba' : 'tpt', 29.2, m, 1.0, i < 2 ? 0.6 : 0.3)); HIT(29.2, 'crash_2', 0.5); HIT(29.2, 'bd_3', 0.6);
+      PAD(29.3, [41, 53, 57, 60, 65], 3.2, 0.07, { lp: 1900, rel: 1.8 }); for (let k = 0; k < 14; k++) N('harp', 29.5 + k * 0.08, 53 + [0, 4, 7, 12, 16, 19, 24, 28, 31, 36, 31, 28, 24, 19][k], 2, 0.3); N('glock', 30.7, 89, 1.6, 0.24); N('glock', 31.1, 96, 1.6, 0.22);
+    }
+    return ev.sort((x, y) => x[0] - y[0]);
+  }
+  function score(name, t) {
+    if (!name) return scoreOff();
+    if (!scoreSt || scoreSt.name !== name) { scoreSt = { name, ev: SCORES[name] || (SCORES[name] = buildScore(name)), i: 0, t: -9 }; loadSamples(); }
+    const S = scoreSt, bus = scoreOut();
+    if (t < S.t - 0.05 || t > S.t + 0.6) { S.i = S.ev.findIndex((e) => e[0] >= t - 0.06); if (S.i < 0) S.i = S.ev.length; } // Sprung oder Neubeginn: dort einsetzen, nichts nachholen
+    S.t = t; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(SCORE_GAIN, ctx.currentTime, 0.06);
+    while (S.i < S.ev.length && S.ev[S.i][0] <= t + 0.14) { const e = S.ev[S.i++]; try { e[1](ctx.currentTime + Math.max(0.012, e[0] - t)); } catch (err) { console.warn(err); } }
+  }
+  function scoreOff() { if (scoreBus) { scoreBus.gain.cancelScheduledValues(ctx.currentTime); scoreBus.gain.setTargetAtTime(0, ctx.currentTime, 0.14); } if (scoreSt) scoreSt.t = -9; }
   return {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
     missile(n, c) { try { missile(n, c); } catch (e) {} },
@@ -1073,6 +1202,10 @@ window.TankAudio = (() => {
     scene(kind) { try { if (!ctx) init(); scene(kind || null); } catch (e) { console.warn(e); } },
     loop(name, level) { try { if (!ctx) return; loop(name, level); } catch (e) { console.warn(e); } },
     loopsOff() { try { if (ctx) loopsOff(); } catch (e) {} },
+    // Filmmusik: jedes Bild mit Szenenname ('intro', 'cliff:berg', 'outro') und Szenenzeit aufrufen; scoreOff() blendet aus
+    score(name, t) { try { if (!ctx) return; score(name, t); } catch (e) { console.warn(e); } },
+    scoreOff() { try { if (ctx) scoreOff(); } catch (e) {} },
+    get scoreNames() { return ['intro', 'cliff:berg', 'cliff:sumpf', 'cliff:nacht', 'cliff:fluss', 'cliff:burg', 'outro']; },
     play(name) { try { if (!ctx) return; playMode(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
     // Klang-Studio: einen Platz gezielt als Aufnahme ('rec'), bisherigen Klang ('syn') oder beides ('both') spielen
     playAs(name, mode, variant) { try { if (!ctx) init(); playMode(name, mode, variant); } catch (e) {} },

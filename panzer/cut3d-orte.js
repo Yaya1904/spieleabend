@@ -525,6 +525,74 @@
     const rm = rockMat(0x8a8696, 1), rk = []; for (let i = 0; i < 30; i++) { const s = i % 2 ? 1 : -1, x = s * rr(3.2, 16), r = rr(0.3, 1.2); rk.push([x, r * 0.3, rr(M0 + 1.2, 16), r, r * 0.8, r, 0, rd() * TAU, 0]); } many(rockGeo(1), rm, g, rk);
     const dead = mat(0x2e2a30, 0.95); [[-4.6, 3.5, 1.0], [5.2, 6.5, 1.2], [-7.5, -1, 1.1], [8.4, 0.5, 0.9], [-5.5, 11, 1.2], [6.5, 13, 1.0]].forEach(([x, z, k], n) => { const tr = new T.Group(); tr.position.set(x, 0, z); tr.scale.setScalar(k); tr.rotation.y = n * 1.7; g.add(tr); mesh(tube([[0, 0, 0], [0.1, 1.3, 0.05], [-0.15, 2.6, 0], [0.1, 3.8, 0.1]], 0.17, { seg: 10, rad: 7, taper: 0.3 }), dead, tr); for (let b = 0; b < 4; b++) { const y = 1.5 + b * 0.6, a = b * 2.1 + n, L = rr(0.8, 1.4); mesh(tube([[0, y, 0], [Math.cos(a) * L * 0.5, y + 0.3, Math.sin(a) * L * 0.5], [Math.cos(a) * L, y + 0.5, Math.sin(a) * L]], 0.05, { seg: 6, rad: 5, taper: 0.25 }), dead, tr); } });
     const sign = new T.Group(); sign.position.set(2.9, 0, 0.6); sign.rotation.y = -0.25; g.add(sign); mesh(CYL, mat(0x4a3826, 0.9), sign, 0, 0.75, 0, 0.06, 1.5, 0.06); board(sign, 'KEIN ZUTRITT', 0, 1.3, 0.07, 0, 1.05, false);
+    // ---- Feinheiten: Die Burg ist auch eine Dreckschleuder – Schlote, Abwasserrohr, Suchscheinwerfer ----
+    // Mauerwerk: Sockel, Gesims mit Kragsteinen, Strebepfeiler, Schießscharten
+    const trim = [], slits = [];
+    for (const sd2 of [-1, 1]) {
+      trim.push([sd2 * (GW + 16.9), 0.5, WZ - 0.2, 30, 1.0, 0.5], [sd2 * (GW + 16.9), H - 0.05, WZ - 0.22, 30, 0.22, 0.42]);
+      for (let x = GW + 4.6; x < 34; x += 1.3) trim.push([sd2 * x, H - 0.36, WZ - 0.2, 0.3, 0.42, 0.34]);
+      for (let x = GW + 7.2; x < 34; x += 6.4) trim.push([sd2 * x, 2.3, WZ - 0.02, 1.0, 4.6, 0.7], [sd2 * x, 4.85, WZ - 0.14, 0.8, 0.6, 0.46, 0.5, 0, 0]);
+      for (let x = GW + 10.4; x < 34; x += 6.4) slits.push([sd2 * x, 3.7, WZ - 0.29, 0.13, 0.95, 0.06], [sd2 * x, 3.8, WZ - 0.29, 0.42, 0.12, 0.06]);
+    }
+    many(BOX, sm1, g, trim); many(BOX, dark, g, slits);
+    // Torbogen: Pfeiler, Keilsteine, darüber das eitle Bildnis des Hausherrn im Goldrahmen
+    const arch = [[-GW - 0.16, GH / 2, WZ + 0.08, 0.36, GH, 0.34], [GW + 0.16, GH / 2, WZ + 0.08, 0.36, GH, 0.34]];
+    for (let i = 0; i < 9; i++) { const k = (i - 4) / 4; arch.push([k * (GW + 0.1), GH + 0.26 + (1 - k * k) * 0.16, WZ + 0.08, 0.6, i === 4 ? 0.72 : 0.5, 0.36, 0, 0, -k * 0.2]); }
+    many(BOX, sm1, g, arch);
+    const porT = canvasTex(256, 320, (c) => {
+      const gr = c.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, '#5a3486'); gr.addColorStop(1, '#22143a'); c.fillStyle = gr; c.fillRect(0, 0, 256, 320);
+      c.save(); c.translate(128, 150); for (let i = 0; i < 16; i++) { c.rotate(TAU / 16); c.fillStyle = i % 2 ? 'rgba(232,192,64,.26)' : 'rgba(232,192,64,.08)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-24, -280); c.lineTo(24, -280); c.fill(); } c.restore();
+      c.fillStyle = '#3a2a6e'; c.beginPath(); c.ellipse(128, 334, 124, 92, 0, 0, TAU); c.fill();
+      c.fillStyle = '#e8c040'; for (const x of [62, 194]) { c.beginPath(); c.ellipse(x, 262, 28, 12, 0, 0, TAU); c.fill(); } for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(128, 262 + i * 20, 5, 0, TAU); c.fill(); }
+      c.fillStyle = '#f0c8a0'; c.beginPath(); c.ellipse(128, 162, 60, 68, 0, 0, TAU); c.fill();
+      c.fillStyle = '#22222c'; c.beginPath(); c.ellipse(128, 122, 68, 54, 0, Math.PI, 0); c.fill(); c.fillRect(54, 114, 148, 12);
+      c.fillStyle = '#e8c040'; c.fillRect(54, 122, 148, 7); c.beginPath(); c.moveTo(117, 70); c.lineTo(128, 18); c.lineTo(139, 70); c.fill(); c.beginPath(); c.arc(128, 98, 12, 0, TAU); c.fill();
+      c.fillStyle = '#1a1210'; c.beginPath(); c.arc(104, 158, 7, 0, TAU); c.fill(); c.beginPath(); c.arc(152, 158, 7, 0, TAU); c.fill();
+      c.strokeStyle = '#e8c040'; c.lineWidth = 4; c.beginPath(); c.arc(152, 158, 17, 0, TAU); c.stroke(); c.lineWidth = 2; c.beginPath(); c.moveTo(166, 170); c.quadraticCurveTo(190, 214, 172, 252); c.stroke();
+      c.strokeStyle = '#3a2a1a'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(88, 140); c.lineTo(116, 147); c.moveTo(168, 138); c.lineTo(140, 147); c.stroke();
+      c.fillStyle = '#e0a880'; c.beginPath(); c.ellipse(128, 178, 12, 10, 0, 0, TAU); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(128, 206, 22, 9, 0, 0, Math.PI); c.fill();
+      c.lineWidth = 13; c.beginPath(); c.moveTo(128, 194); c.quadraticCurveTo(92, 204, 70, 186); c.quadraticCurveTo(62, 178, 64, 168); c.moveTo(128, 194); c.quadraticCurveTo(164, 204, 186, 186); c.quadraticCurveTo(194, 178, 192, 168); c.stroke();
+      c.strokeStyle = '#e8c040'; c.lineWidth = 10; c.strokeRect(5, 5, 246, 310);
+    }, { srgb: true });
+    mesh(rbox(2.1, 2.6, 0.12, 0.05), mat(0xd8a830, 0.35, 0.85), g, 0, GH + 2.35, WZ + 0.04);
+    mesh(new T.PlaneGeometry(1.84, 2.3), new T.MeshStandardMaterial({ map: porT, roughness: 0.7, emissive: 0xffffff, emissiveMap: porT, emissiveIntensity: 0.22 }), g, 0, GH + 2.35, WZ + 0.11).castShadow = false;
+    // zwei Schlote hinter der Mauer: dicker schwarzer Qualm – hier wird Tag und Nacht Krach und Dreck gemacht
+    const brick = new T.MeshStandardMaterial({ color: 0x4a3c44, roughness: 0.9 }), warn = new T.MeshStandardMaterial({ color: 0xd83a2a, emissive: 0xd83a2a, emissiveIntensity: 0.5, roughness: 0.6 });
+    const STACK = [[11.2, 14.5, WZ - 6.5, 0.95], [13.6, 17, WZ - 8.5, 0.8], [-19, 12.5, WZ - 7, 0.85]];
+    STACK.forEach(([x, h, z, r]) => { mesh(new T.CylinderGeometry(r * 0.72, r, h, 20), brick, g, x, h / 2, z); mesh(CYL, warn, g, x, h - 1.1, z, r * 0.78, 0.5, r * 0.78); mesh(CYL, mat(0x2a2630, 0.6, 0.4), g, x, h + 0.1, z, r * 0.8, 0.3, r * 0.8); });
+    const stackSmoke = STACK.map(() => puffs(g, 9, 0x14121a));
+    // Abwasserrohr: giftgrüne Brühe tropft in den Burggraben
+    const PX = -9.6, pipeM = new T.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.45, metalness: 0.7 }), rustM = new T.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.8, metalness: 0.3 }), gooM = new T.MeshStandardMaterial({ color: 0x4fd02a, emissive: 0x3fc81a, emissiveIntensity: 0.9, roughness: 0.3 });
+    const pipe = mesh(CYL, rustM, g, PX, 1.35, WZ + 0.75, 0.36, 2.3, 0.36); pipe.rotation.x = Math.PI / 2; mesh(new T.TorusGeometry(0.38, 0.08, 8, 20), pipeM, g, PX, 1.35, WZ + 1.9); mesh(new T.TorusGeometry(0.38, 0.06, 8, 20), pipeM, g, PX, 1.35, WZ + 0.9);
+    mesh(new T.CircleGeometry(0.3, 16), new T.MeshBasicMaterial({ color: 0x0a0c08 }), g, PX, 1.35, WZ + 1.905); mesh(SPH_LO, gooM, g, PX, 1.14, WZ + 1.93, 0.2, 0.12, 0.1);
+    const gooFall = mesh(CYL, gooM, g, PX, 0.62, WZ + 2.0, 0.09, 1.2, 0.09), drips = [0, 1, 2].map(() => mesh(SPH_LO, gooM, g, PX, 1, WZ + 2.0, 0.07, 0.1, 0.07));
+    const pool = mesh(new T.PlaneGeometry(4.2, 2.6), new T.MeshBasicMaterial({ map: glowTex('rgba(140,255,80,.75)', 'rgba(120,255,60,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), g, PX + 0.3, 0.05, WZ + 2.5); pool.rotation.x = -Math.PI / 2; pool.castShadow = false; pool.renderOrder = 2;
+    const gooFog = puffs(g, 4, 0x9dff6a);
+    // Feuerschalen auf den Mauern
+    const BOWL = [[-11, H + 0.75, WZ - 0.6], [11, H + 0.75, WZ - 0.6], [-21, H + 0.75, WZ - 0.6], [21, H + 0.75, WZ - 0.6]];
+    BOWL.forEach(([x, y, z]) => { mesh(CYL, mat(0x2a2630, 0.5, 0.7), g, x, y - 0.3, z, 0.06, 0.6, 0.06); mesh(new T.CylinderGeometry(0.3, 0.14, 0.2, 12), mat(0x2a2630, 0.5, 0.7), g, x, y, z); });
+    const bowlFire = BOWL.map(() => puffs(g, 3, 0xffa040)); bowlFire.flat().forEach((p2) => { p2.material.blending = T.AdditiveBlending; p2.material.fog = false; });
+    // Suchscheinwerfer auf den Tortürmen und rote Warnleuchten
+    const LAMP = [-1, 1].map((sd2) => V(sd2 * (GW + 1.9), 9.75, WZ + 1.5));
+    const beamM = new T.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.085, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+    const beamG = new T.ConeGeometry(1, 1, 24, 1, true); beamG.translate(0, -0.5, 0); // Spitze im Ursprung, öffnet sich nach unten
+    const beams = LAMP.map((p0) => { mesh(BOX, pipeM, g, p0.x, p0.y - 0.3, p0.z - 0.35, 0.5, 0.5, 0.5); const head = mesh(SPH_LO, new T.MeshBasicMaterial({ color: 0xfff6d8, fog: false }), g, p0.x, p0.y, p0.z, 0.2, 0.2, 0.2); head.castShadow = false;
+      const b = new T.Mesh(beamG, beamM); b.position.copy(p0); b.renderOrder = 4; g.add(b);
+      const spot = mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: glowTex('rgba(255,244,205,.5)', 'rgba(255,244,205,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), g, 0, 0.04, 0); spot.rotation.x = -Math.PI / 2; spot.castShadow = false; spot.renderOrder = 3; return { b, spot }; });
+    const alarmM = new T.MeshStandardMaterial({ color: 0x5a1210, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.4, fog: false });
+    for (const sd2 of [-1, 1]) { mesh(CYL, pipeM, g, sd2 * (GW + 1.2), H + 3.55, WZ + 1.05, 0.12, 0.3, 0.12); mesh(SPH_LO, alarmM, g, sd2 * (GW + 1.2), H + 3.8, WZ + 1.05, 0.17, 0.17, 0.17); }
+    // Blitz am Himmel: gezackte Bahn weit hinter der Burg
+    const boltM = new T.MeshBasicMaterial({ color: 0xf2f4ff, fog: false }), bolt = new T.Group(); bolt.position.set(0, 0, -70); bolt.visible = false; g.add(bolt);
+    { const seg2 = []; let x = 0, y = 52; const line = (x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0; seg2.push([(x0 + x1) / 2, (y0 + y1) / 2, 0, w, Math.hypot(dx, dy) + w * 0.5, w, 0, 0, Math.atan2(-dx, dy)]); };
+      for (let i = 0; i < 11; i++) { const nx = x + rr(-3.2, 3.2), ny = y - rr(3.2, 5); line(x, y, nx, ny, 0.34 - i * 0.015); if (i === 4) { let bx = nx, by = ny; for (let j = 0; j < 4; j++) { const cx = bx + rr(1.5, 4), cy = by - rr(2, 3.6); line(bx, by, cx, cy, 0.14); bx = cx; by = cy; } } x = nx; y = ny; }
+      many(BOX, boltM, bolt, seg2); bolt.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); }
+    // Fledermäuse stieben vom Torturm auf, als das Fallgitter kracht
+    const batM = new T.MeshBasicMaterial({ color: 0x0c0a12, side: T.DoubleSide }), batG = new T.BufferGeometry(); batG.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0.34, 0.05, -0.1, 0.3, 0, 0.14, 0, 0, 0, 0.3, 0, 0.14, 0.12, 0, 0.1], 3));
+    const bats = Array.from({ length: 9 }, (_, i) => { const b = new T.Group(); const w = [1, -1].map((k) => { const m = new T.Mesh(batG, batM); m.scale.z = k; m.frustumCulled = false; b.add(m); return m; }); w[1].rotation.y = Math.PI; mesh(SPH_LO, batM, b, 0, 0, 0, 0.05, 0.04, 0.09).castShadow = false; b.visible = false; g.add(b); return { b, w, vx: rr(-2.6, 2.2), vy: rr(1.0, 2.4), vz: rr(2.2, 5), ph: rd() * 6, d: i * 0.07 }; });
+    // Pfützen auf dem Vorplatz
+    const pud = new T.MeshPhysicalMaterial({ color: 0x2a3046, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.5 });
+    [[1.6, 2.4, 0.9, 0.5], [-2.2, 4.6, 1.2, 0.6], [0.6, 7.5, 0.8, 0.5], [-1.3, 0.2, 0.7, 0.4], [2.6, 9.6, 1.1, 0.55], [-3.4, -1.6, 0.9, 0.5]].forEach(([x, z, a, b], i) => { const m = mesh(new T.CircleGeometry(1, 22), pud, g, x, 0.02, z, a, b, 1); m.rotation.x = -Math.PI / 2; m.rotation.z = i * 1.3; m.castShadow = false; m.renderOrder = 2; });
     // Regen
     const NR = 420, rain = new T.InstancedMesh(BOX, new T.MeshBasicMaterial({ color: 0xaab8dc, transparent: true, opacity: 0.32, depthWrite: false }), NR), rD = Array.from({ length: NR }, () => ({ x: rr(-12, 12), z: rr(-12, 10), y: rd() * 9, s: rr(0.8, 1.3) })); rain.castShadow = false; rain.frustumCulled = false; g.add(rain);
     const dust = puffs(g, 6, 0xb8b0a8);
@@ -539,7 +607,22 @@
       X.hemi.intensity = mood.hemi + fl2 * 3.2; X.sky.userData.set(mood.sky, fl2 > 0.3 ? 0xffffff : mood.tint, mood.rot);
       torches.forEach((p, k) => { fl[k].forEach((s, i) => { const q = ((t * 2.2 + i / 4 + k * 0.3) % 1); pf(s, p[0] + Math.sin(t * 9 + i) * 0.02, p[1], p[2], q, 0.42, 0.95, 0.9); }); L[1 + k].color.set(0xff9a40); L[1 + k].distance = 9; L[1 + k].intensity = 10 + Math.sin(t * 17 + k * 2) * 2.5; L[1 + k].position.set(p[0], p[1] + 0.1, p[2] + 0.5); });
       // etwas Licht auf die Gesichter: beim Baron vom Fackelschein, bei den Mäusen vom Wetterleuchten
-      L[0].distance = 9; if (t >= 3.5 && t < 6.5) { L[0].color.set(0xffb070); L[0].intensity = 16; L[0].position.set(1.4, 3.3, TZ - 2.4); } else if (t >= 13.2) { L[0].color.set(0xc8d4ff); L[0].intensity = 9; L[0].position.set(-0.8, 1.7, M0 - 0.4); } else L[0].intensity = 0;
+      L[0].distance = 9; if (t >= 3.5 && t < 6.5) { L[0].color.set(0xffb070); L[0].intensity = 16; L[0].position.set(1.4, 3.3, TZ - 2.4); } else if (t >= 12.3) { L[0].color.set(0xfff0c8); L[0].intensity = 13 * sm(seg(t, 12.3, 13.0)); L[0].position.set(-0.6, 2.6, M0 + 0.2); } else L[0].intensity = 0;
+      // Schlote qualmen, der Wind drückt den Rauch nach rechts
+      STACK.forEach(([x, h, z, r2], n) => stackSmoke[n].forEach((p2, i) => { const k = ((t * 0.16 + i / 9 + n * 0.13) % 1); pf(p2, x + k * k * 9 + Math.sin(i * 2.1 + n) * 0.5 * k, h + 0.4 + k * 6.5, z, k, 2.2 + r2 * 2.6, 0.9, 0); }));
+      // giftgrüne Brühe: Strahl wabert, Tropfen fallen, über dem Graben steht ein Schimmer
+      gooFall.scale.x = gooFall.scale.z = 0.08 + Math.sin(t * 7) * 0.02; drips.forEach((d2, i) => { const k = ((t * 1.3 + i / 3) % 1); d2.position.y = 1.2 - k * k * 1.15; d2.position.x = PX + Math.sin(i * 2.4) * 0.12; d2.scale.y = 0.1 + k * 0.08; });
+      pool.material.opacity = 0.55 + Math.sin(t * 2.3) * 0.12; gooFog.forEach((p2, i) => { const k = ((t * 0.3 + i / 4) % 1); pf(p2, PX + Math.sin(i * 1.9) * 0.7, 0.1, WZ + 2.4 + Math.cos(i * 2.7) * 0.5, k, 1.3, 0.22, 1.2); });
+      BOWL.forEach((p0, n) => bowlFire[n].forEach((p2, i) => { const k = ((t * 2.0 + i / 3 + n * 0.27) % 1); pf(p2, p0[0] + Math.sin(t * 8 + i + n) * 0.03, p0[1] + 0.12, p0[2], k, 0.6, 0.95, 0.9); }));
+      // Suchscheinwerfer streichen über den Vorplatz – und bleiben an zwei kleinen Panzern hängen
+      const lock = sm(seg(t, 12.25, 13.0));
+      beams.forEach((bm2, k) => { const p0 = LAMP[k], sd2 = k ? 1 : -1, tx = lerp(sd2 * 2.6 + Math.sin(t * 0.55 + k * 2.2) * 5.5, k ? 0.85 : -0.85, lock), tz = lerp(4.5 + Math.cos(t * 0.41 + k * 1.3) * 5, M0 + (k ? 1.95 : 1.55), lock);
+        P3.set(tx - p0.x, -p0.y, tz - p0.z); const len = P3.length(), wd = len * 0.085; P3.normalize(); bm2.b.quaternion.setFromUnitVectors(S3.set(0, -1, 0), P3); bm2.b.scale.set(wd, len, wd);
+        bm2.spot.position.set(tx, 0.045, tz); bm2.spot.scale.set(wd * 3.4, wd * 4.4, 1); bm2.spot.material.opacity = 0.5 + lock * 0.3; });
+      alarmM.emissiveIntensity = t > 12.6 ? (Math.sin(t * 11) > 0 ? 4.5 : 0.3) : 0;
+      // Blitz: bei jedem Einschlag an anderer Stelle am Himmel
+      { let on = false; FLASH.forEach((f, n) => { const d2 = t - f; if ((d2 > 0 && d2 < 0.09) || (d2 > 0.16 && d2 < 0.26)) { on = true; bolt.position.x = [-26, 30, -8][n]; bolt.scale.x = n % 2 ? -1 : 1; } }); bolt.visible = on; }
+      bats.forEach((o) => { const d2 = t - 8.4 - o.d; o.b.visible = d2 > 0 && d2 < 4.2; if (!o.b.visible) return; o.b.position.set(GW + 1.9 + o.vx * d2, 9.4 + o.vy * d2 + Math.sin(d2 * 5 + o.ph) * 0.25, WZ + 0.6 + o.vz * d2); o.b.rotation.y = -Math.atan2(o.vz, o.vx); const fl3 = Math.sin(d2 * 24 + o.ph) * 0.9; o.w[0].rotation.x = fl3; o.w[1].rotation.x = fl3; });
       // Baron: den Weg herauf, hält mitten auf der Brücke, dreht sich um – und verschwindet im Tor
       let r = X.route([[0, 2.2, 15], [1.8, 0.4, 5], [3.5, 0, TZ]], t), bx = r.x, bz = r.z, ba = r.a, mov = r.mov;
       if (t >= 3.5) { bx = 0; bz = TZ; ba = -Math.PI / 2; }

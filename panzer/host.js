@@ -427,7 +427,7 @@
   }
   function endCut() {
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
-    A.ambient(false); A.scene(null); A.loopsOff();
+    A.ambient(false); A.scene(null); A.loopsOff(); A.scoreOff();
     if (S.cutWhich === 'intro') { fade(true, 0); startRoom(0); setTimeout(() => fade(false, 800), 60); } // die Szene endet im Schwarz, der erste Raum blendet auf
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
@@ -443,6 +443,7 @@
     }
     if (S.bab) { const B = S.bab; B.t += dt; const want = Math.min(B.text.length, Math.floor(B.t * 30)); while (B.n < want) { const ch = B.text[B.n++]; if (/[a-zäöüß]/i.test(ch) && B.n % 2 === 0) A.blip(B.voice, ch, B.n); } if (B.n >= B.text.length) S.bab = null; }
     ST.cutSound(S.cutWhich, S.cutVar, S.cutT, dt, (n) => A.play(n), rumbleAll, (n, l) => A.loop(n, l)); // Geräusche und Rumpeln zur Szene (Zeitplan in story.js, auch fürs Szenen-Studio)
+    A.score(S.cutWhich === 'cliff' ? 'cliff:' + S.cutVar : S.cutWhich, S.cutT); // Filmmusik zur Szene (Partituren in audio.js)
     if (S.cut3d) { try { Cut3D.render(S.cutWhich, S.cutT, [pc(0), pc(1)], S.cutVar); } catch (e) { console.error(e); } if (S.cutT > len) endCut(); return; }
     const cv = $('cut'), w = cv.clientWidth * 1.5, h = cv.clientHeight * 1.5;
     if (cv.width !== Math.round(w)) { cv.width = Math.round(w); cv.height = Math.round(h); }
@@ -976,7 +977,7 @@
       if (S.bootT !== undefined && S.bootT < 6) { S.bootT += dt; document.body.style.setProperty('--boot', Math.min(1, S.bootT / 6)); if (S.bootT >= 3.2 && S.screen === 'splash') bootToMenu(); }
       A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); return;
     }
-    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else A.loopsOff(); return; }
+    if (S.phase === 'cut') { A.engine(0, 0); A.rotor(0, 0); A.loop('foes', 0); A.loop('bohrer', 0); if (!S.paused) cutTick(dt); else { A.loopsOff(); A.scoreOff(); } return; }
     if (DEBUG) debugInput();
     if (S.talk) talkTick(dt);
     phaseTick(dt);
