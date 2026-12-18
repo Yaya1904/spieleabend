@@ -45,10 +45,10 @@
   }
   function saveArcade() { localStorage.setItem('bp_save', JSON.stringify({ level: S.level, diff: S.diff, lives: S.lives, at: Date.now(), players: S.players.map((p) => ({ name: p.name, stats: p.stats, perks: p.perks, missiles: p.missiles || 0, guards: p.guards || 0, mWorld: p.mWorld })) })); }
   const loadArcade = () => { try { return JSON.parse(localStorage.getItem('bp_save') || 'null'); } catch (e) { return null; } };
-  function saveStory() { if (S.test) return; localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0, cp: S.cp || null })); }
+  function saveStory() { if (S.test) return; localStorage.setItem('bp_story', JSON.stringify({ room: S.room, lives: S.lives, diff: S.diff, t: Math.round(S.storyT), at: Date.now(), stats: S.players.map((p) => p.stats), wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => p.shop || {}), ult: S.ult || 0, cp: S.cp || null, animals: S.animals || [], camps: S.camps || [], campSeen: S.campSeen || [], healed: S.healed || 0, hurt: !!S.hurtRescue })); }
   // Rastplatz: der Stand beim ersten Erreichen eines Rastplatz-Raums. Bei Game Over gilt wieder genau dieser Stand –
   // Käse und Ausbauten, die danach dazukamen, sind weg.
-  const cpSnap = (r) => ({ room: r, wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => Object.assign({}, p.shop || {})), ult: S.ult || 0 });
+  const cpSnap = (r) => ({ room: r, wallet: S.players.map((p) => p.wallet || 0), shop: S.players.map((p) => Object.assign({}, p.shop || {})), ult: S.ult || 0, camps: (S.camps || []).slice() });
   const shopCount = (sh) => Object.keys(sh || {}).reduce((a, k) => a + (sh[k] || 0), 0);
   const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
@@ -434,6 +434,7 @@
     if (sv && sv.diff && E.DIFF[sv.diff]) S.diff = sv.diff;
     S.lives = sv && sv.lives > 0 ? sv.lives : storyLives();
     S.storyT = sv ? sv.t || 0 : 0; S.room = room; S.ult = sv ? sv.ult || 0 : 0;
+    S.animals = sv && Array.isArray(sv.animals) ? sv.animals.slice() : []; S.camps = sv && Array.isArray(sv.camps) ? sv.camps.slice() : []; S.campSeen = sv && Array.isArray(sv.campSeen) ? sv.campSeen.slice() : []; S.healed = sv ? sv.healed || 0 : 0; S.hurtRescue = !!(sv && sv.hurt); S.camp = null;
     S.cp = sv ? (sv.cp && sv.cp.wallet ? sv.cp : cpSnap(storyCheckpoint(room))) : null; S.cpNew = false; S.cpLoss = null;
     const intro = room === 0 && !sv;
     if (!intro) A.ambient(false); showScreen('game');
@@ -441,18 +442,54 @@
   }
   function startRoom(r, quiet) {
     S.mode = 'story'; S.room = r;
-    const R0 = ST.ROOMS[r], R = R0.secret && COL.found.includes(R0.secret) ? Object.assign({}, R0, { secret: null }) : R0, { lo, abil } = ST.loadoutFor(r);
+    const R0 = ST.ROOMS[r], hide = {}, { lo, abil } = ST.loadoutFor(r);
+    if (R0.secret && COL.found.includes(R0.secret)) hide.secret = null;
+    if (R0.animal && (S.animals || []).includes(R0.animal.id)) hide.animal = null; // schon befreit: der Käfig ist weg
+    const R = Object.keys(hide).length ? Object.assign({}, R0, hide) : R0;
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug', quiet);
     if (quiet) return;
     if (ST.CHECKPOINTS.includes(r) && (!S.cp || S.cp.room < r)) { S.cp = cpSnap(r); S.cpNew = r > 0; } else S.cpNew = false;
+    S.camp = null; if (ST.CAMPS.includes(r) && !(S.camps || (S.camps = [])).includes(r)) openCamp(r);
     saveStory();
+    if (S.camp) renderAll();
     // Reinfahren: die Panzer rollen von links ins Bild, während der Raum hereingleitet
     if (S.arrived && game) { S.driveIn = { t: 0, list: game.players.map((p) => p.tank).filter(Boolean).map((t) => { const d = Math.max(0, Math.min(1.1, t.x - 1.45)); return { t, x0: t.x, d }; }) }; S.driveIn.list.forEach((q) => { q.t.x -= q.d; }); }
     S.talked = S.talked || {};
     const tk = ST.TALK[R.name];
-    let wait = S.sliding ? 1400 : 500;
-    if (R.chapter && !S.talked[r + 'c']) { S.talked[r + 'c'] = 1; showChapter(R.chapter, wait); wait += 3200; }
-    if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk) talk(tk.start); }, wait); }
+    const lead = (w0) => { // Kapitel-Titel und Gespräch zum Raumbeginn (nach dem Tierlager, falls eines ansteht)
+      let wait = w0;
+      if (R.chapter && !S.talked[r + 'c']) { S.talked[r + 'c'] = 1; showChapter(R.chapter, wait); wait += 3200; }
+      if (tk && tk.start && !S.talked[r + 's'] && localStorage.getItem('bp_autogo') !== '1') { S.talked[r + 's'] = 1; setTimeout(() => { if (S.room === r && S.phase === 'intro' && !S.ready && !S.talk && !S.camp) talk(tk.start); }, wait); }
+    };
+    if (S.camp) S.camp.done = () => { if (S.room === r) lead(350); }; else lead(S.sliding ? 1400 : 500);
+  }
+  // ---------- Tierlager: Die befreiten Tiere sitzen am Lagerfeuer und schenken Käse ----------
+  const AN = window.TANK_ANIMALS;
+  function openCamp(r) {
+    const have = S.animals || [], seen = S.campSeen || (S.campSeen = []);
+    const hurtId = (ST.ANIMALS.find((a) => a.hurt) || {}).id, hurtHere = !!(hurtId && have.includes(hurtId) && S.hurtRescue);
+    const band = hurtHere && !S.healed; // beim ersten Besuch nach der Rettung trägt der Igel noch seinen Verband
+    const list = ST.ANIMALS.map((a) => ({ id: a.id, kind: a.kind, name: a.name, art: a.art, rescued: have.includes(a.id), fresh: have.includes(a.id) && !seen.includes(a.id), bandage: band && a.id === hurtId }));
+    const n = list.filter((a) => a.rescued).length, gift = n * ST.CAMP_GIFT;
+    S.camps.push(r); have.forEach((id) => { if (!seen.includes(id)) seen.push(id); });
+    const healedNow = hurtHere && S.healed === 1; if (hurtHere) S.healed = Math.min(2, (S.healed || 0) + 1);
+    S.players.forEach((p) => { p.wallet = (p.wallet || 0) + gift; });
+    if (localStorage.getItem('bp_autogo') === '1' || !AN) return; // automatische Durchläufe: Geschenk ja, Karte nein
+    S.camp = { r, list, n, gift, band, healedNow, at: performance.now(), last: r === ST.ROOMS.length - 1 };
+    setTimeout(() => { if (S.camp) { A.play('upgrade'); if (gift) setTimeout(() => A.play('cheesebig'), 500); } }, S.sliding ? 1300 : 300);
+  }
+  function closeCamp() {
+    const cm = S.camp; if (!cm || performance.now() - cm.at < 900) return;
+    S.camp = null; A.play('select'); renderAll(); if (cm.done) cm.done();
+  }
+  function campHtml() {
+    const cm = S.camp, got = cm.list.filter((a) => a.rescued), names = got.map((a) => a.name), nl = names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1] : names[0];
+    const hurt = cm.list.find((a) => a.bandage), healedA = cm.healedNow ? ST.ANIMALS.find((a) => a.hurt) : null;
+    let txt;
+    if (!cm.n) txt = 'Hier ist noch niemand. Der Baron hat Waldtiere in <b>Käfige</b> gesperrt. Schießt einen Käfig mit <b>drei Treffern</b> auf, dann kommt das Tier hierher – und schenkt euch bei jedem Besuch Käse.';
+    else txt = `${esc(nl)} ${cm.n > 1 ? 'haben' : 'hat'} den Menschen Käse stibitzt – für euch!` + (hurt ? ` <b>${esc(hurt.name)}</b> trägt noch einen Verband, aber es geht ihm schon viel besser.` : '') + (healedA ? ` <b>${esc(healedA.name)}</b> ist wieder ganz gesund!` : '') + (cm.last ? ' Alle drücken euch die Pfoten: <b>Zeigt es dem Baron!</b>' : cm.n < cm.list.length ? ' Je mehr Tiere ihr befreit, desto mehr Käse gibt es.' : ' Alle Tiere sind frei!');
+    const gifts = cm.gift ? `<div class="camp-gifts">${S.players.map((p, i) => `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || p.name)} +${cm.gift} <small>(${p.wallet || 0})</small></span>`).join('')}</div>` : '';
+    return `<div class="card-ov camp"><div class="world">Tierlager · ${cm.n} von ${cm.list.length} Tieren befreit</div><h1>${cm.n ? 'Willkommen am Lagerfeuer!' : 'Das Tierlager ist noch leer'}</h1><canvas id="campCv" width="1280" height="500"></canvas><p class="camp-t">${txt}</p>${gifts}<div class="go-hint">Weiter mit ${gk('x')}</div></div>`;
   }
   // Mausfreunde: Band quer über die Bildmitte, solange das Spiel kurz anhält
   const MOUSE_SVG = (f, d) => `<svg viewBox="0 0 64 40" style="animation-delay:${d}s"><path d="M8 27c-6 1-8-5-4-8" fill="none" stroke="#e394aa" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="27" cy="25" rx="19" ry="11" fill="${f}"/><path d="M40 17c9-1 17 5 21 11-5 4-15 5-22 3z" fill="${f}"/><circle cx="39" cy="12" r="8" fill="${f}"/><circle cx="39" cy="12" r="4.6" fill="#f7b9c8"/><circle cx="52" cy="23" r="1.9" fill="#1d1620"/><circle cx="61" cy="28" r="2" fill="#e8718f"/><path d="M56 29l6 4M56 30l4 6" stroke="#fff" stroke-width=".8" opacity=".8"/><ellipse class="pw a" cx="16" cy="36" rx="5" ry="2.4" fill="#f4a6b8"/><ellipse class="pw b" cx="36" cy="36" rx="5" ry="2.4" fill="#f4a6b8"/></svg>`;
@@ -496,7 +533,7 @@
     { h: 'Rastplätze: Hier seid ihr sicher', art: () => `<div class="gd-track">${ST.ROOMS.map((r, k) => `<i class="${ST.CHECKPOINTS.includes(k) ? 'cp' : ''} ${k === 7 ? 'x' : ''}">${ST.CHECKPOINTS.includes(k) ? '🚩' : k === 7 ? '💥' : ''}</i>`).join('')}<svg class="gd-back" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M96 26C80 2 30 2 6 22" fill="none" stroke="#ff9c7a" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M6 22l9-1-5-8z" fill="#ff9c7a"/></svg></div>`,
       text: () => `<div class="gd-steps">${step('🚩', 'Alle <b>fünf Räume</b> erreicht ihr einen Rastplatz: Raum ' + ST.CHECKPOINTS.slice(1).map((r) => r + 1).join(', ').replace(/, (\d+)$/, ' und $1') + '.')}${step('💥', 'Sind <b>alle Herzen</b> weg, ist Game Over: Ihr fallt auf den letzten Rastplatz zurück.')}${step('🧀', 'Dabei ist <b>euer Käse weg</b> und <b>jeder Ausbau</b>, den ihr seit dem Rastplatz gekauft habt.')}</div><p class="gd-note">Die Herzen sind danach wieder voll. Kurz vor einem Rastplatz lohnt es sich, vorsichtig zu fahren.</p>` },
     { h: 'Käse und Werkstatt', art: () => `<div class="gd-cheese"><span class="big">${CHEESE_SVG}</span><div class="gd-shop">${ST.SHOP.slice(0, 10).map((it) => `<i>${it.icon}</i>`).join('')}</div></div>`,
-      text: () => `<div class="gd-steps">${step('🧀', 'Besiegte Gegner lassen <b>Käse</b> fallen: einsammeln! Für jeden geschafften Raum gibt es <b>10 Käse</b> dazu, für Bosse 30.')}${step(gk('tr'), 'Vor jedem Raum öffnet △ die <b>Käse-Werkstatt</b>. Dort baut ihr eure Panzer aus: mehr Schüsse, Motor, Minen, Raketen, Schild, größere Panzer.')}${step('🐭', 'Jede Maus hat <b>ihren eigenen Käse</b> und baut ihren eigenen Panzer.')}</div><p class="gd-note">Der Käse reicht nicht für alles. Überlegt, was zu euch passt, und denkt an die Rastplätze.</p>` },
+      text: () => `<div class="gd-steps">${step('🧀', 'Besiegte Gegner lassen <b>Käse</b> fallen: einsammeln! Für jeden geschafften Raum gibt es <b>10 Käse</b> dazu, für Bosse 30.')}${step(gk('tr'), 'Vor jedem Raum öffnet △ die <b>Käse-Werkstatt</b>. Dort baut ihr eure Panzer aus: mehr Schüsse, Motor, Minen, Raketen, Schild, größere Panzer.')}${step('🐭', 'Jede Maus hat <b>ihren eigenen Käse</b> und baut ihren eigenen Panzer.')}</div><p class="gd-note">🐾 In manchen Räumen sitzt ein <b>Tier im Käfig</b>: Drei Treffer befreien es, und im Tierlager schenkt es euch Käse. Der Käse reicht nicht für alles – denkt an die Rastplätze.</p>` },
     { h: 'Was die Mäuse können', art: () => `<div class="gd-abil"><div style="--pc:${pc(0)}">${mouseFace(0, 84)}<b>${esc(ST.MICE[0].name)}</b><span>⚡ EMP-Granate</span><small>${gk('tr')} werfen: betäubt Gegner und schaltet Strom-Schalter</small></div><div style="--pc:${pc(1)}">${mouseFace(1, 84)}<b>${esc(ST.MICE[1].name)}</b><span>🔩 Bohrer</span><small>${S.players.length === 1 ? gk('o') : gk('tr')} halten: bohrt Felsbrocken aus dem Weg</small></div></div>`,
       text: () => `<p class="gd-p">Beides bekommt ihr <b>nach Raum 2</b> geschenkt. ${S.players.length === 1 ? 'Wer allein spielt, hat beide Fähigkeiten: △ EMP-Granate, ○ Bohrer.' : 'Manche Räume schafft ihr nur zusammen: Einer schaltet den Strom, der andere bohrt den Weg frei.'}</p><p class="gd-note">Über jedem Raum steht ein Tipp, was dort zu tun ist. Neue Gegner werden vor dem Start kurz vorgestellt.</p>` },
     { h: 'Mausfreunde: Hilfe in der Not', art: () => `<div class="gd-ult"><div class="gd-bar"><span>🐭</span><i></i></div><div class="gd-lane">${Array.from({ length: 9 }, (_, k) => MOUSE_SVG(['#cfc7cc', '#dcb48e', '#f2e6da', '#8d8791'][k % 4], -(k * 0.07))).join('')}</div></div>`,
@@ -565,6 +602,7 @@
   function goReady() {
     if (S.phase === 'cut') { endCut(); return; }
     if (S.talk) { talkNext(); return; }
+    if (S.camp) { closeCamp(); return; }
     if (S.phase === 'upgrade') { S.phase = 'none'; startRoom(S.room + 1); return; }
     if (S.phase === 'intro' && S.ready === false && S.count >= 4) S.arrived = false;
     if (S.phase !== 'intro' || S.ready || S.paused) return;
@@ -894,7 +932,7 @@
       if (cp) { // zurück auf den Stand vom Rastplatz
         S.cpLoss = S.players.map((p, i) => ({ up: Math.max(0, shopCount(p.shop) - shopCount(cp.shop[i])), w: p.wallet || 0 }));
         S.players.forEach((p, i) => { p.wallet = 0; p.shop = Object.assign({}, cp.shop[i] || {}); }); // Käse ist weg, Ausbauten wie am Rastplatz
-        S.ult = cp.ult || 0;
+        S.ult = cp.ult || 0; S.camps = (cp.camps || []).slice(); // die Tierlager nach dem Rastplatz besucht ihr noch einmal
       } else S.cpLoss = null;
       S.gain = null; S.gainCarry = null; S.arrived = false;
       saveStory();
@@ -1161,6 +1199,8 @@
     if (S.sliding || (S.talk && !S.paused) || (S.chapterUntil && performance.now() < S.chapterUntil && S.phase === 'intro' && !S.paused)) { o.classList.add('hidden'); if (S.chapterUntil && performance.now() < S.chapterUntil) setTimeout(renderAll, 250); return; }
     if (S.paused && pauseMenu.page()) {
       h = `<div class="card-ov pause">${S.pauseWhy ? `<div class="why">🎮 ${esc(S.pauseWhy)}</div>` : ''}${menuHtml(pauseMenu)}</div>`;
+    } else if (S.camp && S.phase === 'intro' && game) {
+      h = campHtml();
     } else if (S.phase === 'intro' && game) {
       const cnt = {};
       for (const ch of L.map.join('')) if (E.LETTER[ch]) cnt[E.LETTER[ch]] = (cnt[E.LETTER[ch]] || 0) + 1;
@@ -1168,7 +1208,7 @@
       const list = TYPE_ORDER.filter((t) => cnt[t]).map((t, k) => `<div class="foe ${isNew(t) ? 'new' : ''}" style="--d:${k * 70}ms">${isNew(t) ? '<span class="newb">NEU</span>' : ''}${foeIcon(t, 46)}<b>${cnt[t]}× ${esc(E.TYPES[t].name)}</b><span>${esc(E.TYPES[t].desc)}</span></div>`).join('');
       const goHint = S.ready ? '' : `<div class="go-hint">Bereit? ${gk('x')} drücken</div>`;
       const head = story ? `<div class="world">Raum ${S.room + 1} von ${ST.ROOMS.length}${L.boss ? ' · Endkampf' : L.midboss ? ' · Bosskampf' : ''}</div>` : `<div class="world">${esc(WORLDS[worldOf(S.level)].name)} · Mission ${S.level + 1}${L.boss ? ' · Endboss' : ''}</div>`;
-      const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(solo(S.pendingUp, 'desc'))}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(solo(L, 'tip'))}</div>` : '');
+      const tip = (story && S.pendingUp ? `<div class="up-box"><span class="up-ic sm">${S.pendingUp.icon}</span><div><div class="world">Neue Ausrüstung</div><b>${esc(S.pendingUp.name)}</b><small>${esc(solo(S.pendingUp, 'desc'))}</small></div></div>` : '') + (story && L.tip ? `<div class="room-tip">💡 ${esc(solo(L, 'tip'))}</div>` : '') + (story && L.animal && game.cage && !game.cage.gone ? `<div class="room-tip side">🐾 <b>Nebenmission:</b> Hier sitzt ${esc(L.animal.name)}, ${esc(L.animal.art)}, im Käfig. Drei Treffer brechen ihn auf – freiwillig, aber im Tierlager gibt es dafür Käse.</div>` : '');
       const lv = hearts(S.lives, story ? storyLives() : maxLives());
       const canBuy = story ? S.players.map((p, i) => shopRows(i).filter((r) => r.can).length) : [];
       const arr = story && S.arrived && S.room > 0 ? `<div class="arrive"><span class="sv">💾 Gespeichert</span>${S.cpNew ? '<span class="cp new">🚩 Rastplatz erreicht</span>' : S.cp ? `<span class="cp">🚩 Rastplatz: Raum ${S.cp.room + 1}</span>` : ''}${(S.gain || []).map((g, i) => S.players[i] ? `<span class="gn" style="--pc:${pc(i)}">🧀 ${esc((ST.MICE[i] || {}).name || S.players[i].name)} +${g[0] + g[1]} <small>(${S.players[i].wallet || 0})</small></span>` : '').join('')}</div>` : '';
@@ -1320,6 +1360,8 @@
       if (renderer.thunder) { renderer.thunder = false; A.play('thunder'); }
       if (renderer.firework) { renderer.firework = false; A.play('firework'); }
       if (renderer.cameoClang) { renderer.cameoClang = false; A.play('clang'); }
+      if (S.camp && AN) { const cc = $('campCv'); if (cc) { try { AN.drawCamp(cc.getContext('2d'), cc.width, cc.height, now / 1000, S.camp.list); } catch (e) {} } }
+      if (renderer.cameoShot) { renderer.cameoShot = false; A.play('schuss'); setTimeout(() => A.play('squeak'), 220); S.players.forEach((p, k) => rumble(k, 0.7, 0.4, 180)); }
       if (S.test && game) { game.god = true; if (S.phase === 'play' && game.mode === 'exit' && !game.doorsOpen && !game.doom) game.openDoors(); }
       if (S.phase === 'play' && !S.paused) {
         let lv = 0, pv = 0, np = 0, foes = 0, boss = 0;
@@ -1455,6 +1497,17 @@
           break;
         }
         case 'buffend': hudDirty = true; break;
+        case 'cagehit': A.play('clang'); A.play('wallhit'); S.players.forEach((p, k) => rumble(k, 0.2, 0.3, 90)); break;
+        case 'freed': {
+          const an = ST.ANIMALS.find((a) => a.id === ev.id); if (!an) break;
+          if (!(S.animals || (S.animals = [])).includes(an.id)) S.animals.push(an.id);
+          if (an.hurt) S.hurtRescue = !!ev.hurt;
+          saveStory();
+          A.play('gate'); A.play('crate'); setTimeout(() => { A.play('perk'); A.play('squeak'); }, 350); setTimeout(() => A.play('squeak'), 800);
+          S.players.forEach((p, k) => rumble(k, 0.4, 0.6, 250));
+          toast(`${an.icon} <b>${esc(an.name)}, ${esc(an.art)}, ist frei!</b> ${ev.hurt ? 'Verletzt, aber in Sicherheit: Im Tierlager wird er gesund gepflegt.' : 'Im Tierlager wartet ein Dankeschön auf euch.'} <span class="muted">(${S.animals.length}/${ST.ANIMALS.length})</span>`, 'perk');
+          break;
+        }
         case 'secret': {
           const it = colItem(ev.id); if (!it) break;
           if (!COL.found.includes(it.id)) { COL.found.push(it.id); saveCol(); }
@@ -1601,7 +1654,7 @@
       if (ph === 'shop') { if (S.shop) { navInput(st, gp, now, shopCtl(i)); if (down(0)) shopOk(i); else if (down(3)) cycleLook(i, 'hat'); else if (down(2)) cycleLook(i, 'paint'); else if (down(1) && S.shop && S.shop[i]) { S.shop[i].i = shopRows(i).length; renderAll(); } } continue; }
       if (ph === 'over' || ph === 'victory') { navInput(st, gp, now, endMenu); if (down(0)) endMenu.ok(); renderAll(); continue; }
       if (ph !== 'play' && ph !== 'intro') continue;
-      if (ph === 'intro' && S.mode === 'story' && !S.paused && !S.ready && !S.talk && !S.sliding && !S.driveIn && S.room > 0 && !(game && game.mice) && down(3)) { openShop(); continue; }
+      if (ph === 'intro' && S.mode === 'story' && !S.paused && !S.ready && !S.talk && !S.camp && !S.sliding && !S.driveIn && S.room > 0 && !(game && game.mice) && down(3)) { openShop(); continue; }
       if (S.paused) {
         const before = JSON.stringify([pauseMenu.page() && pauseMenu.page().i, pauseMenu.stack.length]);
         navInput(st, gp, now, pauseMenu);

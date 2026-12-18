@@ -56,7 +56,7 @@
         '##R#####...x...###R#####',
         '#......#.......#.......#',
         '#..y...R...b...R...g...#',
-        '#......#.......#.......#',
+        '#....j.#.......#.......#',
         '########################'] },
     { name: 'Ritterlager', theme: 'forest', newFoe: 'ritter', tip: 'Ritter halten Schüsse mit ihrem Schild ab. Einer lenkt ab, der andere trifft von der Seite – oder EMP: Betäubte Ritter lassen den Schild sinken.',
       map: [
@@ -220,7 +220,7 @@
         '#.........~~~~~~~~.........#',
         '#...RR....~~~~~~~~....n....#',
         '#.........~~~~~~~~.........#',
-        '#.........~~~~~~~~.........#',
+        '#.........~~~~~~~~......j..#',
         '############################'] },
     { name: 'Gipfel', cliff: 'sumpf', theme: 'mountain', weather: 'blizzard', midboss: true, aval: { every: [3.5, 5] }, tip: 'Graf Rotpelz ist in seinem Robo-Anzug unverwundbar. Wenn er rammt, springt zur Seite – kracht er gegen eine Wand, klappt die Kuppel auf. Dann schnell treffen! Auch EMP und Lawinen helfen.',
       map: [
@@ -245,7 +245,7 @@
         '#.2....""""....##....""""..#',
         '#..............##....""""..#',
         '#...%%%.....g..............E',
-        '#...%%%.............g......E',
+        '#...%%%..j..........g......E',
         '#...%%%..""""...~~~........#',
         '#........""""...~~~...n....#',
         '#..##....""""...~~~..""""..#',
@@ -325,7 +325,7 @@
         '#.............##...........#',
         '#..a..........##.....N.....#',
         '#..........#...............#',
-        '#.$........#...............#',
+        '#.$......j.#...............#',
         '############################'] },
     { name: 'Laternenweg', theme: 'deepnight', tip: 'Schießt alle vier Laternen an! Brennende Laternen machen Licht, und wenn alle brennen, öffnet sich das Gitter.',
       map: [
@@ -400,7 +400,7 @@
         '#~~~~~~~~~~~~~~~~~~~~~~~#..#',
         '#.....................a.#..#',
         '#....a......r...........#..#',
-        '#.........$.............#..#',
+        '#.........$.........j...#..#',
         '############################'] },
     { name: 'Dampferanleger', cliff: 'burg', theme: 'river', weather: 'storm', raft: true, current: [0.6, 0], midboss: true, tip: 'Kapitänin Frostig sitzt sicher unter ihrer Kuppel. Sie wirft rot-weiße Treibminen ab: Schießt eine Mine, wenn der Dampfer gerade daneben ist – dann ist er benommen und die Kuppel offen!',
       map: [
@@ -445,7 +445,7 @@
         '#............z....~~.###...#',
         '#.....z......zz...~~..##...#',
         '#.....z..q........~~v.##.n.#',
-        '#.....zz..........~~..##...#',
+        '#.j...zz..........~~..##...#',
         '#.................~~..##.o.#',
         '############################'] },
     { name: 'Burghof', theme: 'castle', weather: 'embers+drizzle', seq: '36457', tip: 'Der Burghof: fünf Klangsteine öffnen das große Gitter. Erst aufräumen, dann gut zuhören!',
@@ -623,6 +623,20 @@
     { id: 'gold', kind: 'paint', icon: '✨', name: 'Goldlack', room: 29 },
   ];
   COLLECT.forEach((c) => { ROOMS[c.room].secret = c.id; });
+  // Nebenmissionen: In diesen Räumen sitzt ein Waldtier im Käfig (Kartenzeichen 'j'). Drei Treffer der Spieler öffnen ihn.
+  // Befreite Tiere warten im Tierlager und schenken bei jedem Besuch Käse. Auf den Igel schießt der Baron bei seinem Auftritt
+  // (hurt): Er ist verletzt, lässt sich aber trotzdem befreien und wird im Lager gesund gepflegt.
+  const ANIMALS = [
+    { id: 'hase', kind: 'hare', name: 'Hoppel', art: 'der Hase', acc: 'den Hasen', icon: '🐇', room: 2 },
+    { id: 'murmel', kind: 'marmot', name: 'Pfiff', art: 'das Murmeltier', acc: 'das Murmeltier', icon: '🐾', room: 13 },
+    { id: 'igel', kind: 'hedgehog', name: 'Stups', art: 'der Igel', acc: 'den Igel', icon: '🦔', room: 15, hurt: true },
+    { id: 'waschbaer', kind: 'raccoon', name: 'Rocco', art: 'der Waschbär', acc: 'den Waschbären', icon: '🦝', room: 20 },
+    { id: 'biber', kind: 'beaver', name: 'Nager', art: 'der Biber', acc: 'den Biber', icon: '🦫', room: 25 },
+    { id: 'eichhorn', kind: 'squirrel', name: 'Nussi', art: 'das Eichhörnchen', acc: 'das Eichhörnchen', icon: '🐿️', room: 28 },
+  ];
+  ANIMALS.forEach((a) => { ROOMS[a.room].animal = a; });
+  const CAMPS = [11, 15, 19, 23, 27, 30]; // Besuch im Tierlager: vor jedem neuen Kapitel und vor dem Endkampf
+  const CAMP_GIFT = 8; // Käse je befreitem Tier und Besuch, für jeden Spieler
   // Cliffhanger am Kapitelende: der Baron flieht weiter, und man sieht, was als Nächstes wartet
   const CLIFF = {
     berg: [{ t: 0, d: 3.6, cap: 'Währenddessen am Bergpass …' }, { t: 3.6, d: 2.6, say: 'baron', cap: '„Hahaha! Über den Bergpass kriegt ihr mich nie!“' }, { t: 6.2, d: 2.8, cap: 'Sein Lachen hallt durch die Berge. Hoch oben knirscht der Schnee …' }, { t: 9.0, d: 2.6, say: 'baron', cap: '„Oh, oh. Nichts wie weg!“' }, { t: 11.6, d: 3.4, cap: 'Zu spät! Die Lawine versperrt den Weg über den Pass.' }],
@@ -887,5 +901,5 @@
     }
     if (loop) { loop('baron', baron); loop('mice', mice); }
   }
-  window.TANK_STORY = { cutSound, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 70.5, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
+  window.TANK_STORY = { cutSound, ANIMALS, CAMPS, CAMP_GIFT, COLLECT, CLIFF, CLIFF_LEN: 15, drawCliff, TALK, ROOMS, UPGRADES, SHOP, HULL_NAMES, MICE, CHEESE, shopOk, CHECKPOINTS, loadoutFor, COMBOS, combosFor, INTRO, OUTRO, INTRO_LEN: 70.5, introOld, OUTRO_LEN: 34.5, drawIntro, drawOutro, beatAt };
 })();

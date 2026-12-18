@@ -12,6 +12,7 @@
   const REVIVE_R = 1.2, BUFF_TIME = 15, PICK_R = 0.6;
   // Rakete: 2 s aufladen, fliegt durch Wände, großer Explosionsradius, 6 Schaden
   const MORTAR_MIN = 3.5, MORTAR_MAX = 15, MORTAR_SWEEP = 2.2, MORTAR_R = 1.75, MORTAR_FLIGHT = 1.45, MORTAR_MAXN = 2; // Mörser: Reichweite pendelt beim Halten zwischen MIN und MAX (eine Strecke in SWEEP Sekunden)
+  const CAGE_HP = 3; // Treffer, bis der Käfig eines gefangenen Tiers aufbricht
   const MISSILE_CHARGE = 2, MISSILE_SPEED = 6.5, MISSILE_BLAST = 2.3, MISSILE_DMG = 6, MISSILE_MAX = 3;
   // Team-Combo: berühren sich die Explosionsflächen beider Spieler (Glut bleibt 2,5 s liegen) -> Mega-Explosion
   const COMBO_WIN = 3, MEGA_R = 4.3, MEGA_DMG = 8;
@@ -166,7 +167,7 @@
       this.H = H = rows.length; this.W = W = Math.max(...rows.map((r) => r.length));
       if (this.ult === undefined) this.ult = this.opts.ult || 0;
       this.goal = new Set(); this.grass = new Set(); this.mud = new Set(); this.lanterns = []; this.raft = !!level.raft; this.current = level.current || [0, 0]; this.buoys = []; this.avalSrc = []; this.balls = []; this.doors = []; this.mice = !!level.mice; this.doom = level.doom ? { on: false, t: 0 } : null; this.caught = null; this.doorsOpen = false; this.deer = null;
-      this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = []; this.hives = [];
+      this.tones = new Map(); this.plates = []; this.switches = []; this.gates = []; this.toneFx = []; this.hives = []; this.cage = null;
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           let c = (rows[y] || '')[x] || '.';
@@ -184,8 +185,12 @@
           else if (c === 'Y') { this.switches.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, on: 0 }); }
           else if (c === 'V') { this.gates.push(y * W + x); }
           else if (c === '&') { this.hives.push({ i: y * W + x, x: x + 0.5, y: y + 0.5, gone: false }); }
+          else if (c === 'j') { // Käfig mit gefangenem Tier (Nebenmission); ist das Tier schon frei, bleibt der Platz leer
+            if (level.animal && !this.cage) this.cage = { i: y * W + x, x: x + 0.5, y: y + 0.5, hp: CAGE_HP, id: level.animal.id, kind: level.animal.kind, hurt: !!level.animal.hurt, shot: false, gone: false, hitT: 0 };
+            else c = '.';
+          }
           else if (LETTER[c]) { this.addEnemy(LETTER[c], x + 0.5, y + 0.5); c = TYPES[LETTER[c]].swim || TYPES[LETTER[c]].boat ? '~' : '.'; } // Kröten sitzen im Wasser
-          this.grid.push('#b~wxETYVRzL&t'.includes(c) ? c : '.'); // t = junger Baum: hält Schüsse und Panzer auf, fällt aber bei jeder Explosion
+          this.grid.push('#b~wxETYVRzL&tj'.includes(c) ? c : '.'); // t = junger Baum: hält Schüsse und Panzer auf, fällt aber bei jeder Explosion
         }
       }
       // Missionsziel: alle besiegen (clear), Flagge erreichen (goal) oder durch die Tür (exit)
@@ -265,6 +270,16 @@
       this.players.forEach((p) => { if (byP && p.charging) { p.charging = false; p.charge = 0; } if (byP && p.mortOn) { p.mortOn = false; p.mortT = 0; } });
       this.events.push({ e: 'bees', x: tx + 0.5, y: ty + 0.5, byP, ids: hit.map((t) => t.id), n: hit.length });
     }
+    byPlayer(owner) { const own = this.tanks.find((o) => o.id === owner); return own ? own.team === 'p' : this.ownerP.has(owner); }
+    // Käfig eines gefangenen Tiers: drei Treffer der Spieler (oder eine ihrer Explosionen) brechen ihn auf
+    cageHit(tx, ty, n) {
+      const k = this.cage; if (!k || k.gone || k.i !== ty * W + tx) return;
+      k.hp -= n; k.hitT = 0.35;
+      if (k.hp > 0) { this.events.push({ e: 'cagehit', x: k.x, y: k.y, hp: k.hp }); return; }
+      k.gone = true; this.grid[k.i] = '.';
+      this.events.push({ e: 'freed', id: k.id, kind: k.kind, x: k.x, y: k.y, hurt: k.hurt && k.shot });
+    }
+    cageBlast(tx, ty, owner) { if (this.byPlayer(owner)) this.cageHit(tx, ty, 9); }
     crateBroken(x, y) { this.events.push({ e: 'crate', x, y }); this.dropCheese(x, y, 3); }
     dropPickup(kind, x, y, life) {
       if (kind === 'life') { if (this.lifeDropped) kind = 'guard'; else this.lifeDropped = true; }
@@ -328,7 +343,7 @@
     solidT(tx, ty) { const c = this.cell(tx, ty); if (c === '~' && this.gondolas && this.gondolas.length && this.gondolaCover(tx, ty)) return false; return c !== '.' && c !== 'O'; }
     gondolaCover(tx, ty) { for (const g of this.gondolas) if (g.wait > 0 && tx >= Math.round(g.x) && tx < Math.round(g.x) + g.w && ty >= g.y && ty < g.y + g.h) return g; return null; }
     gondolaAt(x, y) { for (const g of this.gondolas) if (x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h) return g; return null; }
-    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z' || c === 'L' || c === '&' || c === 't'; }
+    solidB(tx, ty) { const c = this.cell(tx, ty); return c === '#' || c === 'b' || c === 'w' || c === 'x' || c === 'E' || c === 'T' || c === 'Y' || c === 'V' || c === 'R' || c === 'z' || c === 'L' || c === '&' || c === 't' || c === 'j'; }
     // Explosion wirft einen jungen Baum um (fx, fy = Ort der Explosion, bestimmt die Fallrichtung)
     fell(tx, ty, fx, fy, burn) {
       if (this.cell(tx, ty) !== 't') return;
@@ -351,6 +366,7 @@
         else this.events.push({ e: 'wallhit', x: tx + 0.5, y: ty + 0.5 });
         return true;
       }
+      if (this.cell(tx, ty) === 'j') { if (!this.byPlayer(owner)) return false; this.cageHit(tx, ty, 1); return true; } // nur die Spieler können den Käfig öffnen
       if (!this.breakable(tx, ty)) return false;
       if (this.cell(tx, ty) === 'x') { this.explodeBarrel(tx, ty, owner); return true; }
       if (this.cell(tx, ty) === '&') { this.hiveHit(tx, ty, owner); return true; }
@@ -504,6 +520,7 @@
         if (k === 't') this.fell(tx, ty, x, y);
         if (k === 'x') this.queueBarrel(tx, ty, owner);
         if (k === '&') this.hiveHit(tx, ty, owner);
+        if (k === 'j') this.cageBlast(tx, ty, owner);
         if (k === 'b') {
           this.grid[ty * W + tx] = '.';
           this.crateBroken(tx + 0.5, ty + 0.5);
@@ -700,7 +717,7 @@
       if (!bx && !by && sx && sy && this.solidBAt(nx + sx * BULLET_R, ny + sy * BULLET_R)) { bx = by = true; b.hit = [nx + sx * BULLET_R, ny + sy * BULLET_R]; }
       b.dist += dist;
       if (bx || by) {
-        if (b.b <= 0 || (b.hit && (this.breakable(Math.floor(b.hit[0]), Math.floor(b.hit[1])) || this.sticky(Math.floor(b.hit[0]), Math.floor(b.hit[1]))))) return 'dead';
+        if (b.b <= 0 || (b.hit && (this.breakable(Math.floor(b.hit[0]), Math.floor(b.hit[1])) || this.sticky(Math.floor(b.hit[0]), Math.floor(b.hit[1])) || (b.team === 'p' && this.cell(Math.floor(b.hit[0]), Math.floor(b.hit[1])) === 'j')))) return 'dead'; // Spielerschüsse bleiben im Käfiggitter stecken
         b.b--;
         if (bx) b.vx = -b.vx; else b.x = nx;
         if (by) b.vy = -b.vy; else b.y = ny;
@@ -819,6 +836,7 @@
         const k = this.cell(xx, yy), j = yy * W + xx;
         if (k === 'x') this.queueBarrel(xx, yy, owner);
         if (k === '&') this.hiveHit(xx, yy, owner);
+        if (k === 'j') this.cageBlast(xx, yy, owner);
         if (k === 'w') { this.grid[j] = '.'; this.whp.delete(j); this.events.push({ e: 'wallbreak', x: xx + 0.5, y: yy + 0.5 }); }
         if (k === 't') this.fell(xx, yy, tx + 0.5, ty + 0.5);
         if (k === 'b') {
@@ -862,6 +880,7 @@
       for (let ty = Math.floor(m.y) - r; ty <= Math.floor(m.y) + r; ty++) for (let tx = Math.floor(m.x) - r; tx <= Math.floor(m.x) + r; tx++) {
         if (this.cell(tx, ty) === 'x' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.queueBarrel(tx, ty, m.owner);
         if (this.cell(tx, ty) === '&' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.hiveHit(tx, ty, m.owner);
+        if (this.cell(tx, ty) === 'j' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.cageBlast(tx, ty, m.owner);
         if (this.cell(tx, ty) === 't' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) this.fell(tx, ty, m.x, m.y);
         if (this.cell(tx, ty) === 'w' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) { this.grid[ty * W + tx] = '.'; this.events.push({ e: 'wallbreak', x: tx + 0.5, y: ty + 0.5 }); }
         if (this.cell(tx, ty) === 'b' && Math.hypot(tx + 0.5 - m.x, ty + 0.5 - m.y) < MINE_BLAST + 0.35) {
@@ -1122,6 +1141,7 @@
         if (k === 't') this.fell(tx, ty, x, y);
         if (k === 'x') this.queueBarrel(tx, ty, s.owner);
         if (k === '&') this.hiveHit(tx, ty, s.owner);
+        if (k === 'j') this.cageBlast(tx, ty, s.owner);
       }
       for (const o of this.mines) if (!o.gone && Math.hypot(o.x - x, o.y - y) < r + 0.3) o.trig = 0.12;
     }
@@ -1159,7 +1179,7 @@
         const tx = Math.floor(fx), ty = Math.floor(fy), k = this.cell(tx, ty);
         if (k === 'R' || k === 'w') { this.grid[ty * W + tx] = '.'; this.whp.delete(ty * W + tx); this.events.push({ e: 'rockbreak', x: tx + 0.5, y: ty + 0.5, rock: k === 'R' }); }
         else if (k === 't') this.fell(tx, ty, t.x, t.y);
-        else if (k === 'b') this.hitWall(tx + 0.5, ty + 0.5, t.id);
+        else if (k === 'b' || k === 'j') this.hitWall(tx + 0.5, ty + 0.5, t.id);
         for (const e of this.tanks) {
           if (!e.alive || e.team !== 'e' || (e.T.fly)) continue;
           if (Math.hypot(e.x - fx, e.y - fy) > e.r + 0.25) continue;

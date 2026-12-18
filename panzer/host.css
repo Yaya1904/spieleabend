@@ -643,3 +643,16 @@ body.testmode #game::after { content: '🛠 TESTMODUS · unverwundbar · Pause: 
 @media (max-height: 880px) { .card-ov.shop { zoom: .84; max-height: 112vh; } }
 @media (max-height: 790px) { .card-ov.shop { zoom: .77; max-height: 122vh; } }
 @media (max-height: 720px) { .card-ov.shop { zoom: .7; max-height: 134vh; } }
+
+/* Nebenmission im Raum-Hinweis und das Tierlager */
+.room-tip.side { background: rgba(255,170,90,.13); border-color: rgba(255,186,110,.45); color: #fff1e0; font-size: 1.05em; }
+.card-ov.camp { width: min(1120px, 94vw); max-width: 94vw; padding: 16px 24px 14px; background: linear-gradient(165deg, rgba(30,46,24,.95), rgba(12,20,12,.96)); border-color: rgba(190,225,130,.55); box-shadow: 0 0 90px rgba(120,190,90,.25), 0 24px 60px rgba(0,0,0,.55); }
+.card-ov.camp h1 { margin: 2px 0 10px; }
+.card-ov.camp canvas { display: block; width: 100%; height: auto; border-radius: 16px; border: 2px solid rgba(190,225,130,.4); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4), 0 8px 26px rgba(0,0,0,.45); }
+.card-ov.camp .camp-t { margin: 12px auto 6px; max-width: 900px; font-size: 1.12em; line-height: 1.4; }
+.camp-gifts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 6px 0 4px; }
+.camp-gifts .gn { padding: 6px 16px; border-radius: 999px; background: rgba(255,211,77,.14); border: 2px solid color-mix(in srgb, var(--pc) 60%, transparent); font-weight: 800; font-size: 1.15em; color: #ffe9a0; animation: campGift .7s cubic-bezier(.2,1.4,.4,1) both; }
+.camp-gifts .gn small { opacity: .7; font-weight: 600; }
+@keyframes campGift { from { transform: scale(.4) translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-height: 880px) { .card-ov.camp { zoom: .86; } }
+@media (max-height: 760px) { .card-ov.camp { zoom: .76; } }

@@ -195,7 +195,7 @@
       syncWH();
       this.game = game; this.theme = THEMES[theme] || THEMES.sand; this.themeName = theme;
       this.doomT = undefined; this.doomLine = -1; this.doomDragT = 0; this.doomFox = 0; this.doomReady = false; this.doomHook = false;
-      this.parts = []; this.stamps = new Map(); this.wx = []; this.wxPools = {}; this.wxTypes = String((game.level && game.level.weather) || this.theme.weather || '').split('+').filter(Boolean); this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
+      this.parts = []; this.freed = []; this.cageShake = 0; this.cageCall = 3; this.stamps = new Map(); this.wx = []; this.wxPools = {}; this.wxTypes = String((game.level && game.level.weather) || this.theme.weather || '').split('+').filter(Boolean); this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
       this.buildStatic(false); this.buildLamps();
       const L = game.level || {};
       this.cameo = L.cameo ? { t: 0, idle: 0, go: false, dur: L.cameo.dur || 5.4, x0: L.cameo.from[0], y0: L.cameo.from[1], x1: L.cameo.to[0], y1: L.cameo.to[1] } : null;
@@ -601,11 +601,27 @@
       for (const sh of G.shells || []) this.drawShell(c, sh);
       const cm = this.cameo;
       if (cm && cm.t < cm.dur) { // Baron: wartet mit laufendem Motor, lacht und braust davon – schwarzer Qualm, Schüsse prallen ab
-        if (cm.go) cm.t += dt; else cm.idle += dt;
+        // Sitzt hier ein Tier im Käfig, auf das er es abgesehen hat (hurt), schießt er erst mit dem Gewehr darauf und fährt dann lachend davon
+        if (cm.go && cm.aim === undefined) cm.aim = G.cage && !G.cage.gone && G.cage.hurt ? 0 : -1;
+        const aiming = cm.go && cm.aim >= 0 && cm.aim < 1.9, cg = cm.aim >= 0 && G.cage ? G.cage : null;
+        if (aiming) cm.aim += dt; else if (cm.go) cm.t += dt; else cm.idle += dt;
         const k = Math.min(1, Math.max(0, (cm.t - 0.9) / (cm.dur - 1.1))), ee = k * k * (0.6 + 0.4 * k), dir = Math.atan2(cm.y1 - cm.y0, cm.x1 - cm.x0);
         const pl = G.players.map((q) => q.tank).filter((q) => q && q.alive), px = pl.length ? pl.reduce((a, q) => a + q.x, 0) / pl.length : cm.x0 - 5, py = pl.length ? pl.reduce((a, q) => a + q.y, 0) / pl.length : cm.y0;
         const shake = cm.go && k <= 0 ? Math.sin(t * 40) * 0.012 : Math.sin(t * 22) * 0.004;
         const fake = { x: cm.x0 + (cm.x1 - cm.x0) * ee + shake, y: cm.y0 + (cm.y1 - cm.y0) * ee, a: dir, ta: Math.atan2(py - cm.y0 - (cm.y1 - cm.y0) * ee, px - cm.x0 - (cm.x1 - cm.x0) * ee) + Math.sin(t * 3) * (cm.go ? 0.3 : 0.08), color: E.TYPES.baron.color, T: E.TYPES.baron, r: E.TYPES.baron.r, odo: ee * Math.hypot(cm.x1 - cm.x0, cm.y1 - cm.y0), laughT: cm.go ? 1 : 0, alive: true, moving: k > 0 && k < 1 ? 3 : 0 };
+        if (cg && cm.go && (aiming || cm.t < 0.5)) { // Turm schwenkt auf den Käfig, dann der Schuss
+          const want = Math.atan2(cg.y - fake.y, cg.x - fake.x), kk = Math.min(1, cm.aim / 0.55); let d = want - fake.ta; d = Math.atan2(Math.sin(d), Math.cos(d)); fake.ta += d * kk; fake.laughT = aiming ? 0 : 1;
+          if (!cm.fired && cm.aim >= 0.95) {
+            cm.fired = 1; cm.tracer = 0.14; cg.shot = true; this.cameoShot = true;
+            const mx = fake.x + Math.cos(want) * 0.95, my = fake.y + Math.sin(want) * 0.95;
+            this.burst(mx, my, 10, { colors: ['#fff6c8', '#ffd34d', '#ffffff'], speed: 4, life: 0.25, size: 0.07 });
+            this.burst(mx, my, 6, { colors: ['rgba(90,90,90,.6)', 'rgba(150,150,150,.5)'], speed: 1.2, life: 0.9, size: 0.2, grow: 1, drag: 1.5 });
+            if (!cg.gone) { this.burst(cg.x, cg.y, 14, { colors: ['#e8d9a0', '#d9c27a', '#ffffff'], speed: 2.6, life: 0.8, size: 0.06 }); this.cageShake = 0.6;
+              this.parts.push({ x: cg.x, y: cg.y - 0.75, vx: 0, vy: -0.3, life: 1.6, t: 0, size: 0.42, kind: 'text', txt: 'Aua!', color: '#ffd0d0', drag: 0.6, grow: 0 }); }
+            this.shake = Math.max(this.shake, 0.3); this.addLight(mx, my, 3, '#ffe9a8', 0.25);
+          }
+          if (cm.fired === 1 && cm.aim >= 1.35) { cm.fired = 2; pl.forEach((q, i) => this.parts.push({ x: q.x, y: q.y - 0.75, vx: 0, vy: -0.35, life: 2, t: 0, size: 0.4, kind: 'text', txt: i ? 'Du Fiesling!' : 'Er schießt auf den Igel!', color: '#fff6c8', drag: 0.6, grow: 0 })); }
+        }
         const al = Math.min(1, (cm.dur - cm.t) * 2.5);
         // Qualm aus dem Heck: im Stand kleine Wölkchen, beim Losfahren eine dicke schwarze Fahne
         cm.puff = (cm.puff || 0) - dt;
@@ -613,11 +629,13 @@
           const bx = fake.x - Math.cos(dir) * 0.85, by = fake.y - Math.sin(dir) * 0.85;
           for (const sd of [-0.3, 0.3]) this.parts.push({ x: bx - Math.sin(dir) * sd, y: by + Math.cos(dir) * sd, vx: -Math.cos(dir) * (drv ? 1.3 : 0.4) + (Math.random() - 0.5) * 0.5, vy: -Math.sin(dir) * (drv ? 1.3 : 0.4) - 0.35 + (Math.random() - 0.5) * 0.4, life: drv ? 1.7 : 1.1, t: 0, size: drv ? 0.17 : 0.1, color: ['#141217', '#1f1c24', '#2b2731'][Math.floor(Math.random() * 3)], drag: 1.1, grow: drv ? 1.1 : 0.8, kind: 'dot' }); }
         c.save(); c.beginPath(); c.rect(0, 0, W * ts, H * ts); c.clip(); this.drawTank(c, fake, al); c.restore(); // am Rand verschwindet er hinter der Hecke
+        if (cg && cm.tracer > 0) { cm.tracer -= dt; const wa = Math.atan2(cg.y - fake.y, cg.x - fake.x); c.save(); c.globalAlpha = Math.max(0, cm.tracer / 0.14); c.strokeStyle = '#fff6c8'; c.lineWidth = Math.max(1.5, ts * 0.05); c.lineCap = 'round'; c.beginPath(); c.moveTo((fake.x + Math.cos(wa) * 0.95) * ts, (fake.y + Math.sin(wa) * 0.95) * ts); c.lineTo(cg.x * ts, cg.y * ts); c.stroke(); c.restore(); }
+        if (aiming && cm.aim < 0.95) { c.save(); c.globalAlpha = Math.min(1, cm.aim * 5); c.font = '900 ' + Math.round(ts * 0.46) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = ts * 0.11; c.strokeStyle = '#2a1030'; c.fillStyle = '#fff2a0'; c.strokeText('Zielübung!', fake.x * ts, (fake.y - 1.35) * ts); c.fillText('Zielübung!', fake.x * ts, (fake.y - 1.35) * ts); c.restore(); }
         // Schüsse prallen an seiner Panzerung ab
         for (const bl of G.bullets || []) if (!bl.dead && bl.team !== 'e' && Math.hypot(bl.x - fake.x, bl.y - fake.y) < fake.r + 0.1) { bl.dead = true; this.cameoClang = true; this.burst(bl.x, bl.y, 8, { colors: ['#fff6c8', '#ffd34d', '#ffffff'], speed: 3, life: 0.35, size: 0.05 }); }
         if (cm.go && cm.t < 2.4) { c.save(); c.globalAlpha = Math.min(1, cm.t * 4, (2.4 - cm.t) * 3); c.font = '900 ' + Math.round(ts * 0.55) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = ts * 0.12; c.strokeStyle = '#2a1030'; c.fillStyle = '#fff2a0';
           const tx = fake.x * ts, ty = (fake.y - 1.4) * ts + Math.sin(t * 10) * ts * 0.05; c.strokeText('HAHAHA!', tx, ty); c.fillText('HAHAHA!', tx, ty); c.restore(); }
-        if (cm.go && !cm.said && cm.t > 0.35) { cm.said = 1; pl.forEach((q, i) => this.parts.push({ x: q.x, y: q.y - 0.75, vx: 0, vy: -0.35, life: 1.9, t: 0, size: 0.4, kind: 'text', txt: i ? 'Hinterher!' : 'Da ist er!', color: '#fff6c8', drag: 0.6, grow: 0 })); }
+        if (cm.go && !cm.said && cm.t > 0.35) { cm.said = 1; pl.forEach((q, i) => this.parts.push({ x: q.x, y: q.y - 0.75, vx: 0, vy: -0.35, life: 1.9, t: 0, size: 0.4, kind: 'text', txt: i ? 'Hinterher!' : cm.aim >= 0 ? 'Na warte, Baron!' : 'Da ist er!', color: '#fff6c8', drag: 0.6, grow: 0 })); }
         if (cm.said === 1 && cm.t > cm.dur - 0.25) { cm.said = 2; if (pl[0]) this.parts.push({ x: pl[0].x, y: pl[0].y - 0.75, vx: 0, vy: -0.35, life: 1.9, t: 0, size: 0.4, kind: 'text', txt: 'Mist, entwischt!', color: '#fff6c8', drag: 0.6, grow: 0 }); }
       }
     }
@@ -661,7 +679,7 @@
       c.shadowColor = 'rgba(20,12,4,.5)'; c.shadowBlur = ts * 0.55; c.shadowOffsetX = ts * 0.32; c.shadowOffsetY = ts * 0.4; // Sonne von links oben
       c.fillStyle = 'rgba(0,0,0,.25)';
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const k = G.cell(x, y); if (!'#bwxETYVRz&t'.includes(k)) continue;
+        const k = G.cell(x, y); if (!'#bwxETYVRz&tj'.includes(k)) continue;
         if (k === 't') { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h * 0.5, ts * 0.3, 0, TAU); c.fill(); continue; }
         if (k === 'x' || k === '&' || k === 'T' || k === 'Y' || k === 'R' || (k === '#' && th.blockStyle === 'tree')) { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h, ts * 0.42, 0, TAU); c.fill(); continue; }
         c.fillRect(x * ts, y * ts - h, ts, ts + h);
@@ -1209,6 +1227,20 @@
             this.stampScorch(ev.x, ev.y, ev.r);
             this.addLight(ev.x, ev.y, 5, '#ffb347', 0.8);
             this.shake = Math.max(this.shake, 0.5); this.flash = Math.max(this.flash, 0.35);
+            this.buildBlocks();
+            break;
+          case 'cagehit': // Käfig: Gitter klirrt, Späne fliegen
+            this.cageShake = 0.35;
+            this.burst(ev.x, ev.y, 9, { colors: ['#b9bcc4', '#e8eaee', '#8a6a44'], speed: 3, life: 0.6, size: 0.07, kind: 'chunk' });
+            this.burst(ev.x, ev.y, 6, { colors: ['#fff6c8', '#ffd34d'], speed: 3.5, life: 0.3, size: 0.05 });
+            break;
+          case 'freed': // Käfig bricht auf, das Tier hüpft heraus
+            this.burst(ev.x, ev.y, 24, { colors: ['#b9bcc4', '#8d9099', '#8a6a44', '#6b4a2b'], speed: 5, life: 1, size: 0.11, kind: 'chunk' });
+            this.burst(ev.x, ev.y, 14, { colors: ['#e8d9a0', '#d9c27a'], speed: 2.2, life: 0.9, size: 0.06 });
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.5, t: 0, size: 1.5, kind: 'ring', color: '#fff2a0', drag: 0, grow: 0 });
+            this.parts.push({ x: ev.x, y: ev.y - 0.8, vx: 0, vy: -0.4, life: 1.8, t: 0, size: 0.48, kind: 'text', txt: 'Frei!', color: '#fff27a', drag: 0.5, grow: 0 });
+            this.freed.push({ kind: ev.kind, x: ev.x, y: ev.y, t: 0, hurt: !!ev.hurt, heart: 0 });
+            this.shake = Math.max(this.shake, 0.25);
             this.buildBlocks();
             break;
           case 'cratehit':
@@ -2923,6 +2955,7 @@
       }
       for (const m of G.missiles || []) this.drawMissile(c, m); // Raketen fliegen über die Klötze
       this.drawBees(c, G, dt);
+      this.drawCage(c, G, dt);
       this.drawAmbient(c);
       this.drawWeather(c, dt);
       if (th.dark) this.drawDark(c, dt);
@@ -3054,6 +3087,66 @@
   Renderer.prototype.wxSound = function () {
     const t = this.wxTypes || [];
     return t.includes('storm') ? 'storm' : t.includes('blizzard') ? 'blizzard' : t.includes('rain') ? 'rain' : t.includes('drizzle') ? 'drizzle' : t.includes('snow') ? 'wind' : null;
+  };
+  // Käfig mit gefangenem Tier (Nebenmission) und die Tiere, die gerade freigekommen sind
+  Renderer.prototype.drawCage = function (c, G, dt) {
+    const AN = window.TANK_ANIMALS, ts = this.ts, tm = this.time || 0, k = G.cage; if (!AN) return;
+    this.cageShake = Math.max(0, (this.cageShake || 0) - dt);
+    const pl = G.players.map((q) => q.tank).filter((q) => q && q.alive);
+    const near = (x, y) => pl.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (k && !k.gone) {
+      const h = ts * 0.22, s = ts, sh = this.cageShake > 0 ? Math.sin(tm * 70) * ts * 0.04 * Math.min(1, this.cageShake / 0.35) : 0;
+      const x0 = (k.x - 0.5) * ts + sh, y0 = (k.y - 0.5) * ts - h, cx = x0 + s / 2, cy = y0 + s / 2, dmg = 3 - k.hp;
+      this.frameLight(k.x, k.y, 1.3, '#ffd9a0', 0.55); // in dunklen Räumen glimmt eine kleine Lampe am Käfig
+      // Seitenfläche mit Stäben, Boden mit Stroh
+      c.fillStyle = '#3a2a1c'; c.fillRect(x0 + s * 0.03, y0 + s - 1, s * 0.94, h + 1);
+      c.strokeStyle = '#7d828c'; c.lineWidth = Math.max(1, s * 0.035); for (let i = 0; i < 6; i++) { const bx = x0 + s * (0.1 + i * 0.16); c.beginPath(); c.moveTo(bx, y0 + s); c.lineTo(bx, y0 + s + h * 0.8); c.stroke(); }
+      c.fillStyle = '#5a4026'; c.fillRect(x0 + s * 0.03, y0 + s + h * 0.72, s * 0.94, h * 0.28);
+      c.fillStyle = '#c9a85c'; c.fillRect(x0 + s * 0.05, y0 + s * 0.05, s * 0.9, s * 0.9);
+      c.strokeStyle = 'rgba(120,90,30,.55)'; c.lineWidth = Math.max(1, s * 0.02);
+      for (let i = 0; i < 14; i++) { const hx = x0 + s * (0.1 + ((i * 37) % 80) / 100), hy = y0 + s * (0.1 + ((i * 53) % 80) / 100), ha = i * 1.9; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + Math.cos(ha) * s * 0.11, hy + Math.sin(ha) * s * 0.11); c.stroke(); }
+      // das Tier: schaut zum nächsten Spieler und wippt; nach dem Schuss des Barons kauert es zitternd
+      const q = near(k.x, k.y), look = k.shot ? 2.4 : q ? Math.atan2(q.y - k.y, q.x - k.x) + Math.sin(tm * 1.6) * 0.2 : Math.sin(tm) * 0.5;
+      AN.draw(c, k.kind, cx, cy, s * 0.7, look, tm, { shut: k.shot, tremble: k.shot, hop: k.shot ? 0 : Math.max(0, Math.sin(tm * 3.2)) ** 6 * 0.25 });
+      // Gitter von oben: mit jedem Treffer verbiegt und bricht ein Stab
+      c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const bx = x0 + s * (0.2 + i * 0.2), bent = (dmg >= 1 && i === 1) || (dmg >= 2 && (i === 0 || i === 2));
+        for (const [col, lw, off] of [['#4f545e', 0.05, 0], ['#b4b9c3', 0.03, 0], ['#f2f4f8', 0.01, -0.008]]) {
+          c.strokeStyle = col; c.lineWidth = Math.max(1, s * lw); c.beginPath();
+          if (bent && dmg >= 2 && i !== 1) { c.moveTo(bx + s * off, y0 + s * 0.06); c.lineTo(bx + s * (off + (i < 1 ? -0.07 : 0.07)), y0 + s * 0.32); c.moveTo(bx + s * off, y0 + s * 0.94); c.lineTo(bx + s * (off + (i < 1 ? 0.06 : -0.06)), y0 + s * 0.72); }
+          else if (bent) { c.moveTo(bx + s * off, y0 + s * 0.06); c.quadraticCurveTo(bx + s * (off + 0.13), y0 + s * 0.5, bx + s * off, y0 + s * 0.94); }
+          else { c.moveTo(bx + s * off, y0 + s * 0.06); c.lineTo(bx + s * off, y0 + s * 0.94); }
+          c.stroke();
+        }
+      }
+      // Holzrahmen mit Eisenecken und Vorhängeschloss
+      c.strokeStyle = '#4a321d'; c.lineWidth = s * 0.1; c.lineJoin = 'miter'; c.strokeRect(x0 + s * 0.05, y0 + s * 0.05, s * 0.9, s * 0.9);
+      c.strokeStyle = '#7a5631'; c.lineWidth = s * 0.045; c.strokeRect(x0 + s * 0.04, y0 + s * 0.04, s * 0.92, s * 0.92);
+      c.fillStyle = '#6b7079'; for (const [ex, ey] of [[0, 0], [1, 0], [0, 1], [1, 1]]) c.fillRect(x0 + ex * s * 0.86, y0 + ey * s * 0.86, s * 0.14, s * 0.14);
+      c.fillStyle = '#d7dae0'; for (const [ex, ey] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { c.beginPath(); c.arc(x0 + s * 0.07 + ex * s * 0.86, y0 + s * 0.07 + ey * s * 0.86, s * 0.028, 0, TAU); c.fill(); }
+      const lx = cx, ly = y0 + s * 1.0 + h * 0.3; c.strokeStyle = '#8d9099'; c.lineWidth = s * 0.035; c.beginPath(); c.arc(lx, ly - s * 0.05, s * 0.055, Math.PI, 0); c.stroke();
+      c.fillStyle = '#e0b23a'; c.fillRect(lx - s * 0.085, ly - s * 0.05, s * 0.17, s * 0.14); c.fillStyle = '#7a5a10'; c.beginPath(); c.arc(lx, ly + s * 0.015, s * 0.025, 0, TAU); c.fill();
+      // ab und zu ein Hilferuf
+      if (dt > 0 && G.state === 'play') { this.cageCall -= dt; if (this.cageCall <= 0) { this.cageCall = 7 + Math.random() * 5; this.parts.push({ x: k.x, y: k.y - 0.85, vx: 0, vy: -0.25, life: 2, t: 0, size: 0.36, kind: 'text', txt: k.shot ? 'Auuu …' : 'Hilfe!', color: '#ffffff', drag: 0.5, grow: 0 }); } }
+    }
+    if (!this.freed || !this.freed.length) return;
+    c.save(); c.beginPath(); c.rect(0, 0, W * ts, H * ts); c.clip();
+    for (const f of this.freed) {
+      f.t += dt;
+      const q = near(f.x, f.y), dance = f.hurt ? 1.9 : 1.5; let x = f.x, y = f.y, a, hop, al = 1;
+      if (f.t < dance) { // Freudensprünge (verletzt: nur kleine, vorsichtige Hüpfer), Herzchen steigen auf
+        a = q ? Math.atan2(q.y - f.y, q.x - f.x) : 0; hop = Math.abs(Math.sin(f.t * Math.PI / 0.5)) * (f.hurt ? 0.3 : 1);
+        f.heart -= dt; if (f.heart <= 0 && dt > 0) { f.heart = 0.28; this.parts.push({ x: f.x + (Math.random() - 0.5) * 0.5, y: f.y - 0.4, vx: (Math.random() - 0.5) * 0.4, vy: -0.9, life: 1.1, t: 0, size: 0.34, kind: 'text', txt: '♥', color: '#ff8fb0', drag: 0.4, grow: 0 }); }
+        if (!f.said && f.t > 0.5) { f.said = 1; this.parts.push({ x: f.x, y: f.y - 1.05, vx: 0, vy: -0.3, life: 1.8, t: 0, size: 0.4, kind: 'text', txt: f.hurt ? 'D-danke …' : 'Danke!', color: '#ffffff', drag: 0.5, grow: 0 }); }
+      } else { // ab ins Tierlager: in Sprüngen zum linken Rand hinaus
+        const v = f.hurt ? 4 : 7.5, d = (f.t - dance) * v; x = f.x - d; y = f.y + Math.sin(d * 0.7) * 0.25; a = Math.PI + Math.cos(d * 0.7) * 0.2; hop = Math.abs(Math.sin(d * (f.hurt ? 1.6 : 1.2))) * (f.hurt ? 0.45 : 0.9);
+        al = Math.min(1, Math.max(0, (x + 0.6) / 1.2)); if (x < -0.8) f.done = true;
+      }
+      AN.draw(c, f.kind, x * ts, y * ts, ts * 0.74, a, tm, { hop, tremble: f.hurt && f.t < dance, alpha: al });
+    }
+    c.restore();
+    this.freed = this.freed.filter((f) => !f.done && f.t < 9);
   };
   Renderer.prototype.drawBolt = function (c, dt, lo, hi) {
     const ts = this.ts;
