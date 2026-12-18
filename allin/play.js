@@ -8,6 +8,7 @@
   let name = localStorage.getItem('ai_name') || localStorage.getItem('kb_name') || localStorage.getItem('mq_name') || '';
   let peer = null, conn = null, S = null, wantConn = false, retryT = null, menuOpen = false, clockOff = 0;
   let L = { key: '' }; // lokale Eingaben zur aktuellen Frage
+  let confirmEnd = false;
 
   $('inpCode').value = code; $('inpName').value = name;
   function banner(msg, ms = 5000) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); setTimeout(() => b.classList.add('hidden'), ms); }
@@ -78,7 +79,7 @@
     document.body.style.setProperty('--me', me.color);
     if (s.q && s.q.key + s.qi !== L.key) L = { key: s.q.key + s.qi };
     const strip = s.q ? { ...s, q: { ...s.q, now: 0 } } : s;
-    const key = JSON.stringify([strip, menuOpen, L]);
+    const key = JSON.stringify([strip, menuOpen, L, confirmEnd]);
     if (key === lastKey) return;
     lastKey = key;
     $('btnMenu').classList.toggle('hidden', s.phase === 'lobby');
@@ -98,26 +99,33 @@
     $('sheet').innerHTML = menuOpen && s.phase !== 'lobby' ? `<div class="sheet-bg" data-a="menu"></div><div class="sheet glass">
       ${['ask', 'bet', 'runout', 'show', 'truth'].includes(s.phase) ? '<button class="btn secondary wide" data-a="skipQ">⏭ Frage abbrechen (Einsätze zurück)</button>' : ''}
       ${s.phase !== 'end' ? '<button class="btn secondary wide" data-a="finish">🏁 Jetzt abrechnen (Spielende)</button>' : ''}
-      <button class="btn bad wide" data-a="end">Zurück zur Lobby</button>
+      ${confirmEnd ? '<p class="muted small center-txt">Das Spiel wird beendet, alle Kontostände verfallen.</p><button class="btn bad wide" data-a="endYes">Ja, Spiel beenden</button>' : '<button class="btn bad wide" data-a="end">Zurück zur Lobby</button>'}
       <button class="btn wide" data-a="menu">Schließen</button></div>` : '';
     bind();
   }
-  function seg(key, val, opts) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${String(val) === String(v) ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`; }
+  function seg(key, val, opts, cls = '') { return `<div class="seg ${cls}">${opts.map(([v, l]) => `<button class="${String(val) === String(v) ? 'on' : ''}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</div>`; }
   function lobbyHtml() {
-    const st = S.settings;
-    return `<div class="center"><h2>Hi ${nm(S.me)}!</h2>
-      <div class="list">${S.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}</div>`).join('')}</div>
+    const st = S.settings, me = P(S.me), n = S.players.length;
+    const nQ = S.themen.filter((t) => st.cats[t.id]).reduce((a, t) => a + (t.n || 0), 0);
+    return `<div class="lob">
+      <div class="lob-me glass" style="--c:${me.color}"><span class="av big">${esc(me.name[0] || '?')}</span><div><small>Du sitzt am Tisch</small><b>${esc(me.name)}</b></div></div>
+      <div class="lob-table">${S.players.map((p, i) => `<span class="lchip ${i === S.me ? 'me' : ''}" style="--c:${p.color}"><i class="${p.online ? 'on' : 'off'}"></i>${esc(p.name)}</span>`).join('')}
+        ${n < S.maxp ? `<span class="lchip free">+ ${S.maxp - n} frei</span>` : ''}</div>
+      <details class="howto-box glass"><summary>🃏 So wird gespielt</summary>
+        <ol><li><b>Heimlich schätzen:</b> Antwort als Zahl eintippen.</li><li><b>Pokern:</b> 4 Setzrunden – schieben, mitgehen, erhöhen, aussteigen.</li>
+        <li><b>Hinweise:</b> Vor Runde 2, 3 und 4 kommt eine Hinweiskarte.</li><li><b>Showdown:</b> Am nächsten dran gewinnt den Pott, exakt = Bonus.</li>
+        <li><b>🕵️ Geheimtipp:</b> 3× pro Spiel, nur in Setzrunde 1–2.</li></ol></details>
       <div class="glass settings">
-        <div class="set-row col"><span>Spiellänge</span>${seg('len', st.len, [['kurz', 'Kurz<small>8 Fragen</small>'], ['mittel', 'Mittel<small>15 Fragen</small>'], ['lang', 'Lang<small>25 Fragen</small>']])}</div>
-        <div class="set-row col"><span>Startgeld</span>${seg('start', st.start, [[500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']])}</div>
-        <div class="set-row col"><span>Themen</span><div class="tgrid">${S.themen.map((t) => `<button class="tbtn ${st.cats[t.id] ? 'on' : ''}" data-cat="${t.id}">${t.icon} ${esc(t.name)}</button>`).join('')}</div></div>
+        <div class="set-row col"><span class="set-lbl">Spiellänge</span>${seg('len', st.len, [['kurz', 'Kurz<small>10 Fragen</small>'], ['mittel', 'Mittel<small>20 Fragen</small>'], ['lang', 'Lang<small>30 Fragen</small>'], ['marathon', 'Marathon<small>40 Fragen</small>']], 'g2')}</div>
+        <div class="set-row col"><span class="set-lbl">Startgeld</span>${seg('start', st.start, [[500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']])}</div>
+        <div class="set-row col"><span class="set-lbl">Themen <small>${nQ} Fragen</small></span><div class="tgrid">${S.themen.map((t) => `<button class="tbtn ${st.cats[t.id] ? 'on' : ''}" data-cat="${t.id}"><span>${t.icon}</span>${esc(t.name)}</button>`).join('')}</div></div>
       </div>
-      ${S.players.length < 2 ? '<p class="muted">Warte auf ein zweites Handy …</p>' : ''}
-      <button class="btn wide" data-a="start" ${S.players.length < 2 ? 'disabled' : ''}>Spiel starten</button></div>`;
+      ${n < 2 ? '<p class="muted center-txt">Warte auf ein zweites Handy …</p>' : ''}
+      <button class="btn wide start" data-a="start" ${n < 2 ? 'disabled' : ''}>Spiel starten${n >= 2 ? ` · ${n} am Tisch` : ''}</button></div>`;
   }
   function headHtml() {
     const q = S.q;
-    return `<div class="qhead"><span class="qnum">Frage ${S.qi + 1}/${S.total} · ${esc(q.theme)}${q.mach ? ' · <b class="mach">Mach-Frage</b>' : ''}</span><p class="qp">${esc(q.prompt)}</p>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}</div>`;
+    return `${q.special ? `<div class="sp-rib ${q.special.id}">${q.special.icon} ${esc(q.special.name)} · ${esc(q.special.txt)}</div>` : ''}<div class="qhead"><span class="qnum">Frage ${S.qi + 1}/${S.total} · ${esc(q.theme)}${q.mach ? ' · <b class="mach">Mach-Frage</b>' : ''}</span><p class="qp">${esc(q.prompt)}</p>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}</div>`;
   }
   const unitTxt = (q) => (q.unit === 'Jahr' ? 'Jahreszahl' : q.unit ? 'in ' + q.unit : '');
   // Ziffernblock
@@ -128,12 +136,19 @@
   }
   function prettyBuf(b) { const [i, d] = b.split(','); const n = i ? Number(i).toLocaleString('de-DE') : '0'; return d !== undefined ? n + ',' + d : n; }
   const bufVal = (b) => Number(String(b).replace(',', '.'));
+  // Wer fehlt noch – und wer ist gar nicht verbunden (dann kann man ohne ihn weiterspielen)?
+  function waitHtml() {
+    const wait = S.players.map((p, i) => ({ ...p, i })).filter((p) => !p.answered && !p.out);
+    if (!wait.length) return '<p class="muted">Gleich wird gepokert!</p>';
+    return `<p class="muted">Warte auf ${wait.map((p) => esc(p.name)).join(', ')} …</p>` + wait.filter((p) => !p.online && p.i !== S.me)
+      .map((p) => `<button class="btn small secondary" data-skip="${p.i}">📵 ${esc(p.name)} ist nicht verbunden – diese Frage ohne ${esc(p.name)}</button>`).join('');
+  }
   function askHtml() {
     const q = S.q;
+    if (q.out) return headHtml() + `<div class="center grow"><div class="big-ic">☕</div><h2>Du setzt diese Frage aus</h2><p class="muted">Ab der nächsten Frage bist du wieder dabei.</p></div>`;
     if (q.myAns !== null && q.myAns !== undefined) {
-      const wait = S.players.filter((p) => !p.answered);
       return headHtml() + `<div class="center grow"><div class="locked pop">🔒</div><h2>Dein Tipp: ${esc(withUnit(q.myAns, q.unit))}</h2>
-        <p class="muted">${wait.length ? 'Warte auf ' + wait.map((p) => esc(p.name)).join(', ') + ' …' : 'Gleich wird gepokert!'}</p>
+        ${waitHtml()}
         <button class="btn small secondary" data-a="unans">Ändern</button></div>${swHtml()}`;
     }
     if (L.buf === undefined) L.buf = '';
@@ -157,6 +172,7 @@
     const q = S.q, my = q.my;
     const tip = `<div class="tip">Dein Tipp: <b>${esc(withUnit(q.myAns, q.unit))}</b></div>`;
     const me = P(S.me);
+    if (me.out) return headHtml() + `<div class="center grow"><div class="big-ic">☕</div><h2>Du setzt diese Frage aus</h2><p class="muted">Ab der nächsten Frage bist du wieder dabei.</p></div>` + hintsHtml();
     if (me.folded) return headHtml() + tip + `<div class="center grow"><div class="big-ic">🙈</div><h2>Du bist ausgestiegen</h2><p class="muted">Schau zu, wie die anderen pokern.</p></div>` + hintsHtml() + swHtml();
     if (!my) {
       return headHtml() + tip + tipHtml() + `<div class="center grow"><p class="kicker">${STREET[q.street]}</p><h2>${nm(q.toAct)} ist dran …</h2>${q.log.length ? `<p class="muted">${esc(q.log[q.log.length - 1])}</p>` : ''}</div>` + hintsHtml() + swHtml();
@@ -168,12 +184,14 @@
       ${q.bet ? `<p class="muted small">Aktueller Einsatz ${money(q.bet)} · du hast ${money(my.contrib)} gesetzt</p>` : ''}
       <div class="acts">${my.canCheck ? '<button class="btn secondary" data-a="check">Schieben ✋</button>' : `<button class="btn bad" data-a="fold">Aussteigen</button><button class="btn good" data-a="call">${my.toCall >= my.stack ? 'All-in mitgehen' : 'Mitgehen'} ${money(my.toCall)}</button>`}</div>`;
     if (my.canRaise) {
-      if (my.minTo >= my.maxTo) h += `<button class="btn allin wide" data-a="raiseMax">🔥 ALL-IN auf ${money(my.maxTo)}</button>`;
+      const allIn = (v) => v >= my.allTo;
+      if (my.minTo >= my.maxTo) h += `<button class="btn ${allIn(my.maxTo) ? 'allin' : ''} wide" data-a="raiseMax">${allIn(my.maxTo) ? '🔥 ALL-IN auf' : 'Erhöhen auf'} ${money(my.maxTo)}</button>`;
       else {
         const potTo = (f) => Math.max(my.minTo, Math.min(my.maxTo, Math.round((q.bet + (q.pot + my.toCall) * f) / 10) * 10));
         h += `<div class="raise"><div class="r-row"><button class="btn secondary" data-r="-${step}">−</button><div class="r-val"><small>${q.bet ? 'Erhöhen auf' : 'Setzen'}</small><b>${money(L.raise)}</b></div><button class="btn secondary" data-r="+${step}">+</button></div>
-          <div class="r-quick"><button data-rto="${my.minTo}">Min</button><button data-rto="${potTo(0.5)}">½ Pott</button><button data-rto="${potTo(1)}">Pott</button><button data-rto="${my.maxTo}" class="hot">All-in</button></div>
-          <button class="btn wide ${L.raise >= my.maxTo ? 'allin' : ''}" data-a="raise">${L.raise >= my.maxTo ? '🔥 ALL-IN mit' : q.bet ? 'Erhöhen auf' : 'Setzen:'} ${money(L.raise)}</button></div>`;
+          <div class="r-quick"><button data-rto="${my.minTo}">Min</button><button data-rto="${potTo(0.5)}">½ Pott</button><button data-rto="${potTo(1)}">Pott</button><button data-rto="${my.maxTo}" class="hot">${allIn(my.maxTo) ? 'All-in' : 'Max'}</button></div>
+          <button class="btn wide ${allIn(L.raise) ? 'allin' : ''}" data-a="raise">${allIn(L.raise) ? '🔥 ALL-IN mit' : q.bet ? 'Erhöhen auf' : 'Setzen:'} ${money(L.raise)}</button>
+          ${my.maxTo < my.allTo ? `<p class="muted small">Mehr als ${money(my.maxTo)} kann niemand mitgehen.</p>` : ''}</div>`;
       }
     }
     return h + '</div>' + hintsHtml() + swHtml();
@@ -190,10 +208,12 @@
   }
   function resultHtml() {
     const q = S.q, r = q.res, me = S.me;
-    const g = r.gain[me] + r.bonus[me];
-    const won = r.winners.includes(me);
-    let h = headHtml() + `<div class="center"><div class="res-big ${won ? 'ok' : 'meh'} pop">${won ? '+' + money(g) : q.paid ? '−' + money(q.paid) : '±0 €'}</div>
-      <h2>${won ? (r.winners.length > 1 ? 'Geteilter Pott!' : q.foldWin !== null ? 'Alle sind ausgestiegen!' : 'Du warst am nächsten dran!') : r.winners.map((i) => nm(i)).join(' & ') + (r.winners.length > 1 ? ' teilen' : ' gewinnt')}</h2>`;
+    const g = r.gain[me] + r.bonus[me], net = g - (q.paid || 0);
+    const won = r.winners.includes(me), pots = (r.pots || [{ amt: r.pot, winners: r.winners }]).filter((pt, k) => !k || !pt.refund);
+    const sideWon = !won && pots.slice(1).some((pt) => pt.winners.includes(me));
+    let h = headHtml() + `<div class="center"><div class="res-big ${net > 0 ? 'ok' : 'meh'} pop">${net > 0 ? '+' + money(net) : net < 0 ? '−' + money(-net) : '±0 €'}</div>
+      <h2>${won ? (r.winners.length > 1 ? 'Geteilter Pott!' : q.foldWin !== null ? 'Alle sind ausgestiegen!' : 'Du warst am nächsten dran!') : r.winners.map((i) => nm(i)).join(' & ') + (r.winners.length > 1 ? ' teilen' : ' gewinnt')}</h2>
+      ${sideWon ? `<p class="bull">Du holst dir einen Nebentopf: +${money(r.gain[me])}</p>` : ''}${pots.length > 1 ? `<p class="muted small">${pots.map((pt, k) => `${k ? 'Nebentopf' : 'Hauptpott'} ${money(pt.amt)} → ${pt.winners.map((i) => esc(P(i).name)).join(' & ')}`).join(' · ')}</p>` : ''}`;
     if (r.bonus[me]) h += `<p class="bull">🎯 Volltreffer! +${money(r.bonus[me])} Bonus</p>`;
     if (r.bluff === me) h += '<p class="bluff">😏 Erfolgreich geblufft!</p>';
     if (r.early.includes(me)) h += '<p class="bluff">😬 Du lagst eigentlich näher dran …</p>';
@@ -228,6 +248,7 @@
     el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { const my = S.q.my; L.raise = Math.max(my.minTo, Math.min(my.maxTo, L.raise + Number(b.dataset.r))); rerender(); tap(); }));
     el.querySelectorAll('[data-rto]').forEach((b) => (b.onclick = () => { L.raise = Number(b.dataset.rto); rerender(); tap(); }));
     el.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => { send({ t: 'sw', cmd: b.dataset.sw }); tap(); }));
+    el.querySelectorAll('[data-skip]').forEach((b) => (b.onclick = () => { send({ t: 'skipP', i: Number(b.dataset.skip) }); tap(); }));
     el.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { send({ t: 'truth', v: Number(b.dataset.tv) }); tap(); }));
   }
   function rerender() { lastKey = ''; render(); }
@@ -242,7 +263,9 @@
   function tap() { if (navigator.vibrate) navigator.vibrate(12); }
   function act(a) {
     switch (a) {
-      case 'menu': menuOpen = !menuOpen; rerender(); break;
+      case 'menu': menuOpen = !menuOpen; confirmEnd = false; rerender(); break;
+      case 'end': if (S.phase !== 'end' && !confirmEnd) { confirmEnd = true; rerender(); break; } menuOpen = false; confirmEnd = false; send({ t: 'end' }); rerender(); break;
+      case 'endYes': menuOpen = false; confirmEnd = false; send({ t: 'end' }); rerender(); break;
       case 'sendAns': if (L.buf) { send({ t: 'ans', v: bufVal(L.buf) }); tap(); } break;
       case 'sendTruth': if (L.tb) { send({ t: 'truth', v: bufVal(L.tb) }); tap(); } break;
       case 'unans': L.buf = S.q.myAns !== null ? String(S.q.myAns).replace('.', ',') : ''; send({ t: 'unans' }); break;
@@ -250,7 +273,7 @@
       case 'raise': send({ t: 'act', a: 'raise', to: L.raise }); tap(); break;
       case 'raiseMax': send({ t: 'act', a: 'raise', to: S.q.my.maxTo }); tap(); break;
       case 'fix': L.tb = ''; send({ t: 'fix' }); break;
-      case 'skipQ': case 'end': case 'finish': menuOpen = false; send({ t: a }); rerender(); break;
+      case 'skipQ': case 'finish': menuOpen = false; send({ t: a }); rerender(); break;
       default: send({ t: a });
     }
   }

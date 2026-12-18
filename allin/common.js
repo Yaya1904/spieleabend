@@ -2,7 +2,7 @@
 window.AI = (() => {
   const PREFIX = 'allin-v1-';
   const NAME = 'Pi mal Daumen';
-  const COLORS = ['#f472b6', '#38bdf8', '#facc15', '#4ade80'];
+  const COLORS = ['#f472b6', '#38bdf8', '#facc15', '#4ade80', '#a78bfa', '#fb923c'];
 
   function randomCode() {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
