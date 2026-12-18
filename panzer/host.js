@@ -321,7 +321,15 @@
   function launch(fn) {
     if (launching) return; launching = true;
     A.play('enter'); fade(true, 650);
-    setTimeout(() => { try { fn(); } finally { launching = false; requestAnimationFrame(() => requestAnimationFrame(() => fade(false, 900))); } }, 700);
+    setTimeout(() => { try { fn(); } finally { launching = false; settle(() => fade(false, 900)); } }, 700);
+  }
+  // Erst aufblenden, wenn das neue Bild wirklich läuft: Das erste Bild einer Szene oder eines Raums baut oft noch auf und dauert länger.
+  // Gewartet wird im Schwarz, bis zwei Bilder hintereinander zügig kamen (höchstens 1,5 s) – so sieht man kein Stocken.
+  function settle(done) {
+    const t0 = performance.now(); let last = t0, ok = 0, fin = false;
+    const go = () => { if (!fin) { fin = true; done(); } };
+    const f = (t) => { ok = t - last < 50 ? ok + 1 : 0; last = t; if (ok >= 2 || t - t0 > 1500) go(); else requestAnimationFrame(f); };
+    requestAnimationFrame(f); setTimeout(go, 1800); // Sicherung, falls der Browser gerade keine Bilder liefert (Fenster im Hintergrund)
   }
   function toHub() {
     if (launching) return; launching = true;
@@ -573,10 +581,10 @@
     ['cut', 'cut3d', 'cutCap'].forEach((id) => $(id).classList.add('hidden')); 
     A.ambient(false); A.scene(null); A.loopsOff(); A.scoreOff();
     if (S.cutWhich === 'intro') { // die Szene endet im Schwarz; beim ersten Abenteuer folgt die Einführung, dann blendet der erste Raum auf
-      const go = () => { fade(true, 0); A.ambient(false); startRoom(0); setTimeout(() => fade(false, 800), 60); };
+      const go = () => { fade(true, 0); A.ambient(false); startRoom(0); settle(() => fade(false, 800)); };
       if (localStorage.getItem('bp_guide') === '1') go(); else { S.phase = 'none'; A.ambient(true); openGuide(go); }
     }
-    else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); setTimeout(() => fade(false, 900), 60); }
+    else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); settle(() => fade(false, 900)); }
     else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
   function cutTick(dt) {

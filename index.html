@@ -14,7 +14,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261218c';
+  var V = '20261218d';
   try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
   try { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
@@ -24,7 +24,7 @@
 })();
 </script>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="common/menu.css?v=20261218c">
+<link rel="stylesheet" href="common/menu.css?v=20261218d">
 </head>
 <body class="hub">
 <canvas id="bg" class="bgcv"></canvas>
@@ -47,7 +47,7 @@
 </section>
 
 <script src="vendor/three.min.js?v=r187b"></script>
-<script src="common/bg3d.js?v=20261218c"></script>
+<script src="common/bg3d.js?v=20261218d"></script>
 <script>
 (() => {
   const GAMES = [
