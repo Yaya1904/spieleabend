@@ -431,7 +431,7 @@
   const testShop = () => Object.fromEntries(ST.SHOP.filter((it) => it.id !== 'hull' && it.id !== 'heli').map((it) => [it.id, it.cost.length]));
   function startTest(room) { startStory(room, { room, lives: storyLives(), wallet: [9999, 9999], shop: [testShop(), testShop()], diff: S.diff, test: true }); }
   function testJump(d) { S.paused = false; pauseMenu.stack = []; S.arrived = false; S.gain = null; startRoom(Math.max(0, Math.min(ST.ROOMS.length - 1, S.room + d))); }
-  function startStory(room, sv) {
+  function startStory(room, sv, cut) { // cut: Vorschau aus dem Szenen-Studio ('intro', 'outro' oder 'cliff')
     S.test = !!(sv && sv.test); document.body.classList.toggle('testmode', S.test);
     if (!S.players.length) return;
     S.mode = 'story';
@@ -444,15 +444,18 @@
     S.storyT = sv ? sv.t || 0 : 0; S.room = room; S.ult = sv ? sv.ult || 0 : 0;
     S.animals = sv && Array.isArray(sv.animals) ? sv.animals.slice() : []; S.camps = sv && Array.isArray(sv.camps) ? sv.camps.slice() : []; S.campSeen = sv && Array.isArray(sv.campSeen) ? sv.campSeen.slice() : []; S.healed = sv ? sv.healed || 0 : 0; S.hurtRescue = !!(sv && sv.hurt); S.camp = null;
     S.cp = sv ? (sv.cp && sv.cp.wallet ? sv.cp : cpSnap(storyCheckpoint(room))) : null; S.cpNew = false; S.cpLoss = null;
-    const intro = room === 0 && !sv;
+    const intro = (room === 0 && !sv) || cut === 'intro';
     if (!intro) A.ambient(false); showScreen('game');
-    if (intro) playCut('intro'); else startRoom(room);
+    if (cut === 'outro') playCut('outro');
+    else if (cut === 'cliff') { S.talked = {}; S.talked[room + 'x'] = 1; playCut('cliff', ST.ROOMS[room].cliff); }
+    else if (intro) playCut('intro'); else startRoom(room);
   }
   function startRoom(r, quiet) {
     S.mode = 'story'; S.room = r;
     const R0 = ST.ROOMS[r], hide = {}, { lo, abil } = ST.loadoutFor(r);
     if (R0.secret && COL.found.includes(R0.secret)) hide.secret = null;
     if (R0.animal && (S.animals || []).includes(R0.animal.id)) hide.animal = null; // schon befreit: der Käfig ist weg
+    if (R0.boss) hide.helpers = ST.ANIMALS.filter((a) => (S.animals || []).includes(a.id)).map((a) => a.kind); // Endkampf: befreite Tiere bringen Hilfe
     const R = Object.keys(hide).length ? Object.assign({}, R0, hide) : R0;
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug', quiet);
     if (quiet) return;
@@ -585,7 +588,7 @@
       if (localStorage.getItem('bp_guide') === '1') go(); else { S.phase = 'none'; A.ambient(true); openGuide(go); }
     }
     else if (S.cutWhich === 'cliff') { fade(true, 0); goNext(S.room, true); settle(() => fade(false, 900)); }
-    else { S.phase = 'victory'; A.play('victory'); localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
+    else { S.phase = 'victory'; A.play('victory'); if (!S.test) localStorage.removeItem('bp_story'); setTimeout(() => { if (S.phase === 'victory') A.ambient(true); }, 3500); renderAll(); }
   }
   function cutTick(dt) {
     S.cutT += dt;
@@ -1136,7 +1139,7 @@
     }
     hudPrev = now;
     let enemies = foes.map(([ty, on], k) => { const f = fxAt('foe' + k, 'pop'); return `<span class="eic ${on ? '' : 'dead'}${f[0]}" style="${f[1]}">${foeIcon(ty, 28)}</span>`; }).join('');
-    if (boss) { const f = fxAt('boss', 'hit'); enemies = `<div class="bossbar${f[0]}" style="${f[1]}"><span class="bname">👑 ${esc(boss.name)}</span><div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i></div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies; }
+    if (boss) { const f = fxAt('boss', 'hit'); enemies = `<div class="bossbar${f[0]}" style="${f[1]}"><span class="bname">👑 ${esc(boss.name)}</span>${boss.rounds ? `<span class="bround r${boss.round}">Runde ${boss.round}/${boss.rounds}</span>` : ''}<div class="bb"><i style="width:${Math.max(0, 100 * boss.hp / boss.max)}%"></i>${boss.rounds ? '<b style="left:33.33%"></b><b style="left:66.67%"></b>' : ''}</div><span class="bhp">${boss.hp}/${boss.max}</span></div>` + enemies; }
     const total = story ? ST.ROOMS.length : LEVELS.length, at = story ? S.room : S.level;
     $('hMission').innerHTML = `<small>${story ? 'Raum' : 'Mission'}</small><b>${at + 1}</b><i>/ ${total}</i>`;
     $('hName').textContent = story ? L.name : L.name + ' · ' + WORLDS[worldOf(S.level)].name;
@@ -1482,7 +1485,17 @@
         case 'drilloff': hudDirty = true; break;
         case 'drillhit': A.play('drillhit'); if (ev.p !== undefined) rumble(ev.p, 0.5, 0.7, 110); break;
         case 'split': A.play('split'); break;
-        case 'summon': rumbleAll(0.4, 0.2, 500); A.play('summon'); toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;
+        case 'summon': rumbleAll(0.4, 0.2, 500); A.play('summon'); if (!(S.phaseToastT && performance.now() - S.phaseToastT < 500)) toast('👑 <b>Baron Krawall</b> ruft Verstärkung!'); break;
+        case 'bossphase':
+          hudDirty = true; S.phaseToastT = performance.now();
+          if (ev.n >= 3) { rumbleAll(1, 1, 700); A.play('thunder'); setTimeout(() => say('Ich mach euch platt!', 'baron'), 250); toast('🔥 <b>Letzte Runde!</b> Der Baron rast vor Wut: Er wird schneller, seine Felsen zerspringen, und er ruft Verstärkung.', 'perk'); }
+          else { setTimeout(() => say('Jetzt wirds dreckig!', 'baron'), 250); toast('🛢️ <b>Runde 2!</b> Der Baron ruft Verstärkung, und seine Bomben hinterlassen brennendes Öl – raus aus den Pfützen!', 'perk'); }
+          break;
+        case 'oilfire': A.play('fire'); break;
+        case 'helper':
+          setTimeout(() => A.play('squeak'), Math.max(0, ev.T * 1000 - 200));
+          if (!S.helpToastT || performance.now() - S.helpToastT > 6000) { S.helpToastT = performance.now(); setTimeout(() => { if (game && S.phase === 'play') { A.play('perk'); toast('🐾 <b>Eure Tierfreunde bringen Hilfe!</b> Sammelt ihre Päckchen ein.', 'perk'); } }, 1600); }
+          break;
         case 'repair': A.play('repair'); break;
         case 'tone': A.toneNote(ev.note); break;
         case 'wrong': A.play('wrong'); toast('🎵 Falsche Reihenfolge – hört noch einmal zu!'); break;
@@ -1769,6 +1782,18 @@
       }, 60);
     });
   }
+  // Szenen-Studio „Im Spiel ansehen“: host.html?szene=intro|outro|berg|sumpf|nacht|fluss|burg spielt die Szene im echten Spiel,
+  // mit denselben Blenden und dem Übergang in den Spielbildschirm. Läuft als Testmodus: Der Spielstand bleibt unberührt.
+  const SZENE = new URLSearchParams(location.search).get('szene');
+  function previewScene(name) {
+    const cl = ST.ROOMS.findIndex((r) => r.cliff === name), which = name === 'intro' || name === 'outro' ? name : cl >= 0 ? 'cliff' : null;
+    if (!which) return;
+    document.body.classList.add('vorschau');
+    while (S.players.length < 2) { const n = S.players.length; S.players.push({ pid: 'vorschau' + n, name: cleanName(savedNames()[n]) || 'Spieler ' + (n + 1), stats: newStats(), perks: [] }); }
+    const room = which === 'intro' ? 0 : which === 'outro' ? ST.ROOMS.length - 1 : cl;
+    launch(() => startStory(room, { room, lives: storyLives(), wallet: [60, 60], shop: [{}, {}], diff: S.diff, test: true }, which));
+  }
+  if (SZENE) addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goReady(); } });
   $('btnEnter').onclick = () => enter();
   // Aus der Spieleauswahl gekommen: kein zweiter Startbildschirm, direkt (aus Schwarz) ins Menü
   { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on', 'arrive'); document.documentElement.classList.remove('jump'); enter(true); A.ambient(true, true);
@@ -1776,6 +1801,7 @@
     const t0 = performance.now(), show = () => { if (window.Bg3D && Bg3D.ok && Bg3D.arrive) Bg3D.arrive(); fade(false, 900); setTimeout(() => f.classList.remove('arrive'), 1000); };
     const wait = () => { if ((window.Bg3D && Bg3D.ok && Bg3D.ready && !Bg3D.ready()) && performance.now() - t0 < 8000) setTimeout(wait, 50); else requestAnimationFrame(() => requestAnimationFrame(show)); };
     prep3d().then(() => setTimeout(wait, Math.max(0, 700 - (performance.now() - t0)))); }
+  else if (SZENE) { enter(true); prep3d().then(() => setTimeout(() => previewScene(SZENE), 900)); }
   else setTimeout(prep3d, 500); }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
   window.__bp = { startTest, testJump, openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
