@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#06140f">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>All-in – TV</title>
+<link rel="stylesheet" href="../style.css?v=20261218a">
+<link rel="stylesheet" href="host.css?v=20261218a">
+</head>
+<body class="tv">
+<div id="banner" class="banner hidden"></div>
+
+<section id="splash" class="screen">
+  <a class="back-link" href="../">← Spieleauswahl</a>
+  <div class="splash-inner">
+    <div class="chip-logo"><span>♠</span></div>
+    <h1 class="logo ai">All-in</h1>
+    <p class="muted">Das Quiz, bei dem ihr pokert</p>
+    <button id="btnEnter" class="btn">Los geht's</button>
+  </div>
+</section>
+
+<section id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo ai h2">All-in</div></div>
+    <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
+  </header>
+  <div class="lobby-grid">
+    <div class="glass panel join">
+      <h2>Mitspielen</h2>
+      <p class="muted">Mit der Handy-Kamera scannen</p>
+      <div id="qr" class="qr"></div>
+      <div class="code-line">Code <b id="roomCode">····</b></div>
+      <div id="joinUrl" class="muted small-url"></div>
+      <h3>Spieler</h3>
+      <div id="lobbyPlayers" class="lobby-players"></div>
+    </div>
+    <div class="col">
+      <div class="glass panel">
+        <h2>So läuft's</h2>
+        <ol class="rules">
+          <li><b>Antwort eintippen:</b> Zu jeder Frage tippt jeder heimlich eine Zahl ins Handy.</li>
+          <li><b>Pokern:</b> Vier Setzrunden – schieben, mitgehen, erhöhen, aussteigen oder All-in. Vor jeder neuen Runde deckt der Fernseher einen Hinweis auf.</li>
+          <li><b>Showdown:</b> Wer am nächsten dran ist, gewinnt den Pott. Exakt getroffen? Dann gibt's Bonus von der Bank.</li>
+          <li><b>Mach-Fragen:</b> Manche Lösungen findet ihr erst selbst heraus – zählen, im Handy nachschauen, messen oder stoppen.</li>
+        </ol>
+        <p class="muted small">Pleite? Die Bank gibt einen Kredit, der am Ende abgezogen wird. Gewonnen hat, wer zum Schluss am meisten Geld hat.</p>
+        <div id="lobbySettings"></div>
+      </div>
+      <div class="muted small center-txt" id="lobbyHint">Gestartet wird auf dem Handy.</div>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <header class="topbar game-top">
+    <div class="row"><div class="logo ai h2">All-in</div></div>
+    <div id="qInfo" class="qinfo"></div>
+    <div class="row"><span class="pill">Code <b id="roomCode2"></b></span><button id="btnMusic" class="btn small secondary" title="Musik">🎷</button><button id="btnMute" class="btn small secondary">🔊</button></div>
+  </header>
+  <main id="main" class="table"></main>
+  <footer id="seats" class="seats"></footer>
+</section>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="common.js?v=20261218a"></script>
+<script src="fragen.js?v=20261218a"></script>
+<script src="../klickbait/data.js"></script>
+<script src="host.js?v=20261218a"></script>
+</body>
+</html>

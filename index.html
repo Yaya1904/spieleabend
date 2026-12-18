@@ -14,7 +14,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261218e';
+  var V = '20261218ai';
   try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
   try { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
@@ -57,9 +57,9 @@
     { id: 'ohrwurm', name: 'Ohrwurm', sub: 'Das Musik-Duell', icon: '🎶', art: 'music',
       text: 'Song erkennen, buzzern, Kategorie meistern und den Song richtig auf deinem Zeitstrahl einordnen.',
       tags: ['2 Spieler', 'Handys als Buzzer', 'Spotify'], tv: 'ohrwurm/host.html', phone: 'ohrwurm/play.html' },
-    { id: 'klickbait', name: 'Klickbait', sub: 'Das YouTube-Quiz', icon: '▶️', art: 'quiz',
-      text: 'Thumbnails erraten, mehr Klicks?, echt oder fake, Dramen, Gedankenlesen – 16 Rundenarten, bis zu 2 Stunden.',
-      tags: ['2 Spieler', 'Handys als Controller', 'bis zu 2 Stunden'], tv: 'klickbait/host.html', phone: 'klickbait/play.html' },
+    { id: 'allin', name: 'All-in', sub: 'Das Quiz-Poker', icon: '🃏', art: 'quiz',
+      text: 'Jeder tippt heimlich eine Zahl, dann wird gepokert: Vier Setzrunden, nach jeder ein neuer Hinweis. Am nächsten dran gewinnt den Pott. Dazu Mach-Fragen, bei denen ihr zu Hause zählt, nachschaut oder stoppt.',
+      tags: ['2–4 Spieler', 'Handys als Controller', '30 Min. bis 2 Std.'], tv: 'allin/host.html', phone: 'allin/play.html' },
   ];
   const $ = (id) => document.getElementById(id);
   let sel = +(sessionStorage.getItem('sa_sel') || 0) % GAMES.length;
