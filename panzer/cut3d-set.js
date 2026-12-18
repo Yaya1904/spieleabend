@@ -73,7 +73,8 @@
   }
 
   // ---------- Gras: feine Halme auf gekreuzten Karten, wiegen sich im Wind ----------
-  function makeGrass(scene, far) {
+  // Generator: Die 30 000 Halme werden in Scheiben gesetzt, damit der Aufbau nebenher im Menü kein Bild kostet (makeGrass baut in einem Zug)
+  function* makeGrassG(scene, far) {
     const col = canvasTex(64, 128, (c) => { const g = c.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, '#5f8f34'); g.addColorStop(0.5, '#8fc04a'); g.addColorStop(1, '#d3ec8e'); c.fillStyle = g; c.fillRect(0, 0, 64, 128); });
     const alpha = canvasTex(256, 128, (c, w, h) => {
       c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff';
@@ -88,6 +89,7 @@
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float ph = instanceMatrix[3][0] * 1.3 + instanceMatrix[3][2] * 0.9; float k = uv.y * uv.y;\n transformed.x += (sin(uTime * 1.7 + ph) * 0.09 + sin(uTime * 3.1 + ph * 1.7) * 0.03) * k;\n transformed.z += cos(uTime * 1.3 + ph * 0.8) * 0.06 * k;\n#endif'); };
     const N = far ? 7000 : 30000, im = new T.InstancedMesh(geo, m, N), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(); let n = 0;
     for (let i = 0; i < N * 3 && n < N; i++) {
+      if (i % 5000 === 4999) yield;
       let x, z, h, w;
       if (far) { const a = rd() * 6.283, r = 11 + rd() * 16; x = Math.cos(a) * r; z = Math.sin(a) * r * 0.85 - 2; if (z > 7 || PLAN.onTrail(x, z, 1.4)) continue; h = 0.26 + rd() * 0.2; w = 0.5 + rd() * 0.3; }
       else { const a = rd() * 6.283, r = Math.sqrt(rd()) * 12.5; x = Math.cos(a) * r; z = Math.sin(a) * r * 0.82 - 0.6; h = PLAN.grass(x, z); if (!h) continue; h *= 0.75 + rd() * 0.6; w = 0.2 + rd() * 0.14 + h * 0.5; }
@@ -98,6 +100,7 @@
     im.userData.wind = (t) => { if (m.userData.sh) m.userData.sh.uniforms.uTime.value = t; };
     return im;
   }
+  const makeGrass = (scene, far) => { const g = makeGrassG(scene, far); let r; while (!(r = g.next()).done); return r.value; };
 
   // ---------- Blumen: Gänseblümchen, Glockenblumen, Mohn (je eine zusammengesetzte Form, vielfach gesetzt) ----------
   function flowerGeos() {
@@ -175,5 +178,5 @@
     const p = fx.puffs[i]; if (!p) return; p.position.set(x, y + k * 0.6 * s, z); p.scale.setScalar(s * (0.45 + k * 1.1)); p.material.opacity = Math.sin(Math.min(1, k * 4) * Math.PI / 2) * (1 - k) * op; p.material.rotation = p.userData.r + k * 1.2; p.material.color.set(col == null ? 0xffffff : col);
   }
 
-  Object.assign(C3, { PLAN, makeSky, makeGround, makeGrass, makeFlowers, mushroom, makeFx, puff, setRd: (n) => { sd = n; } });
+  Object.assign(C3, { PLAN, makeSky, makeGround, makeGrass, makeGrassG, makeFlowers, mushroom, makeFx, puff, setRd: (n) => { sd = n; } });
 })();

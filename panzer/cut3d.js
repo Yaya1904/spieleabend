@@ -36,9 +36,9 @@
   function step() {
     if (!jobs.length) return false;
     const a = performance.now(); let d = true;
-    try { d = jobs[0].next().done; } catch (e) { console.warn('3D-Szene: Bauabschnitt fehlgeschlagen', e); if (!world || !world.orte) { api.ok = false; jobs.length = 0; return false; } }
+    try { const r = jobs[0].next(); d = r.done; if (r.value) stat.at = r.value; } catch (e) { console.warn('3D-Szene: Bauabschnitt fehlgeschlagen', e); if (!world || !world.orte) { api.ok = false; jobs.length = 0; return false; } }
     if (d) jobs.shift();
-    const ms = performance.now() - a; stat.initSteps = (stat.initSteps || 0) + 1; stat.initSum = Math.round((stat.initSumF = (stat.initSumF || 0) + ms)); if (ms > (stat.initMaxF || 0)) { stat.initMaxF = ms; stat.initMax = Math.round(ms); } (stat.steps = stat.steps || []).push(Math.round(ms));
+    const ms = performance.now() - a; stat.initSteps = (stat.initSteps || 0) + 1; stat.initSum = Math.round((stat.initSumF = (stat.initSumF || 0) + ms)); if (ms > (stat.initMaxF || 0)) { stat.initMaxF = ms; stat.initMax = Math.round(ms); } (stat.steps = stat.steps || []).push(Math.round(ms)); if (ms > 12) (stat.slow = stat.slow || []).push((stat.at || '?') + ' ' + Math.round(ms));
     return jobs.length > 0;
   }
   function init(canvas) { // alles sofort fertig bauen
@@ -77,15 +77,15 @@
     scene.add(sun); scene.add(sun.target);
     world = {};
     const forest = world.forest = new T.Group(); scene.add(forest); // der ganze Zauberwald hängt an einer Gruppe: die Zwischenszenen spielen an eigenen Orten
-    yield; Object.assign(world, C3.makeGround(forest));
-    yield; world.grass = C3.makeGrass(forest, false);
-    yield; world.grassFar = C3.makeGrass(forest, true);
-    yield; world.flowers = C3.makeFlowers(forest);
-    yield; world.fx = C3.makeFx(scene);
+    yield 'boden'; Object.assign(world, C3.makeGround(forest));
+    yield 'gras'; world.grass = yield* C3.makeGrassG(forest, false);
+    yield 'gras fern'; world.grassFar = yield* C3.makeGrassG(forest, true);
+    yield 'blumen'; world.flowers = C3.makeFlowers(forest);
+    yield 'effekte'; world.fx = C3.makeFx(scene);
     // Abgas des Barons: dicke schwarze Wolken aus beiden Rohren (er verpestet den Wald)
     { const maps = [1, 2, 3, 4].map((i) => C3.tex('rauch' + i + '.webp', { srgb: true }));
       world.soot = Array.from({ length: 28 }, (_, i) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: maps[i % 4], color: 0x17141a, transparent: true, depthWrite: false, opacity: 0, rotation: i * 1.7 })); sp.userData.r = i * 1.7; sp.scale.setScalar(0.01); sp.renderOrder = 3; scene.add(sp); return sp; }); }
-    yield;
+    yield 'bäume';
     const cc = new T.Color();
     // Bäume (bis die Modelle geladen sind: einfache Platzhalter). Der Waldweg bleibt frei.
     const bark = mat(0x5a3d26, 0.95), nearTrees = [], trees = [], stones = [];
@@ -107,30 +107,30 @@
       tr.userData = { h, far: true, ph: i * 2.3, pl: { st: [0.15, 0.25, 8], hsl, ro: 0.9, bl } }; trees.push(tr);
     }
     world.bark = bark;
-    yield;
+    yield 'steine';
     // Steine am Rand der Lichtung
     const free = (x, z, r) => !PLAN.onTrail(x, z, 1.5 + r) && !PLAN.ramp(x, z) && !PLAN.keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2] + r);
     for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 5.5, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7 - 1, sr = 0.22 + rnd() * 0.3; if (z > 2.6 || !free(x, z, sr)) continue; const st = mesh(blob(sr, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), forest, x, 0.05, z, 1, 0.6, 1); st.userData = { r: sr }; stones.push(st); }
-    yield;
+    yield 'versteck';
     // Versteck der Mäuse hinten rechts: zwei Felsen, Fliegenpilze, Farn – dahinter parken die Blechpanzer hinter einem Busch
     const H = PLAN.hide, hide = world.hide = new T.Group(); forest.add(hide);
     world.rocks = [[H[0] - 0.24, H[1] + 0.13, 0.25, 0.3], [H[0] + 0.25, H[1] + 0.08, 0.19, 0.2]].map(([x, z, r, h], i) => { const g = new T.Group(); g.position.set(x, 0, z); g.userData = { r, h }; hide.add(g); mesh(blob(r, 2, 0.2, 3 + i * 4), mat(0x8a8a84, 0.9), g, 0, h * 0.42, 0, 1, h / r * 0.62, 0.8); return g; });
     world.shrooms = [];
-    for (const [x, z, s, fl] of [[H[0] - 0.62, H[1] + 0.32, 0.72, 0.15], [H[0] + 0.66, H[1] + 0.3, 0.5, 0.9], [H[0] + 0.02, H[1] + 0.42, 0.34, 0.4], [H[0] - 0.86, H[1] - 0.05, 0.4, 0.0], [-2.6, 1.9, 0.85, 0.2], [-2.95, 2.25, 0.5, 0.8], [-2.3, 2.3, 0.32, 0], [-5.6, -3.9, 0.7, 0.6], [6.9, 0.9, 0.6, 0.3], [7.2, 1.25, 0.36, 0.9]]) { if (world.shrooms.length % 3 === 0) yield; world.shrooms.push(C3.mushroom(forest, x, z, s, { flat: fl })); }
+    for (const [x, z, s, fl] of [[H[0] - 0.62, H[1] + 0.32, 0.72, 0.15], [H[0] + 0.66, H[1] + 0.3, 0.5, 0.9], [H[0] + 0.02, H[1] + 0.42, 0.34, 0.4], [H[0] - 0.86, H[1] - 0.05, 0.4, 0.0], [-2.6, 1.9, 0.85, 0.2], [-2.95, 2.25, 0.5, 0.8], [-2.3, 2.3, 0.32, 0], [-5.6, -3.9, 0.7, 0.6], [6.9, 0.9, 0.6, 0.3], [7.2, 1.25, 0.36, 0.9]]) { yield 'pilz'; world.shrooms.push(C3.mushroom(forest, x, z, s, { flat: fl })); }
     const bush = new T.Group(); bush.position.set(4.45, 0, -3.3); forest.add(bush);
     mesh(blob(0.6, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.42, 0, 1.2, 0.8, 0.9);
     Object.assign(world, { nearTrees, trees, stones, bush });
 
     // Figuren (jede ein eigener Abschnitt)
-    yield; world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
-    yield; world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
+    yield 'reh'; world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
+    yield 'kitz'; world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
     world.mice = [];
-    for (const [fur, col, nm] of [[0xc9c3c8, 0x2f6dff, 'kruemel'], [0xd8b08a, 0xff4f9a, 'flocke']]) { yield; const m = makeMouse(fur, col, nm); world.mice.push(m); scene.add(m.root); m.clip = new T.Plane(V(0, 1, 0), 100); m.mats.forEach((mt) => { mt.clippingPlanes = [m.clip]; mt.clipShadows = true; }); }
+    for (const [fur, col, nm] of [[0xc9c3c8, 0x2f6dff, 'kruemel'], [0xd8b08a, 0xff4f9a, 'flocke']]) { yield 'maus'; const m = yield* C3.makeMouseG(fur, col, nm); world.mice.push(m); scene.add(m.root); m.clip = new T.Plane(V(0, 1, 0), 100); m.mats.forEach((mt) => { mt.clippingPlanes = [m.clip]; mt.clipShadows = true; }); }
     world.mtanks = [];
-    for (const [col, num] of [[0x2f6dff, '1'], [0xff4f9a, '2']]) { yield; const t = yield* C3.makeTankG(col, MSC, { num }); world.mtanks.push(t); scene.add(t.root); }
-    yield; world.btank = yield* C3.makeBossG(1.9); scene.add(world.btank.root);
-    yield; world.baron = makeBaron(); resetBaron();
-    yield;
+    for (const [col, num] of [[0x2f6dff, '1'], [0xff4f9a, '2']]) { yield 'panzer'; const t = yield* C3.makeTankG(col, MSC, { num }); world.mtanks.push(t); scene.add(t.root); }
+    yield 'baronpanzer'; world.btank = yield* C3.makeBossG(1.9); scene.add(world.btank.root);
+    yield 'baron'; world.baron = makeBaron(); resetBaron();
+    yield 'krankenhaus';
     world.mud = mesh(new T.CircleGeometry(1, 32), new T.MeshPhysicalMaterial({ color: 0x3d2a18, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 0.35 }), forest, -1.6, 0.012, -0.9, 1.3, 1.3, 1); world.mud.rotation.x = -Math.PI / 2;
     // Waldkrankenhaus (Outro): weißes Häuschen mit rotem Dach und rotem Kreuz, davor ein Bettchen
     const hosp = world.hosp = new T.Group(); hosp.position.set(-7.0, 0, 1.4); hosp.rotation.y = 1.0; forest.add(hosp);
@@ -150,7 +150,7 @@
     mesh(SPH, mat(0xffffff, 0.9), bed, -0.36, 0.43, 0, 0.14, 0.06, 0.2); // Kissen
     world.blanket = mesh(rbox(0.6, 0.06, 0.58, 0.03), mat(0x7ab8ff, 0.85), bed, 0.15, 0.4, 0);
     world.hosp.visible = bed.visible = false;
-    yield;
+    yield 'herzen';
     // Herzchen über dem Bett
     const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'); hx.fillStyle = '#ff6f9a'; hx.beginPath(); hx.moveTo(32, 56); hx.bezierCurveTo(2, 34, 6, 9, 21, 9); hx.bezierCurveTo(27, 9, 32, 14, 32, 20); hx.bezierCurveTo(32, 14, 37, 9, 43, 9); hx.bezierCurveTo(58, 9, 62, 34, 32, 56); hx.fill(); // gezeichnet statt Schriftzeichen: sieht auf jedem Gerät gleich aus
     const heartT = new T.CanvasTexture(hc); heartT.colorSpace = T.SRGBColorSpace;
@@ -162,9 +162,9 @@
     world.party = [0xff4f9a, 0x4fc3ff, 0xffd34d].map((c) => { const l = new T.PointLight(c, 0, 7, 1.4); scene.add(l); return l; });
     // eigene Orte für die Zwischenszenen am Kapitelende, jeder ein eigener Abschnitt
     const orte = {};
-    for (const k in C3.orte || {}) { yield; orte[k] = C3.orte[k](scene); orte[k].g.visible = false; }
+    for (const k in C3.orteG || {}) { yield 'ort ' + k; orte[k] = yield* C3.orteG[k](scene); orte[k].g.visible = false; }
     world.orte = orte;
-    if (wald) yield* applyWald(); else if (waldFail) yield* placeholders();
+    yield 'wald'; if (wald) yield* applyWald(); else if (waldFail) yield* placeholders();
     world.done = true;
   }
   // einfache Bäume aus Stamm und Laubkugeln: nur, wenn die Modelle fehlen (Datei nicht ladbar) oder zu spät kommen
@@ -189,8 +189,14 @@
     if (envDone === 'sky' || !R || !scene) return;
     try {
       const m = sky.userData.maps.tag; pmrem = pmrem || new T.PMREMGenerator(R);
-      if (m && m.image) { scene.environment = pmrem.fromEquirectangular(m).texture; envDone = 'sky'; }
-      else if (!envDone) { scene.environment = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture; envDone = 'room'; C3.texReady().then(() => { const up = () => { ensureEnv(); if (envDone === 'sky' && lazyP) { compiled.clear(); compileSliced(); } }; if (lazyP) lazyP.then(up); else up(); }); }
+      if (m && m.image) {
+        // aus einer verkleinerten Kopie (1024 × 512): Das Hochladen des großen Himmelsbildes kostete hier allein ein paar Bilder,
+        // und die Spiegelkarte wird so genauso groß wie die Ersatzkarte – die Shader passen dann zu beiden.
+        const c = document.createElement('canvas'); c.width = 1024; c.height = 512; c.getContext('2d').drawImage(m.image, 0, 0, 1024, 512);
+        const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.mapping = T.EquirectangularReflectionMapping; t.generateMipmaps = false; t.minFilter = T.LinearFilter;
+        scene.environment = pmrem.fromEquirectangular(t).texture; t.dispose(); envDone = 'sky';
+      }
+      else if (!envDone) { scene.environment = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture; envDone = 'room'; C3.texReady().then(() => { if (lazyP) lazyP.then(ensureEnv); else ensureEnv(); }); }
     } catch (e) { envDone = envDone || 'room'; }
   }
   const MSC = 0.42; // Größe der Mäusepanzer
