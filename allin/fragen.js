@@ -1,4 +1,4 @@
-// All-in – Fragen. Jede Frage hat eine Zahl als Lösung und drei Hinweise, die nach und nach aufgedeckt werden.
+// Pi mal Daumen – Fragen. Jede Frage hat eine Zahl als Lösung und drei Hinweise, die nach und nach aufgedeckt werden.
 // { id, c: Thema, q: Frage, a: Lösung (Zahl), u: Einheit, h: [Hinweis 1, 2, 3], i: Info nach der Auflösung }
 // Mach-Fragen haben statt einer Lösung ein act-Feld: Die Lösung findet ihr erst am Ende heraus (zählen, nachschauen, messen, stoppen).
 //   act: { how: was ihr am Ende tut, need: was ihr dafür braucht (optional), sw: true = Stoppuhr am Handy }

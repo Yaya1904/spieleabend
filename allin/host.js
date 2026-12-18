@@ -1,4 +1,4 @@
-// All-in – TV-Ansicht (iPad per AirPlay auf dem Fernseher). Bedient wird alles über die Handys.
+// Pi mal Daumen – TV-Ansicht (iPad per AirPlay auf dem Fernseher). Bedient wird alles über die Handys.
 (() => {
   const { COLORS, Sfx, esc, fmt, withUnit, money, thumb, shuffle, pick } = AI;
   const $ = (id) => document.getElementById(id);
@@ -111,7 +111,7 @@
       case 'ping': return;
       case 'set': if (G.phase === 'lobby') setSetting(m.key, m.val); return;
       case 'cat': if (G.phase === 'lobby') { G.settings.cats[m.id] = !!m.on; refresh(); } return;
-      case 'start': if (G.phase === 'lobby') { if (N() < 2) banner('Für All-in braucht ihr mindestens zwei Handys.', 'info', 4000); else startGame(); } return;
+      case 'start': if (G.phase === 'lobby') { if (N() < 2) banner('Für Pi mal Daumen braucht ihr mindestens zwei Handys.', 'info', 4000); else startGame(); } return;
       case 'leave': if (G.phase === 'lobby') { G.players.splice(me, 1); online.delete(pid); refresh(); } return;
       case 'ans': if (G.phase === 'ask') answer(me, m.v); return;
       case 'unans': if (G.phase === 'ask' && q.ans[me] !== null) { q.ans[me] = null; refresh(); } return;

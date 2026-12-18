@@ -1,4 +1,4 @@
-/* All-in – Handy: Poker-Lounge */
+/* Pi mal Daumen – Handy: Poker-Lounge */
 :root { --gold: #e9c46a; --gold2: #b8862f; --gold3: #fff1c9; --cream: #fbf6ea; --serif: "Bodoni 72", "Didot", "Bodoni MT", Georgia, serif; }
 body.phone { font-size: 17px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); color: #f6f1e6;
   background: radial-gradient(700px 500px at 50% -10%, #3b2616 0%, transparent 65%), linear-gradient(180deg, #120d09, #0b0806); background-attachment: fixed; }
@@ -6,7 +6,7 @@ body.phone { font-size: 17px; min-height: 100vh; min-height: 100dvh; display: fl
 .muted { color: #b9ad97; }
 .glass { background: linear-gradient(180deg, rgba(30,22,15,.9), rgba(14,10,7,.92)); border: 1px solid rgba(233,196,106,.25); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .ph-top { display: flex; justify-content: space-between; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 14px 8px; }
-.ph-top .logo { font-size: 1.45em; }
+.ph-top .logo { font-size: 1.3em; white-space: nowrap; }
 .row-l { display: flex; align-items: center; gap: 8px; }
 .view { flex: 1; display: flex; flex-direction: column; padding: 0 14px 16px; gap: 10px; }
 .panel { padding: 22px; margin-top: 8vh; }

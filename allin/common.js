@@ -1,7 +1,7 @@
-// Gemeinsame Helfer für TV (host) und Handy (play) – All-in
+// Gemeinsame Helfer für TV (host) und Handy (play) – Pi mal Daumen
 window.AI = (() => {
   const PREFIX = 'allin-v1-';
-  const NAME = 'All-in';
+  const NAME = 'Pi mal Daumen';
   const COLORS = ['#f472b6', '#38bdf8', '#facc15', '#4ade80'];
 
   function randomCode() {

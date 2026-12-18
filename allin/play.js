@@ -1,4 +1,4 @@
-// All-in – Handy-Controller
+// Pi mal Daumen – Handy-Controller
 (() => {
   const { esc, fmt, withUnit, money } = AI;
   const $ = (id) => document.getElementById(id);

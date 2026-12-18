@@ -20,12 +20,12 @@ Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per P
 ### Technik
 Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
 
-## All-in – das Quiz-Poker
+## Pi mal Daumen – das Quiz-Poker
 Zu jeder Frage tippt jeder heimlich eine Zahl ins Handy. Dann wird gepokert: vier Setzrunden (schieben, mitgehen, erhöhen, aussteigen, All-in), vor jeder neuen Runde deckt der Fernseher einen Hinweis auf. Wer am Ende am nächsten an der Lösung liegt, gewinnt den Pott; ein exakter Treffer bringt Bonus von der Bank. Pleite? Die Bank gibt 500 € Kredit, der am Ende abgezogen wird. Der Grundeinsatz steigt im Lauf des Abends. Gesetzt wird nach „Table Stakes“: Niemand kann mehr setzen, als der kleinste noch beteiligte Stapel decken kann – so gibt es keine Nebentöpfe.
 
 Fragen: rund 90 Wissensfragen in positiven Themen (Tiere, Welt, Weltall, Mensch, Film/Musik/Spiele, Zeitreise, Sport, Essen, Winter) und knapp 30 **Mach-Fragen**, deren Lösung ihr erst am Ende selbst herausfindet: in der Wohnung zählen, im Handy nachschauen, messen oder mit der Stoppuhr am Handy stoppen. Dazu ein paar YouTube-Schätzfragen aus den Klickbait-Daten (Aufrufe, Abonnenten). Themen lassen sich in der Lobby am Handy an- und abwählen; jede Frage kann vor dem Setzen getauscht werden. Gespielte Fragen merkt sich das iPad.
 
-1. iPad: Spieleabend → All-in → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
+1. iPad: Spieleabend → Pi mal Daumen → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
 2. Handys (2–4): QR-Code scannen, Namen eingeben, Länge, Startgeld und Themen wählen, starten. Alles Weitere am Handy (Menü ☰: Frage abbrechen, abrechnen, zurück zur Lobby).
 
 Technik: `allin/fragen.js` (Fragen mit Hinweisen), `host.js` (TV, Spiellogik), `play.js` (Handy), `common.js` (Helfer, Klang). Das alte YouTube-Quiz **Klickbait** liegt weiter unter `klickbait/host.html`, ist aber nicht mehr in der Spieleauswahl.
