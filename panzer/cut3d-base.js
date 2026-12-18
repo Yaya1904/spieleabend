@@ -176,6 +176,28 @@
     };
     visit(root); return root;
   }
+  // Alles Starre unterhalb von root – egal wie tief verschachtelt – in Sammelnetze umsetzen: Gleiche Form mit gleichem Material
+  // wird EIN Zeichenaufruf mit vielen Standorten (InstancedMesh). Für Dinge, die sich nie einzeln bewegen und aus wenigen
+  // Modellen bestehen (ferne Bäume, Unterholz, Steine): aus Hunderten Zeichenaufrufen wird eine Handvoll, ohne die Formen zu
+  // kopieren. o.shadow === false: Die Sammelnetze werfen keinen Schatten.
+  function instanceDeep(root, o = {}) {
+    root.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(root.matrixWorld).invert(), buckets = new Map(), M = new T.Matrix4();
+    root.traverse((m) => {
+      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || m.userData.keep || !m.geometry) return;
+      for (let v = m; v && v !== root; v = v.parent) if (!v.visible) return;
+      const key = m.geometry.uuid + '|' + (Array.isArray(m.material) ? m.material.map((x) => x.uuid).join('+') : m.material.uuid) + '|' + (+m.castShadow) + (+m.receiveShadow) + '|' + m.renderOrder;
+      (buckets.get(key) || buckets.set(key, []).get(key)).push(m);
+    });
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const f = list[0], im = new T.InstancedMesh(f.geometry, f.material, list.length);
+      list.forEach((m, i) => im.setMatrixAt(i, M.multiplyMatrices(inv, m.matrixWorld)));
+      im.instanceMatrix.needsUpdate = true; im.castShadow = o.shadow === false ? false : f.castShadow; im.receiveShadow = f.receiveShadow; im.renderOrder = f.renderOrder;
+      list.forEach((m) => { if (m.parent) m.parent.remove(m); }); root.add(im);
+    }
+    return root;
+  }
   // alle Materialien einer Figur einsammeln (zum Abschneiden an der Lukenkante)
   function matsOf(root) { const s = new Set(); root.traverse((o) => { if (o.material) s.add(o.material); }); return [...s]; }
   function clipBelow(mats, y) { // y == null: nichts abschneiden
@@ -183,5 +205,5 @@
     mats.forEach((m) => { m.clippingPlanes = pl; m.clipShadows = true; });
   }
 
-  Object.assign(C3, { clamp, seg, sm, lerp, V, rnd, along, mixA, tex, canvasTex, glowTex, smokeTex, furTex, fur, mat, shiny, tin, glowMat, mesh, SPH, SPH_LO, SPH_XS, CYL, CONE, BOX, HEMI, cap, rbox, prism, lathe, tube, blob, many, bake, matsOf, clipBelow });
+  Object.assign(C3, { instanceDeep, clamp, seg, sm, lerp, V, rnd, along, mixA, tex, canvasTex, glowTex, smokeTex, furTex, fur, mat, shiny, tin, glowMat, mesh, SPH, SPH_LO, SPH_XS, CYL, CONE, BOX, HEMI, cap, rbox, prism, lathe, tube, blob, many, bake, matsOf, clipBelow });
 })();

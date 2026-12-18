@@ -250,10 +250,18 @@
       empty(tr); put(nm, tr, d.h + (d.far ? 2.4 : 1.7) + rd() * 0.8);
     }
     yield;
+    // Die fernen Bäume stehen still (nur die nahen wiegen sich) und sind nur zwei Modelle: je Form ein Sammelnetz mit allen
+    // Standorten. Schatten werfen sie dort hinten ohnehin nicht ins Bild.
+    const farG = world.farTrees = new T.Group(); world.forest.add(farG);
+    world.trees.forEach((tr) => { if (tr.userData.far) farG.add(tr); });
+    C3.instanceDeep(farG, { shadow: false });
+    yield;
+    const stoneG = new T.Group(); world.forest.add(stoneG);
     world.stones.forEach((st, i) => {
-      st.visible = false; const g = new T.Group(); g.position.set(st.position.x, 0, st.position.z); world.forest.add(g);
+      st.visible = false; const g = new T.Group(); g.position.set(st.position.x, 0, st.position.z); stoneG.add(g);
       put('Rock_Medium_' + (1 + i % 3), g, st.userData.r * 1.5, true);
     });
+    C3.instanceDeep(stoneG);
     world.rocks.forEach((g, i) => { empty(g); put('Rock_Medium_' + (i ? 3 : 1), g, g.userData.h, true, i ? 0.6 : 2.1); });
     empty(world.bush); put('Bush_Common_Flowers', world.bush, 1.05, true).scale.multiply(V(1.25, 1, 1.0));
     const dec = (name, x, z, h, parent) => { if (!wald[name]) return; const g = new T.Group(); g.position.set(x, 0, z); (parent || world.forest).add(g); put(name, g, h, true); return g; };
@@ -267,6 +275,7 @@
       if (!wald[k[0]]) { n++; continue; }
       dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), deco); n++; if (n % 12 === 0) yield;
     }
+    yield; C3.instanceDeep(deco);
     yield;
     const meadow = world.meadow = new T.Group(); world.forest.add(meadow);
     const mk = [['Flower_3_Group', 0.24, 0.34], ['Flower_4_Group', 0.24, 0.34], ['Fern_1', 0.26, 0.4], ['Flower_3_Group', 0.2, 0.3], ['Grass_Wispy_Tall', 0.3, 0.42], ['Flower_4_Group', 0.2, 0.3], ['Mushroom_Common', 0.1, 0.16]];
@@ -275,6 +284,7 @@
       if (PLAN.grass(x, z) < 0.13 || PLAN.onTrail(x, z, 2.2) || PLAN.keep.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2] + 0.4)) continue;
       dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), meadow); n++; if (n % 12 === 0) yield;
     }
+    yield; C3.instanceDeep(meadow);
   }
   // sanfter Wind: die nahen Bäume wiegen sich ganz leicht, das Gras bewegt sich
   function sway(t) {

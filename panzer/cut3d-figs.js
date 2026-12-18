@@ -88,6 +88,8 @@
       l.userData.hind = hind; l.userData.hx = x; l.userData.hy = hind ? -0.146 : -0.12; legs.push(l); shins.push(k); hoofs.push(hf);
     }
     const band = mesh(CYL, mat(0xffffff, 0.9), shins[0], 0, -0.16 * s, 0, 0.05 * s, 0.13 * s, 0.05 * s); band.visible = false; // Verband (Outro)
+    // starre Teile je Gruppe und Material verschmelzen (z. B. die vielen Fellflecken); alles, was die Regie einzeln bewegt, bleibt
+    if (C3.bake) C3.bake(root, [...eyes, ...lids, ...ears, ...cheeks, ...legs, ...shins, ...hoofs, band, tail, mouthPt, neck, head, body].filter((o) => o && o.isMesh));
     return { root, body, neck, head, eyes, lids, ears, cheeks, legs, shins, hoofs, band, tail, mouthPt, s, kid };
   }
   // Lider: 0 = offen, 1 = zu
