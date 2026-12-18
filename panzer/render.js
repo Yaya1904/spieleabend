@@ -86,8 +86,9 @@
   const LAMP_COLS = ['#ff6b8a', '#ffd34d', '#6fd6ff', '#8ef08e', '#c58af9'];
 
   function shade(hex, f) {
-    const n = parseInt(hex.slice(1), 16);
-    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    let r, g, b;
+    if (hex[0] === '#') { const n = parseInt(hex.slice(1), 16); r = (n >> 16) & 255; g = (n >> 8) & 255; b = n & 255; }
+    else { const m = hex.match(/[\d.]+/g) || [0, 0, 0]; r = +m[0]; g = +m[1]; b = +m[2]; } // auch 'rgb(r,g,b)' (z. B. schon einmal getönt)
     if (f > 0) { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } else { r *= 1 + f; g *= 1 + f; b *= 1 + f; }
     return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
   }
@@ -660,7 +661,8 @@
       c.shadowColor = 'rgba(20,12,4,.5)'; c.shadowBlur = ts * 0.55; c.shadowOffsetX = ts * 0.32; c.shadowOffsetY = ts * 0.4; // Sonne von links oben
       c.fillStyle = 'rgba(0,0,0,.25)';
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const k = G.cell(x, y); if (!'#bwxETYVRz&'.includes(k)) continue;
+        const k = G.cell(x, y); if (!'#bwxETYVRz&t'.includes(k)) continue;
+        if (k === 't') { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h * 0.5, ts * 0.3, 0, TAU); c.fill(); continue; }
         if (k === 'x' || k === '&' || k === 'T' || k === 'Y' || k === 'R' || (k === '#' && th.blockStyle === 'tree')) { c.beginPath(); c.arc((x + 0.5) * ts, (y + 0.5) * ts - h, ts * 0.42, 0, TAU); c.fill(); continue; }
         c.fillRect(x * ts, y * ts - h, ts, ts + h);
       }
@@ -677,6 +679,7 @@
         else if (k === 'R') this.drawRock(c, x, y, px, py - h, h);
         else if (k === 'z') this.drawSandbags(c, x, y, px, py - h, h);
         else if (k === 'w') this.drawFence(c, x, y, px, py, h);
+        else if (k === 't') this.drawSapling(c, x, y, px, py - h, h);
         else if (k === 'b' && G.hidden && G.hidden.has(y * W + x)) drawItemCrate(c, px, py - h, ts, h, G.whp && G.whp.get(y * W + x) === 1);
         else if (k === 'b') {
           const col = th.crate;
@@ -952,6 +955,38 @@
       for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(px + ts * 0.12, top + ts * (i * 0.22 + hash(x, y + i) * 0.05)); c.lineTo(px + ts * 0.88, top + ts * (i * 0.22 + hash(y, x + i) * 0.05)); c.stroke(); }
       if (th.snowCap) { c.fillStyle = 'rgba(255,255,255,.95)'; rrect(c, px - ts * 0.02, top - ts * 0.04, ts * 1.04, ts * 0.34, ts * 0.14); c.fill(); }
     }
+    // Junger Baum (Karte 't'): schmaler Stamm, kleine helle Krone. Fällt bei Explosionen um.
+    drawSapling(c, x, y, px, py, h) {
+      const ts = this.ts, th = this.theme, tree = th.blockStyle === 'tree', base = tree ? th.blocks[Math.floor(hash(x * 5 + 1, y * 3 + 2) * th.blocks.length)] : '#4f9a45';
+      const col = shade(base, 0.16), cx = px + ts / 2 + (hash(x, y * 7) - 0.5) * ts * 0.12, cy = py + ts / 2 + h * 0.6 + (hash(y, x * 3) - 0.5) * ts * 0.1, R = ts * 0.36;
+      c.fillStyle = 'rgba(40,28,14,.35)'; c.beginPath(); c.ellipse(cx + ts * 0.05, cy + ts * 0.2, ts * 0.2, ts * 0.1, 0, 0, TAU); c.fill(); // Wurzelteller
+      c.fillStyle = '#6b4a2a'; c.fillRect(cx - ts * 0.05, cy - ts * 0.02, ts * 0.1, ts * 0.26); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(cx - ts * 0.05, cy - ts * 0.02, ts * 0.03, ts * 0.26);
+      c.fillStyle = shade(col, -0.45); c.beginPath(); c.arc(cx + ts * 0.04, cy - ts * 0.04, R, 0, TAU); c.fill();
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.26 + hash(x, y) * 6, d = R * (i ? 0.46 : 0), r = R * (i ? 0.5 : 0.66), bx = cx + Math.cos(a) * d, by = cy - ts * 0.1 + Math.sin(a) * d;
+        const g = c.createRadialGradient(bx - r * 0.35, by - r * 0.4, r * 0.1, bx, by, r);
+        g.addColorStop(0, shade(col, 0.38)); g.addColorStop(0.65, col); g.addColorStop(1, shade(col, -0.3));
+        c.fillStyle = g; c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill();
+      }
+      if (th.snowCap) { c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(cx - R * 0.15, cy - ts * 0.16, R * 0.55, 0, TAU); c.fill(); }
+      else if (th.meadow && hash(x * 2, y * 9) < 0.5) { c.fillStyle = hash(x, y) < 0.5 ? '#fff1f6' : '#ffe9a8'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(cx + (hash(i * 3, x) - 0.5) * R * 1.3, cy - ts * 0.1 + (hash(y, i * 5) - 0.5) * R * 1.3, ts * 0.035, 0, TAU); c.fill(); } }
+    }
+    // Umgestürzter junger Baum: Stumpf und liegender Stamm mit Krone bleiben als Bodenbild liegen (befahrbar)
+    stampTrunk(x, y, dx, dy, burn) {
+      const c = this.decal.getContext('2d'), ts = this.ts, th = this.theme, a = Math.atan2(dy, dx);
+      c.save(); c.translate(x * ts, y * ts);
+      c.fillStyle = 'rgba(30,20,10,.3)'; c.beginPath(); c.ellipse(0, ts * 0.04, ts * 0.2, ts * 0.13, 0, 0, TAU); c.fill();
+      c.fillStyle = burn ? '#2b2420' : '#7a5632'; c.beginPath(); c.arc(0, 0, ts * 0.12, 0, TAU); c.fill();
+      c.fillStyle = burn ? '#3a312b' : '#d9b98a'; c.beginPath(); c.arc(0, 0, ts * 0.085, 0, TAU); c.fill();
+      c.strokeStyle = burn ? '#1c1714' : '#a8824f'; c.lineWidth = Math.max(1, ts * 0.015); c.beginPath(); c.arc(0, 0, ts * 0.045, 0, TAU); c.stroke();
+      c.rotate(a);
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(ts * 0.16, -ts * 0.02, ts * 0.62, ts * 0.13);
+      c.fillStyle = burn ? '#2b2420' : '#6b4a2a'; c.fillRect(ts * 0.16, -ts * 0.055, ts * 0.6, ts * 0.11);
+      c.fillStyle = burn ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.2)'; c.fillRect(ts * 0.16, -ts * 0.055, ts * 0.6, ts * 0.03);
+      const base = th.blockStyle === 'tree' ? th.blocks[0] : '#4f9a45', col = burn ? '#3b352f' : shade(base, 0.05);
+      for (let i = 0; i < 5; i++) { const px = ts * (0.72 + (i % 3) * 0.12), py = ts * ((i % 2 ? 0.1 : -0.1) + (Math.random() - 0.5) * 0.06), r = ts * (0.17 - i * 0.012); c.fillStyle = shade(col, -0.25 + i * 0.07); c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill(); }
+      c.restore();
+    }
     drawFence(c, x, y, px, py, h) {
       // Zerbrechliche Wand: helle Holzlatten, beschädigt mit Rissen
       const ts = this.ts, top = py - h, G = this.game;
@@ -1135,7 +1170,13 @@
             this.buildBlocks();
             break; }
           case 'burnt': this.buildBlocks(); break;
-          case 'wallhit': case 'wallbreak':
+          case 'sapfall':
+            this.burst(ev.x, ev.y, 16, { colors: ev.burn ? ['#3b352f', '#57493c', '#ff8a3d'] : ['#5fae4d', '#7cc45f', '#3f8a3a', '#a8d977'], speed: 3.2, life: 0.9, size: 0.09, kind: 'chunk' });
+            this.burst(ev.x + ev.dx * 0.5, ev.y + ev.dy * 0.5, 9, { colors: ['#c9a26a', '#8a6238', '#e2bf86'], speed: 2.4, life: 0.7, size: 0.07, kind: 'chunk' });
+            this.burst(ev.x + ev.dx * 0.7, ev.y + ev.dy * 0.7, 6, { colors: ['rgba(150,135,110,.45)'], speed: 0.8, life: 0.9, size: 0.25, grow: 0.8, drag: 1.5 });
+            this.stampTrunk(ev.x, ev.y, ev.dx, ev.dy, ev.burn);
+            this.buildBlocks();
+            break;
             this.burst(ev.x, ev.y, ev.e === 'wallbreak' ? 18 : 7, { colors: ['#e2bf86', '#c9a26a', '#f1d9ae'], speed: 2.6, life: 0.8, size: 0.1, kind: 'chunk' });
             this.buildBlocks();
             break;
@@ -1186,6 +1227,7 @@
             this.burst(ev.x, ev.y, 8, { colors: ev.e === 'emp' ? ['#bfe6ff'] : ['rgba(230,230,230,.8)', '#ffd36b'], speed: 1.5, life: 0.4, size: 0.1, grow: 0.5 });
             break;
           case 'shellboom':
+            if (ev.big) { this.burst(ev.x, ev.y, 46, { colors: ['#fff7cf', '#ffd36b', '#ff8f3d', '#ff5a2e'], speed: 7.5, life: 0.75, size: 0.3, grow: 1 }); this.burst(ev.x, ev.y, 22, { colors: ['rgba(60,55,50,.6)', 'rgba(110,100,90,.5)'], speed: 2.4, life: 2, size: 0.5, grow: 1.2, drag: 1.2 }); this.burst(ev.x, ev.y, 18, { colors: ['#5a4a38', '#7a6648', '#3c3228'], speed: 6, life: 0.9, size: 0.09, grow: 0, drag: 2.2 }); this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.5, t: 0, size: ev.r * 1.5, kind: 'ring', color: '#fff0c8', drag: 0, grow: 0 }); this.shake = Math.max(this.shake, 0.42); this.flash = Math.max(this.flash, 0.22); this.addLight(ev.x, ev.y, 6, '#ffc36b', 0.8); }
             this.burst(ev.x, ev.y, 34, { colors: ['#fff3b0', '#ffc04d', '#ff7a33', '#ff4d2e'], speed: 4.5, life: 0.55, size: 0.22, grow: 0.8 });
             this.burst(ev.x, ev.y, 16, { colors: ['rgba(70,65,60,.55)', 'rgba(120,110,100,.45)'], speed: 1.6, life: 1.4, size: 0.35, grow: 1, drag: 1.4 });
             this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.35, t: 0, size: ev.r * 1.1, kind: 'ring', color: '#ffd9a0', drag: 0, grow: 0 });
@@ -2456,10 +2498,36 @@
       if (t.hurt > 0 || t.stunT > 0) { c.save(); c.globalAlpha = 0.5; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, ts * 0.4, 0, TAU); c.fill(); c.restore(); }
     }
     // Bombe im Bogenflug: Schatten wandert, Landeplatz pulsiert rot (EMP blau)
+    // Mörsergranate des Spielers: Zielkreis am Boden, Schatten, dicke Granate mit Leitwerk, Rauchfahne
+    drawMortarShell(c, s, k, gx, gy, hgt) {
+      const ts = this.ts, R = s.r * ts, x1 = s.x * ts, y1 = s.y * ts, pulse = 0.5 + 0.5 * Math.sin(this.time * (10 + 18 * k));
+      c.save();
+      c.fillStyle = 'rgba(255,150,40,' + (0.08 + 0.2 * k) + ')'; c.beginPath(); c.arc(x1, y1, R, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,200,90,' + (0.5 + 0.45 * pulse) + ')'; c.lineWidth = ts * 0.07; c.setLineDash([ts * 0.42, ts * 0.2]); c.lineDashOffset = this.time * ts * 1.5;
+      c.beginPath(); c.arc(x1, y1, R * 0.94, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.lineWidth = ts * 0.05; c.beginPath(); c.arc(x1, y1, R * (1 - k), 0, TAU); c.stroke();
+      const sh = 1 - Math.min(1, hgt / 6);
+      c.fillStyle = 'rgba(0,0,0,' + (0.16 + 0.2 * sh) + ')'; c.beginPath(); c.ellipse(gx * ts, gy * ts, ts * (0.16 + 0.16 * sh), ts * (0.09 + 0.08 * sh), 0, 0, TAU); c.fill();
+      // Flugrichtung auf dem Bild: Ableitung der Bahn (inkl. Höhe)
+      const dk = 0.02, k2 = Math.min(1, k + dk), d = Math.hypot(s.x - s.x0, s.y - s.y0), h2 = 4 * k2 * (1 - k2) * (0.9 + d * 0.3);
+      const bx = gx * ts, by = (gy - hgt) * ts, nx = (s.x0 + (s.x - s.x0) * k2) * ts, ny = (s.y0 + (s.y - s.y0) * k2 - h2) * ts;
+      const ang = k >= 1 ? Math.PI / 2 : Math.atan2(ny - by, nx - bx), sc = ts * (0.2 + Math.min(0.14, hgt * 0.03));
+      if (this.chance(0.8)) this.parts.push({ x: gx, y: gy - hgt, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, life: 0.55, t: 0, size: 0.1, color: 'rgba(225,220,210,.5)', drag: 1, grow: 0.5, kind: 'dot' });
+      c.translate(bx, by); c.rotate(ang);
+      c.fillStyle = 'rgba(255,190,90,.9)'; c.beginPath(); c.moveTo(-sc * 1.3, 0); c.lineTo(-sc * (2 + 0.5 * pulse), -sc * 0.28); c.lineTo(-sc * (2.5 + 0.7 * pulse), 0); c.lineTo(-sc * (2 + 0.5 * pulse), sc * 0.28); c.closePath(); c.fill(); // Treibflamme
+      c.fillStyle = '#3b4148'; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(-sc * 0.7, 0); c.lineTo(-sc * 1.5, q * sc * 0.75); c.lineTo(-sc * 1.25, 0); c.closePath(); c.fill(); } // Leitwerk
+      const bg = c.createLinearGradient(0, -sc * 0.55, 0, sc * 0.55); bg.addColorStop(0, '#9aa3ad'); bg.addColorStop(0.45, '#5d6670'); bg.addColorStop(1, '#2c3238');
+      c.fillStyle = bg; c.beginPath(); c.moveTo(-sc * 1.25, -sc * 0.22); c.quadraticCurveTo(-sc * 0.4, -sc * 0.62, sc * 0.5, -sc * 0.5); c.quadraticCurveTo(sc * 1.35, -sc * 0.3, sc * 1.5, 0); c.quadraticCurveTo(sc * 1.35, sc * 0.3, sc * 0.5, sc * 0.5); c.quadraticCurveTo(-sc * 0.4, sc * 0.62, -sc * 1.25, sc * 0.22); c.closePath(); c.fill();
+      c.fillStyle = '#ffc857'; c.fillRect(sc * 0.25, -sc * 0.52, sc * 0.2, sc * 1.04); // Farbring
+      c.fillStyle = '#d94a2e'; c.beginPath(); c.moveTo(sc * 1.05, -sc * 0.3); c.quadraticCurveTo(sc * 1.45, -sc * 0.2, sc * 1.5, 0); c.quadraticCurveTo(sc * 1.45, sc * 0.2, sc * 1.05, sc * 0.3); c.closePath(); c.fill(); // Zünderkappe
+      c.restore();
+      this.frameLight(gx, gy - hgt, 1.2, '#ffb45a', 0.3);
+    }
     drawShell(c, s) {
-      const ts = this.ts, k = Math.min(1, s.t / s.T), emp = s.kind === 'emp', net = s.kind === 'net';
-      const gx = s.x0 + (s.x - s.x0) * k, gy = s.y0 + (s.y - s.y0) * k, d = Math.hypot(s.x - s.x0, s.y - s.y0), hgt = 4 * k * (1 - k) * (0.6 + d * 0.18);
-      const col = emp ? '80,200,255' : net ? '235,200,110' : '255,60,48', R = s.r * ts;
+      const ts = this.ts, k = Math.min(1, s.t / s.T), emp = s.kind === 'emp', net = s.kind === 'net', mort = s.kind === 'mortar';
+      const gx = s.x0 + (s.x - s.x0) * k, gy = s.y0 + (s.y - s.y0) * k, d = Math.hypot(s.x - s.x0, s.y - s.y0), hgt = 4 * k * (1 - k) * (mort ? 0.9 + d * 0.3 : 0.6 + d * 0.18);
+      const col = emp ? '80,200,255' : net ? '235,200,110' : mort ? '255,170,50' : '255,60,48', R = s.r * ts;
+      if (mort) { this.drawMortarShell(c, s, k, gx, gy, hgt); return; }
       c.save();
       c.fillStyle = 'rgba(' + col + ',' + (0.1 + 0.22 * k) + ')'; c.beginPath(); c.arc(s.x * ts, s.y * ts, R, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(' + col + ',' + (0.55 + 0.4 * Math.sin(this.time * 14)) + ')'; c.lineWidth = ts * 0.06;
@@ -2556,6 +2624,27 @@
       c.fillStyle = '#f2c14e'; c.fillRect(-ts * 0.05, -ts * 0.085, ts * 0.05, ts * 0.17);
       c.restore();
     }
+    // Mörser-Zielhilfe: hoher Bogen vom Panzer zum Zielkreis, der Kreis zeigt die Wucht der Granate
+    drawMortarAim(c, al) {
+      const ts = this.ts, x0 = al.x * ts, y0 = al.y * ts, x1 = al.tx * ts, y1 = al.ty * ts, R = al.r * ts, d = Math.hypot(al.tx - al.x, al.ty - al.y);
+      const lift = (0.9 + d * 0.3) * ts, pulse = 0.5 + 0.5 * Math.sin(this.time * 9);
+      c.save();
+      c.lineCap = 'round'; c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = ts * 0.12; c.setLineDash([ts * 0.16, ts * 0.2]); c.lineDashOffset = -this.time * ts * 2.4;
+      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - lift, x1, y1); c.stroke();
+      c.strokeStyle = '#ffd36b'; c.lineWidth = ts * 0.07; c.globalAlpha = 0.9;
+      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - lift, x1, y1); c.stroke();
+      c.setLineDash([]); c.globalAlpha = 1;
+      const g = c.createRadialGradient(x1, y1, R * 0.15, x1, y1, R);
+      g.addColorStop(0, 'rgba(255,190,70,' + (0.1 + 0.08 * pulse) + ')'); g.addColorStop(0.8, 'rgba(255,120,40,' + (0.2 + 0.1 * pulse) + ')'); g.addColorStop(1, 'rgba(255,90,30,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x1, y1, R, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = ts * 0.13; c.beginPath(); c.arc(x1, y1, R * 0.94, 0, TAU); c.stroke();
+      c.strokeStyle = al.color || '#ffd36b'; c.lineWidth = ts * 0.07; c.setLineDash([ts * 0.42, ts * 0.2]); c.lineDashOffset = this.time * ts * 1.5;
+      c.beginPath(); c.arc(x1, y1, R * 0.94, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = '#fff3c4'; c.lineWidth = ts * 0.05;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + this.time * 0.8; c.beginPath(); c.moveTo(x1 + Math.cos(a) * R * 0.2, y1 + Math.sin(a) * R * 0.2); c.lineTo(x1 + Math.cos(a) * R * 0.5, y1 + Math.sin(a) * R * 0.5); c.stroke(); }
+      c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(x1, y1, ts * 0.06, 0, TAU); c.fill();
+      c.restore();
+    }
     drawMissileAim(c, al) {
       const ts = this.ts;
       let x = al.x, y = al.y; const dx = Math.cos(al.a), dy = Math.sin(al.a);
@@ -2629,6 +2718,7 @@
       this.drawFloorFx(c);
       if (aims) for (const al of aims) {
         if (al && al.missile) { this.drawMissileAim(c, al); continue; }
+        if (al && al.mortar) { this.drawMortarAim(c, al); continue; }
         if (!al || al.pts.length < 2) continue;
         c.save();
         c.strokeStyle = al.color; c.globalAlpha = al.strong ? 0.75 : 0.32; c.lineWidth = ts * 0.06; c.lineCap = 'round';
@@ -2731,6 +2821,19 @@
         if (t.T && t.T.owl) this.drawOwlWings(c, t, alpha);
         if (t.onWater) this.drawRaft(c, t);
         this.drawTank(c, t, alpha);
+        if (t.mort && t.team === 'p' && !t.mouse) { // angebauter Mörser: kurzes Rohr auf der Heckplatte, glüht beim Zielen
+          const pl = G.players[t.pIdx], on = pl && pl.mortOn, off = t.heli ? 0 : -0.24 * (t.r / TANK_R), mx = (t.x + Math.cos(t.a) * off) * ts, my = (t.y + Math.sin(t.a) * off) * ts, u = ts * 0.1 * (t.r / TANK_R);
+          c.save(); c.globalAlpha = alpha; c.translate(mx, my); c.rotate(t.ta);
+          c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(u * 0.2, u * 0.3, u * 1.55, 0, TAU); c.fill();
+          c.fillStyle = '#3a4047'; c.beginPath(); c.arc(0, 0, u * 1.5, 0, TAU); c.fill();
+          c.strokeStyle = '#1e2226'; c.lineWidth = u * 0.3; c.stroke();
+          const tg = c.createLinearGradient(0, -u, 0, u); tg.addColorStop(0, '#aab3bd'); tg.addColorStop(0.5, '#6d7680'); tg.addColorStop(1, '#3d444b');
+          c.fillStyle = tg; c.beginPath(); c.moveTo(-u * 0.9, -u * 0.8); c.lineTo(u * 1.5, -u * 0.95); c.lineTo(u * 1.5, u * 0.95); c.lineTo(-u * 0.9, u * 0.8); c.closePath(); c.fill();
+          c.fillStyle = '#14171a'; c.beginPath(); c.ellipse(u * 1.5, 0, u * 0.42, u * 0.95, 0, 0, TAU); c.fill();
+          c.fillStyle = '#ffc857'; c.fillRect(-u * 0.35, -u * 0.86, u * 0.3, u * 1.72);
+          if (on) { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,170,60,' + (0.45 + 0.3 * Math.sin(this.time * 12)) + ')'; c.beginPath(); c.ellipse(u * 1.5, 0, u * 0.5, u * 1.05, 0, 0, TAU); c.fill(); }
+          c.restore();
+        }
         if (t.T && t.T.pumps && !(t.stunT > 0) && G.tanks.some((o) => o.alive && o.T && o.T.pumpe)) { // Kraftfeld der Pumpen
           c.save(); const x = t.x * ts, y = t.y * ts, Rr = t.r * ts * 1.45;
           const g = c.createRadialGradient(x, y, Rr * 0.6, x, y, Rr);

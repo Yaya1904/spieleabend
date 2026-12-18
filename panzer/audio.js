@@ -243,6 +243,7 @@ window.TankAudio = (() => {
     },
     mghit() { noise(0.04, { filter: 'highpass', freq: 3500, vol: 0.12 }); tone(1800 + Math.random() * 400, 0.03, { vol: 0.05, type: 'triangle' }); },
     casing() { const f = 4200 + Math.random() * 1500; tone(f, 0.05, { vol: 0.025, type: 'sine' }); tone(f * 1.33, 0.04, { vol: 0.015, type: 'sine', at: 0.05 }); },
+    treefall() { noise(0.05, { filter: 'highpass', freq: 2500, vol: 0.24 }); noise(0.1, { filter: 'bandpass', freq: 900, vol: 0.2, at: 0.04 }); tone(190, 0.28, { to: 85, type: 'sawtooth', vol: 0.045, at: 0.05 }); noise(0.5, { filter: 'highpass', freq: 3200, vol: 0.07, at: 0.15, attack: 0.12 }); tone(72, 0.22, { to: 40, vol: 0.2, type: 'sine', at: 0.46 }); noise(0.14, { filter: 'lowpass', freq: 320, vol: 0.2, at: 0.46 }); },
     bombdrop() { tone(1900, 0.7, { to: 500, vol: 0.06, type: 'sine' }); noise(0.15, { filter: 'lowpass', freq: 600, vol: 0.15 }); },
     rocket() {
       // Raketenstart: tiefer Druckstoß und aufsteigendes Fauchen

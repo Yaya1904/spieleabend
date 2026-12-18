@@ -120,7 +120,7 @@
   const solo = (o, k) => (S.players.length === 1 && o[k + '1']) || o[k];
   const CONTROLS = [
     ['ls', 'Fahren', 'Linker Stick'], ['rs', 'Zielen', 'Rechter Stick – der Turm folgt weich, kleine Zielhilfe'],
-    ['r2', 'Schießen', 'R2 oder R1 – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'],
+    ['r2', 'Schießen', 'R2 (ohne Mörser auch R1) – gedrückt halten = Dauerfeuer'], ['l1', 'Rakete', 'L1 zwei Sekunden halten – fliegt durch Wände'], ['r1', 'Mörser', 'R1 halten: Der Zielkreis wandert in Turmrichtung hin und zurück. Loslassen wirft die Granate im hohen Bogen über alle Mauern'],
     ['l2', 'Mine legen', 'explodiert nach Zeit oder wenn ein Gegner nah kommt'], ['l3', 'Boost', 'Linken Stick drücken (L3): ein paar Sekunden viel schneller – eine Ladung pro Raum'], ['sq', 'Abwehrschild', '4 s unverwundbar, Schüsse prallen zurück'],
     ['tr', 'Spezialfähigkeit (Story)', 'Spieler 1: EMP-Granate werfen · Spieler 2: Bohrer (halten) · allein: △ EMP-Granate, ○ Bohrer'], ['ls', 'Mausfreunde (Story)', 'L3 + R3 (beide Sticks gleichzeitig drücken), wenn die 🐭-Leiste voll ist – dann zielen: Die Mäuse stürmen in einer breiten Bahn los, was dort steht, verpufft'], ['opt', 'Pause', 'Menü mit Steuerung und Optionen'],
     ['x', 'Bestätigen / Los', 'auch: Gegner-Vorschau beenden, Szenen überspringen'],
@@ -342,7 +342,7 @@
   // ---------- Pausenmenü ----------
   const pauseMenu = new Menu(document.createElement('div'), null);
   function openPause() {
-    if (game) game.players.forEach((gp, k) => { game.chargeMissile(k, false); game.setDrill(k, false); });
+    if (game) game.players.forEach((gp, k) => { game.chargeMissile(k, false); game.setDrill(k, false); if (gp.mortOn) { gp.mortOn = false; gp.mortT = 0; } });
     S.paused = true; A.play('pauseon');
     pauseMenu.listEl = document.createElement('div');
     pauseMenu.open({ title: 'Pause', items: () => [
@@ -365,7 +365,7 @@
     return S.players.map((p, i) => {
       const plo = story ? ST.loadoutFor(S.room, p.shop, (S.players[1 - i] || {}).shop).lo : null;
       const eq = COL.equip[i] || {};
-      return { name: p.name, hat: eq.hat || null, paint: eq.paint || null, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0,
+      return { name: p.name, hat: eq.hat || null, paint: eq.paint || null, stats: p.stats, perks: story ? [] : p.perks, color: pc(i), loadout: plo, missiles: story ? (plo.missiles || 0) : p.missiles || 0, guards: story ? (plo.guards || 0) : p.guards || 0, mortars: story ? (plo.mortars || 0) : 0,
         abilities: abil ? (S.players.length === 1 ? ['emp', 'drill'] : i === 0 ? ['emp'] : ['drill']) : [] };
     });
   }
@@ -489,8 +489,8 @@
         <div>${gk('r2')}<b>Schießen</b><small>halten = Dauerfeuer, Schüsse prallen einmal ab</small></div><div>${gk('opt')}<b>Pause</b><small>dort steht alles noch einmal</small></div>
         <div>${gk('l3')}<b>Boost</b><small>linken Stick drücken: kurz viel schneller, einmal pro Raum</small></div>
         <div>${gk('tr')}<b>Fähigkeit</b><small>${S.players.length === 1 ? '△ EMP-Granate, ○ Bohrer (ab Raum 3)' : 'EMP-Granate oder Bohrer (ab Raum 3)'}</small></div><div>${gk('ls')}${gk('rs')}<b>Mausfreunde</b><small>beide Sticks gleichzeitig drücken, wenn die 🐭-Leiste voll ist</small></div>
-      </div><div class="gd-keys buy"><div>${gk('l1')}<b>Rakete</b><small>2 Sekunden halten</small></div><div>${gk('l2')}<b>Mine</b><small>legen</small></div><div>${gk('sq')}<b>Schild</b><small>4 Sekunden sicher</small></div></div>
-      <p class="gd-note">Die untere Reihe müsst ihr erst in der Werkstatt kaufen.</p>` },
+      </div><div class="gd-keys buy four"><div>${gk('l1')}<b>Rakete</b></div><div>${gk('l2')}<b>Mine</b></div><div>${gk('sq')}<b>Schild</b></div><div>${gk('r1')}<b>Mörser</b></div></div>
+      <p class="gd-note">Untere Reihe: erst in der Werkstatt kaufen. Rakete: 2 Sekunden halten. Mörser: halten, zielen, loslassen.</p>` },
     { h: 'Ihr seid ein Team', art: () => `<div class="gd-team">${mouseFace(0, 108)}<div class="gd-hearts">${hearts(storyLives(), storyLives())}<small>eure gemeinsamen Herzen</small></div>${mouseFace(1, 108)}</div>`,
       text: () => `<div class="gd-steps">${step(1, 'Wird ein Panzer getroffen, bleibt er als <b>Wrack</b> liegen.')}${step(2, 'Der Partner fährt <b>daneben und bleibt stehen</b>: Der Werkzeugarm repariert.')}${step(3, 'Sind <b>beide</b> Panzer kaputt, kostet das <b>ein Herz</b> und der Raum beginnt von vorn.')}</div><p class="gd-note">${S.players.length === 1 ? 'Allein gibt es keinen Partner zum Reparieren: Jeder Treffer kostet ein Herz.' : 'Bleibt in der Nähe voneinander, dann seid ihr schnell beim Wrack.'}</p>` },
     { h: 'Rastplätze: Hier seid ihr sicher', art: () => `<div class="gd-track">${ST.ROOMS.map((r, k) => `<i class="${ST.CHECKPOINTS.includes(k) ? 'cp' : ''} ${k === 7 ? 'x' : ''}">${ST.CHECKPOINTS.includes(k) ? '🚩' : k === 7 ? '💥' : ''}</i>`).join('')}<svg class="gd-back" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M96 26C80 2 30 2 6 22" fill="none" stroke="#ff9c7a" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M6 22l9-1-5-8z" fill="#ff9c7a"/></svg></div>`,
@@ -635,7 +635,7 @@
     const r = rows[sh.i], p = S.players[i];
     if (!r.can) { A.play('nope'); sh.flash = Date.now(); renderAll(); return; }
     p.wallet -= r.cost; p.shop[r.it.id] = r.n + 1; sh.bought = r.it.id; sh.boughtAt = Date.now();
-    { const SND = { mag: 'reload', twin: 'reload', guard: 'armor', hull: 'armor', speed: 'rev', missile: 'lockon', homing: 'lockon', cluster: 'lockon', mines: 'clunk', bounce: 'armor', spec: 'charge', heli: 'spinup' };
+    { const SND = { mag: 'reload', twin: 'reload', guard: 'armor', hull: 'armor', speed: 'rev', missile: 'lockon', homing: 'lockon', cluster: 'lockon', mines: 'clunk', mortar: 'clunk', bounce: 'armor', spec: 'charge', heli: 'spinup' };
       A.play('buy'); setTimeout(() => A.play(SND[r.it.id] || 'select'), 120);
       rumble(i, 0.3, 0.5, 130);
       if (r.n + 1 === r.max) setTimeout(() => { A.play('rankup'); rumble(i, 0.6, 0.8, 320); }, 650); } // Stufe voll: Erfolgston
@@ -1026,6 +1026,7 @@
     kill: HI('<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>'),
     heart: HI('<path d="M12 21.5C5.5 16.5 2 13 2 8.8 2 5.7 4.4 3.5 7.2 3.5c1.9 0 3.7 1 4.8 2.7 1.1-1.7 2.9-2.7 4.8-2.7C19.6 3.5 22 5.7 22 8.8c0 4.2-3.5 7.7-10 12.7z" fill="currentColor"/><path d="M7.3 6.2c-1.6 0-2.8 1.2-2.8 2.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".65"/>'),
     mouse: HI('<circle cx="6.5" cy="7" r="4.2" fill="currentColor"/><circle cx="17.5" cy="7" r="4.2" fill="currentColor"/><circle cx="6.5" cy="7" r="2" fill="#ff9dbb"/><circle cx="17.5" cy="7" r="2" fill="#ff9dbb"/><ellipse cx="12" cy="14" rx="7.5" ry="7" fill="currentColor"/><circle cx="9.3" cy="12.7" r="1.2" fill="#0d1018"/><circle cx="14.7" cy="12.7" r="1.2" fill="#0d1018"/><ellipse cx="12" cy="16.5" rx="1.3" ry="1" fill="#ff7fa3"/>'),
+    mortar: HI('<path d="M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 20l4.500-9M15.500 20l-2-5" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" fill="none"/><path d="M9.300 13.200l5.400-9.400 3 1.700-5.400 9.400z" fill="currentColor"/><circle cx="19.500" cy="3.800" r="1.500" fill="currentColor"/>'),
     boost: HI('<path d="M3 5l7.5 7L3 19v-4.200L6.200 12 3 9.200zM11 5l7.500 7L11 19v-4.200l3.200-2.800L11 9.200z" fill="currentColor"/><path d="M19.500 8l2 4-2 4" stroke="currentColor" stroke-width="1.800" fill="none" stroke-linecap="round"/>'),
     flag: HI('<path d="M5 2v20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6.5 3.5h12l-3 4.2 3 4.3h-12z" fill="currentColor"/>'),
     plating: HI('<path d="M4 6l8-3 8 3v6l-8 3-8-3z" fill="currentColor"/><path d="M4 14l8 3 8-3v4l-8 3-8-3z" fill="currentColor" opacity=".6"/>'),
@@ -1071,7 +1072,7 @@
     if (key === lastHud) return;
     lastHud = key;
     // Was hat sich seit dem letzten Bild geändert? Daraus entstehen die kleinen Bewegungen (Hülse fliegt, Käse hüpft, Herz zerspringt).
-    const now = { lives: S.lives, dead: foes.map((f) => !f[1]), boss: boss ? boss.hp : null, goal, pl: sum.players.map((ps, i) => ({ b: ps.bullets, m: ps.mines, c: (S.players[i] ? S.players[i].wallet || 0 : 0) + (ps.cheese || 0), k: S.players[i] ? S.players[i].stats.kills : 0, a: ps.alive, s: ps.shield, r: ps.missiles, g: ps.guards, o: ps.boosts })) };
+    const now = { lives: S.lives, dead: foes.map((f) => !f[1]), boss: boss ? boss.hp : null, goal, pl: sum.players.map((ps, i) => ({ b: ps.bullets, m: ps.mines, c: (S.players[i] ? S.players[i].wallet || 0 : 0) + (ps.cheese || 0), k: S.players[i] ? S.players[i].stats.kills : 0, a: ps.alive, s: ps.shield, r: ps.missiles, g: ps.guards, o: ps.boosts, q: ps.mortars })) };
     if (hudGame !== game) { hudGame = game; hudPrev = null; hudMax = [{}, {}]; for (const k in hudFx) delete hudFx[k]; }
     const pv = hudPrev;
     if (pv) {
@@ -1084,7 +1085,7 @@
         if (q.b > o.b) for (let k = o.b; k < q.b; k++) fxOn('l' + i + k, 260);
         if (q.c > o.c) fxOn('c' + i, 450); if (q.k > o.k) fxOn('k' + i, 450);
         if ((o.a && !q.a) || (o.s && !q.s)) fxOn('hit' + i, 450);
-        if (q.r < o.r) fxOn('r' + i, 400); if (q.g < o.g) fxOn('g' + i, 400); if (q.o < o.o) fxOn('o' + i, 400); if (q.m < o.m) fxOn('m' + i, 400);
+        if (q.r < o.r) fxOn('r' + i, 400); if (q.g < o.g) fxOn('g' + i, 400); if (q.o < o.o) fxOn('o' + i, 400); if (q.q < o.q) fxOn('q' + i, 400); if (q.m < o.m) fxOn('m' + i, 400);
       });
     }
     hudPrev = now;
@@ -1114,6 +1115,7 @@
       const slots = (ps.boosts != null && !mice ? slot('boost', { on: ps.boosts > 0 || !!ps.boost, act: !!ps.boost, n: ps.boost ? null : ps.boosts, t: ps.boost ? ps.boost + ' s' : '', key: 'l3', cls: 'c-boost', fx: 'o' }) : '')
         + (ps.maxM ? slot('mine', { on: ps.mines > 0, n: ps.mines, key: 'l2', cls: 'c-mine', fx: 'm' }) : '')
         + (mx.r ? slot('rocket', { on: ps.missiles > 0, act: !!ps.charge, n: ps.missiles, t: ps.charge ? ps.charge + ' %' : '', key: 'l1', cls: 'c-rocket', fx: 'r', cd: ps.charge ? 1 - ps.charge / 100 : null }) : '')
+        + (ps.mortMax ? slot('mortar', { on: ps.mortars > 0, act: !!ps.mortAim, n: ps.mortars, key: 'r1', cls: 'c-mortar', fx: 'q' }) : '')
         + (mx.g || ps.guard ? slot('shield', { on: ps.guards > 0 || !!ps.guard, act: !!ps.guard, n: ps.guards, t: ps.guard ? ps.guard + ' s' : '', key: 'sq', cls: 'c-guard', fx: 'g' }) : '')
         + (ps.emp !== null ? slot('bolt', { on: !ps.emp, t: ps.emp ? ps.emp + ' s' : '', key: 'tr', cls: 'c-emp' + (ps.emp ? ' cool' : ''), cd: ps.emp ? Math.min(1, ps.emp / 20) : null }) : '')
         + (ps.drill !== null ? slot('drill', { on: true, act: !!ps.drill, key: ps.emp !== null ? 'o' : 'tr', cls: 'c-drill' }) : '');
@@ -1301,6 +1303,7 @@
       if (S.phase === 'play' || S.phase === 'intro') game.players.forEach((p, i) => {
         const t = p.tank; if (!t || !t.alive || t.mouse) return;
         if (p.charging) aims.push({ missile: true, x: t.x, y: t.y, a: t.ta, charge: p.charge, color: p.color });
+        if (p.mortOn) { const tg = game.mortarTarget(p); if (tg) aims.push({ mortar: true, x: t.x, y: t.y, tx: tg.x, ty: tg.y, r: tg.r, color: p.color }); }
         const sx = t.x + Math.cos(t.ta) * E.BARREL, sy = t.y + Math.sin(t.ta) * E.BARREL;
         if (game.solidBAt(sx, sy)) return;
         const tr = game.trace(sx, sy, t.ta, 1, 30, t.id, { noTanks: true });
@@ -1401,6 +1404,7 @@
         case 'mlaunch': A.play('mlaunch'); rumble(ev.p, 0.9, 0.9, 380); hudDirty = true; break;
         case 'mboom': A.play('mboom'); S.players.forEach((p, k) => rumble(k, 0.7, 1, 500)); hudDirty = true; break;
         case 'wallbreak': A.play('crate'); break;
+        case 'sapfall': A.play('treefall'); break;
         case 'bees': A.play('hive'); A.play('bees'); hudDirty = true;
           if (ev.byP) { rumbleAll(0.4, 0.7, 500); toast('🐝 Autsch! Ihr habt das Bienennest getroffen: 5 Sekunden kein Schuss, Schilde weg!'); }
           else toast(ev.n ? `🐝 Volltreffer der Gegner: Die Bienen stürzen sich auf ${ev.n === 1 ? 'einen von ihnen' : ev.n + ' von ihnen'}!` : '🐝 Das Bienennest ist geplatzt!');
@@ -1415,7 +1419,9 @@
         case 'boost': A.play('boost'); rumble(ev.p, 0.9, 0.5, 350); hudDirty = true; break;
         case 'noboost': A.play('empty'); break;
         case 'deflect': A.play('deflect'); rumble(ev.p, 0.2, 0.5, 80); break;
-        case 'lob': A.gun('moerser'); break;
+        case 'lob': A.gun('moerser'); if (ev.mortar) { A.play('clunk'); setTimeout(() => { if (S.screen === 'game' && !S.paused) A.play('bombdrop'); }, Math.max(0, (ev.T || 1.2) * 1000 - 750)); } break;
+        case 'nomortar': A.play('empty'); break;
+        case 'mortaim': A.play('lockon'); break;
         case 'empthrow': A.play('empthrow'); hudDirty = true; break;
         case 'shellboom': A.play('shellboom'); if (ev.x != null) rumbleAt(ev.x, ev.y, 7, 0.7, 0.8, 260); else rumbleAll(0.3, 0.5, 200); break;
         case 'emp': A.play('emp'); if (ev.x != null) rumbleAt(ev.x, ev.y, 8, 0.3, 0.9, 260); break;
@@ -1617,7 +1623,7 @@
       if (ph === 'play') rumbleDrive(i, now);
       if (ph === 'play' && game.mice) { if (down(0) || down(7) || down(5)) A.play('squeak'); }
       else if (ph === 'play') {
-        const fireBtn = btn(7) || btn(5), frozen = game.ultRun && game.ultRun.hold > 0;
+        const hasMort = game.players[i].mortMax > 0, fireBtn = btn(7) || (!hasMort && btn(5)), frozen = game.ultRun && game.ultRun.hold > 0;
         if (fireBtn && !frozen && (!st.held || now >= st.nextFire)) {
           if (game.fire(i)) rumble(i, 0.3, 0.55, 75);
           st.nextFire = now + 320;
@@ -1631,6 +1637,7 @@
         if (st.l3 && !btn(11) && (now - st.l3 > 150 || !btn(10))) { st.l3 = 0; game.boost(i); }
         if (btn(11)) st.l3 = 0;
         if (down(2)) game.activateGuard(i);
+        if (hasMort) { if (down(5)) game.mortarAim(i, true); else if (!pr[5] && old[5]) game.mortarAim(i, false); } // Mörser: R1 halten, loslassen = Abwurf
         if (down(4)) game.chargeMissile(i, true);
         else if (!pr[4] && old[4]) game.chargeMissile(i, false);
         // Spezialfähigkeit: △ (allein: △ = EMP, ○ = Bohrer)
