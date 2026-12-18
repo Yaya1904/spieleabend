@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261218d';
+  var V = '20261218e';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -98,16 +98,16 @@
   <div id="bar"><div id="tl"><div class="track"></div><div class="fill"></div><div class="head"></div></div></div>
 </main>
 <script src="../vendor/three.min.js?v=r187b"></script>
-<script src="story.js?v=20261218d"></script>
-<script src="cut3d-base.js?v=20261218d"></script>
-<script src="cut3d-figs.js?v=20261218d"></script>
-<script src="cut3d-tanks.js?v=20261218d"></script>
-<script src="cut3d-set.js?v=20261218d"></script>
-<script src="cut3d-orte.js?v=20261218d"></script>
-<script src="cut3d.js?v=20261218d"></script>
-<script src="samples.js?v=20261218d"></script>
-<script src="sfx.js?v=20261218d"></script>
-<script src="audio.js?v=20261218d"></script>
+<script src="story.js?v=20261218e"></script>
+<script src="cut3d-base.js?v=20261218e"></script>
+<script src="cut3d-figs.js?v=20261218e"></script>
+<script src="cut3d-tanks.js?v=20261218e"></script>
+<script src="cut3d-set.js?v=20261218e"></script>
+<script src="cut3d-orte.js?v=20261218e"></script>
+<script src="cut3d.js?v=20261218e"></script>
+<script src="samples.js?v=20261218e"></script>
+<script src="sfx.js?v=20261218e"></script>
+<script src="audio.js?v=20261218e"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id), ST = window.TANK_STORY, C3 = window.Cut3D;

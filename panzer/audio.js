@@ -310,6 +310,9 @@ window.TankAudio = (() => {
     drop() { tone(n(84), 0.1, { type: 'sine', vol: 0.12 }); tone(n(91), 0.16, { type: 'sine', vol: 0.1, at: 0.07 }); },
     revive() { [60, 64, 67, 72, 76, 79].forEach((m, i) => tone(n(m + 12), 0.22, { type: 'triangle', vol: 0.15, at: i * 0.06 })); },
     perk() { [72, 76, 79, 84].forEach((m, i) => { tone(n(m), 0.5, { type: 'triangle', vol: 0.16, at: i * 0.09 }); tone(n(m + 12), 0.4, { type: 'sine', vol: 0.06, at: i * 0.09 }); }); },
+    // Ersatz, solange die Instrumente noch laden (sonst wären Rätsel-Lösung und Ausbau kurz stumm)
+    solved() { [72, 76, 79, 84, 88].forEach((m, i) => { tone(n(m), 0.6, { type: 'triangle', vol: 0.15, at: i * 0.08 }); tone(n(m + 12), 0.5, { type: 'sine', vol: 0.06, at: i * 0.08 }); }); },
+    upgrade() { [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { tone(n(m), 0.7, { type: 'triangle', vol: 0.14, at: i * 0.06 }); tone(n(m + 24), 0.5, { type: 'sine', vol: 0.04, at: i * 0.06 }); }); [60, 64, 67].forEach((m) => tone(n(m), 1.1, { type: 'triangle', vol: 0.08, at: 0.45 })); },
     shieldbreak() { tone(2600, 0.25, { to: 900, type: 'triangle', vol: 0.14 }); noise(0.2, { filter: 'highpass', freq: 3000, vol: 0.12 }); },
     // Mäuse und Käse
     squeak() { const f = 2300 + Math.random() * 700; tone(f, 0.09, { to: f * 1.35, type: 'sine', vol: 0.09 }); tone(f * 1.3, 0.07, { to: f * 1.05, type: 'sine', vol: 0.07, at: 0.08 }); },
