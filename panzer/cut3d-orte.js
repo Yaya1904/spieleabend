@@ -57,31 +57,36 @@
   // =====================================================================================
   // 1) BERGPASS – der Baron lacht so laut, dass sich oben der Schnee löst; die Lawine versperrt den Mäusen den Weg
   // =====================================================================================
-  function makeBerg(scene) {
+  function* makeBergG(scene) {
     const g = new T.Group(); scene.add(g); sd = 21;
     const snow = mat(0xf3f7ff, 0.82), snowT = new T.MeshStandardMaterial({ map: tex('schnee.webp', { rep: 46, srgb: true }), normalMap: tex('schnee_n.webp', { rep: 46 }), color: 0xf4f8ff, roughness: 0.85 });
     const gr = mesh(new T.PlaneGeometry(200, 200), snowT, g); gr.rotation.x = -Math.PI / 2; gr.castShadow = false;
     strip(g, 'kiesel', 70, 4.2, 14, 0x8f8a86, 0.012).material.map.repeat.set(16, 1);
+    yield;
     // Felswand hinter der Straße, oben Schnee
     const rm = rockMat(0x9aa0aa, 2), wall = [], caps = [];
     for (let i = 0; i < 24; i++) { const x = -34 + i * 3 + rr(-0.6, 0.6), r = rr(2.6, 3.6), h = rr(2.0, 2.7) * (Math.abs(x - 5.2) < 4 ? 1.05 : 1), z = -4.6 - rr(0, 1.4); wall.push([x, r * h * 0.42, z, r, r * h, r * 0.9, rr(-0.1, 0.1), rd() * TAU, rr(-0.1, 0.1)]); caps.push([x, r * h * 0.42 + r * h * 0.86, z - 0.3, r * 0.92, r * 0.3, r * 0.85, 0, rd() * TAU, 0]); }
     for (let i = 0; i < 16; i++) { const x = -34 + i * 4.6 + rr(-1, 1), r = rr(4, 6); wall.push([x, r * 1.1, -10 - rr(0, 3), r, r * 2.6, r, 0, rd() * TAU, 0]); caps.push([x, r * 1.1 + r * 2.3, -10.5, r * 0.8, r * 0.5, r * 0.8, 0, rd() * TAU, 0]); }
     many(rockGeo(0), rm, g, wall.filter((_, i) => i % 2 === 0)); many(rockGeo(1), rm, g, wall.filter((_, i) => i % 2 === 1));
     many(blobGeo(0), snow, g, caps);
+    yield;
     // kleine Brocken und Schneewehen am Fuß der Wand und am Straßenrand
     const small = [], drifts = [];
     for (let i = 0; i < 30; i++) { const x = rr(-24, 24), back = i % 3 > 0, r = rr(0.25, 0.7); small.push([x, r * 0.3, back ? rr(-3.1, -2.4) : rr(2.5, 5.5), r, r * 0.75, r, 0, rd() * TAU, 0]); }
     for (let i = 0; i < 26; i++) { const x = rr(-26, 26), back = i % 2, r = rr(0.8, 1.8); drifts.push([x, -r * 0.12, back ? rr(-3.4, -2.6) : rr(2.6, 7), r * 1.4, r * 0.34, r, 0, rd() * TAU, 0]); }
     many(rockGeo(2), rm, g, small); many(blobGeo(1), snow, g, drifts);
+    yield;
     // Pfosten mit Seil am Abgrund, mit Schneemützen
     const wood = mat(0x6a4a2e, 0.9), posts = [], hats = [], rope = [];
     for (let i = 0; i < 15; i++) { const x = -21 + i * 3; posts.push([x, 0.4, 2.45, 0.07, 0.8, 0.07]); hats.push([x, 0.83, 2.45, 0.13, 0.07, 0.13]); rope.push([x, 0.62, 2.45]); }
     many(CYL, wood, g, posts); many(SPH_LO, snow, g, hats);
     for (let i = 0; i < rope.length - 1; i++) { const a = rope[i], b = rope[i + 1]; if (b[0] - a[0] > 3.5) continue; mesh(tube([[a[0], a[1], a[2]], [(a[0] + b[0]) / 2, a[1] - 0.16, a[2]], [b[0], b[1], b[2]]], 0.015, { seg: 10, rad: 5 }), mat(0xb8a078, 0.9), g); }
+    yield;
     // Wegweiser
     const sign = new T.Group(); sign.position.set(-2.6, 0, 2.8); g.add(sign);
     mesh(CYL, wood, sign, 0, 0.85, 0, 0.06, 1.7, 0.06); mesh(SPH_LO, snow, sign, 0, 1.72, 0, 0.12, 0.07, 0.12);
     board(sign, 'BERGPASS', 0.05, 1.42, 0.07, 0, 0.82, true); board(sign, 'SEILBAHN', -0.05, 1.12, 0.07, 0, 0.82, false);
+    yield;
     // ferne Gipfel ringsum: kantig, oben weiß
     const pk = new T.Group(); g.add(pk);
     const peakM = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, fog: true }), cR = new T.Color(0x7f8896), cS = new T.Color(0xf8fbff), cc = new T.Color();
@@ -92,13 +97,16 @@
       ge.setAttribute('color', new T.BufferAttribute(col, 3)); ge.computeVertexNormals();
       const m = mesh(ge, peakM, pk, x, h / 2 - 1, z); m.castShadow = false; m.receiveShadow = false;
     });
+    yield;
     // Schneeflocken
     const NF = 420, fl = new T.InstancedMesh(SPH_XS, new T.MeshBasicMaterial({ color: 0xffffff }), NF), flD = Array.from({ length: NF }, () => ({ x: rr(-11, 11), z: rr(-5, 9), y: rd() * 7, s: rr(0.5, 1.1), p: rd() * 6 }));
     fl.castShadow = false; fl.frustumCulled = false; g.add(fl);
+    yield;
     // Schneewechte oben an der Wand – sie bricht ab
     const AX = 5.2, cor = new T.Group(); cor.position.set(AX, 6.75, -3.2); g.add(cor);
     mesh(rockGeo(1), rm, g, AX, 5.0, -4.0, 3.6, 1.35, 2.3).rotation.y = 0.4; // Felsnase, auf der die Wechte sitzt
     [[0, 0, 0, 2.6, 0.75, 1.5], [-1.9, -0.1, 0.15, 1.6, 0.6, 1.2], [1.9, -0.12, 0.1, 1.7, 0.62, 1.25], [0.5, 0.32, -0.2, 1.7, 0.6, 1.1]].forEach(([x, y, z, a, b, c], i) => mesh(blobGeo(i % 2), snow, cor, x, y, z, a, b, c));
+    yield;
     // Lawine: Schneebälle, die herunterpoltern, und der Schneeberg, der auf der Straße liegen bleibt
     const NB = 90, balls = new T.InstancedMesh(SPH_LO, snow, NB), bD = Array.from({ length: NB }, (_, i) => ({ x: AX + rr(-3.2, 3.2), dx: rr(-0.8, 0.8), z1: rr(-2.0, 2.3), r: i < 12 ? rr(0.07, 0.16) : rr(0.16, 0.5), d: i < 12 ? rr(0, 2.2) : rr(0, 1.3), b: rr(0.3, 1.0) }));
     balls.frustumCulled = false; g.add(balls);
@@ -169,8 +177,9 @@
     for (const k of [-1, 1]) { mesh(SPH_LO, skin, g, -0.3, -0.12, 0.46 * k, 0.3, 0.14, 0.2); mesh(SPH_LO, skin, g, 0.3, -0.14, 0.44 * k, 0.16, 0.1, 0.14); }
     return { g, jaw, top, eyes };
   }
-  function makeSumpf(scene) {
+  function* makeSumpfG(scene) {
     const g = new T.Group(); scene.add(g); sd = 33;
+    yield;
     // trübes Wasser, darunter Schlamm; Inseln aus Matsch
     ground(g, 'matsch', 40, 0x6a5a40, { y: -0.35 });
     const wn = tex('matsch_n.webp', { rep: 30 }), water = mesh(new T.PlaneGeometry(180, 180), new T.MeshPhysicalMaterial({ color: 0x2c3a24, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, normalMap: wn, normalScale: new T.Vector2(0.25, 0.25), transparent: true, opacity: 0.9 }), g, 0, 0, 0);
@@ -178,6 +187,7 @@
     const mud = new T.MeshStandardMaterial({ color: 0x4a3b26, roughness: 0.75 }), isl = [];
     for (let i = 0; i < 22; i++) { const a = rd() * TAU, r = rr(4, 22), x = Math.cos(a) * r, z = Math.sin(a) * r - 6, s = rr(1.2, 3.4); if (Math.abs(x) < 2.6 + s) continue; isl.push([x, -0.12, z, s, 0.3, s * rr(0.6, 1), 0, rd() * TAU, 0]); }
     many(blobGeo(1), mud, g, isl);
+    yield;
     // Bohlensteg auf Pfählen, mit Geländer aus Stangen
     const DECK = 0.46, pm = new T.MeshStandardMaterial({ map: tex('planken.webp', { rep: 1, srgb: true }), normalMap: tex('planken_n.webp', { rep: 1 }), roughness: 0.9 }), log = mat(0x5a4630, 0.9); pm.color.setRGB(1.7, 1.55, 1.35);
     const pl = [], po = [];
@@ -186,6 +196,7 @@
     for (let z = -45; z < 30; z += 3) for (const k of [-1, 1]) { po.push([k * 1.5, 0.15, z, 0.09, 1.5, 0.09]); }
     many(CYL, log, g, po);
     for (const k of [-1, 1]) { const b = mesh(CYL, log, g, k * 1.5, DECK - 0.14, -8, 0.07, 76, 0.07); b.rotation.x = Math.PI / 2; }
+    yield;
     // Schilf und Rohrkolben in Büscheln, Seerosenblätter
     const reed = [], cat = [], pad = [];
     for (let c = 0; c < 46; c++) { const a = rd() * TAU, r = rr(2.4, 20), cx = Math.cos(a) * r, cz = Math.sin(a) * r - 5; if (Math.abs(cx) < 2.1) continue; if (Math.abs(cx) < 6.8 && cz > -4.6) continue; const n = 6 + Math.floor(rd() * 9);
@@ -193,6 +204,7 @@
     many(CONE, new T.MeshStandardMaterial({ color: 0x6f8a3e, roughness: 0.8 }), g, reed).castShadow = false; many(CYL, mat(0x4a2e18, 0.9), g, cat);
     for (let i = 0; i < 46; i++) { const a = rd() * TAU, r = rr(2.6, 14); const x = Math.cos(a) * r, z = Math.sin(a) * r - 4; if (Math.abs(x) < 2.0) continue; pad.push([x, 0.012, z, rr(0.14, 0.3), 0.01, rr(0.14, 0.3), 0, rd() * TAU, 0]); }
     many(new T.CylinderGeometry(1, 1, 1, 14, 1, false, 0.3, TAU - 0.6), new T.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 0.5 }), g, pad).castShadow = false;
+    yield;
     // kahle Sumpfbäume
     const dead = mat(0x3c3630, 0.95);
     [[-5.5, -7, 1.0], [6.5, -4, 1.2], [-9, -1, 0.9], [9.5, -12, 1.3], [-4.2, -16, 1.1], [4.6, -20, 1.0], [-12, -12, 1.4], [13, -3, 1.1], [-7, 4, 0.9], [7.5, 5, 1.0], [-3.6, -27, 1.2], [5.5, -32, 1.3]].forEach(([x, z, k], n) => {
@@ -200,6 +212,7 @@
       const lean = rr(-0.3, 0.3); mesh(tube([[0, 0, 0], [lean * 0.4, 1.3, 0.1], [lean, 2.7, -0.1], [lean * 1.3, 4.2, 0.1]], 0.2, { seg: 10, rad: 7, taper: 0.3 }), dead, tr);
       for (let b = 0; b < 4; b++) { const y = 1.6 + b * 0.65, a = b * 1.9 + n, L = rr(0.9, 1.6); mesh(tube([[lean * y / 3.5, y, 0], [lean * y / 3.5 + Math.cos(a) * L * 0.5, y + 0.3, Math.sin(a) * L * 0.5], [lean * y / 3.5 + Math.cos(a) * L, y + 0.25 + rr(0, 0.5), Math.sin(a) * L]], 0.06, { seg: 6, rad: 5, taper: 0.25 }), dead, tr); }
     });
+    yield;
     // Pumpen des Ministers im Nebel: Kessel, Kolben, Rohr, rote Warnlampe
     const steel = new T.MeshStandardMaterial({ color: 0x55665c, roughness: 0.45, metalness: 0.6, map: tex('rost.webp', { rep: 2, srgb: true }) }), rust = mat(0x8a5a3a, 0.8, 0.2), pumps = [];
     [[-7.5, -15, 1.25], [6.5, -22, 1.5], [-3.5, -34, 1.7]].forEach(([x, z, k]) => {
@@ -274,10 +287,11 @@
     const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,210,70,.9)', 'rgba(255,190,40,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); glow.position.set(0.3, 0.02, 0); glow.scale.set(0.9, 0.45, 1); head.add(glow);
     return { g, head, eyes, wings, glow };
   }
-  function makeNacht(scene) {
+  function* makeNachtG(scene) {
     const g = new T.Group(); scene.add(g); sd = 47;
     ground(g, 'laub', 44, 0x6f7488);
     const path = strip(g, 'weg', 80, 4.0, 14, 0x8a8494, 0.012); path.rotation.z = Math.PI / 2; path.material.map.repeat.set(18, 1);
+    yield;
     // alte Bäume links und rechts des Wegs: dicke Stämme mit Wurzeln, dunkle Kronen
     const bark = new T.MeshStandardMaterial({ color: 0x3e3430, roughness: 0.95, normalMap: tex('rinde_n.webp', { rep: 3 }), normalScale: new T.Vector2(2, 2) }), crown = mat(0x16281c, 0.9), tr = [], cr = [], rt = [], trunks = [];
     for (let i = 0; i < 84; i++) { const side = i % 2 ? 1 : -1, z = 34 - i * 0.95 + rr(-0.5, 0.5), x = side * rr(3.0, 13), r = rr(0.22, 0.5), h = rr(5, 8);
@@ -288,6 +302,7 @@
     many(new T.CylinderGeometry(0.8, 1, 1, 10), bark, g, tr); many(blobGeo(0), crown, g, cr).castShadow = false; many(CONE, bark, g, rt);
     const fern = []; for (let i = 0; i < 160; i++) { const side = i % 2 ? 1 : -1, x = side * rr(2.3, 9), z = rr(-22, 14); fern.push([x, 0.14, z, rr(0.25, 0.5), rr(0.12, 0.3), rr(0.25, 0.5), 0, rd() * TAU, 0]); }
     many(blobGeo(1), mat(0x1f3a22, 0.9), g, fern).castShadow = false;
+    yield;
     // Laternen am Weg
     const iron = mat(0x1c1c22, 0.5, 0.7), LZ = [8, 4, 0, -4, -8], lan = LZ.map((z, i) => {
       const s = i % 2 ? 1 : -1, l = new T.Group(); l.position.set(s * 2.25, 0, z); g.add(l);
@@ -298,6 +313,7 @@
       const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(255,200,110,.85)', 'rgba(255,170,60,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); halo.scale.setScalar(1.5); box.add(halo);
       return { z, x: -s * 0.36 + s * 2.25, glass, halo, off: 0 };
     });
+    yield;
     // der Uhubaum: knorriger Riese mit Astloch und einem dicken Ast
     const big = new T.Group(); big.position.set(2.9, 0, -9); g.add(big);
     mesh(lathe([[1.15, 0], [0.8, 0.5], [0.62, 1.6], [0.56, 3.4], [0.5, 5.2], [0.62, 6.4]], 14), bark, big);
@@ -306,9 +322,11 @@
     for (let k = 0; k < 6; k++) mesh(blobGeo(k % 2), crown, big, rr(-2, 2), 6.6 + rr(-0.3, 1.2), rr(-2, 2), rr(1.8, 2.8), 1.4, rr(1.8, 2.8)).castShadow = false;
     const owl = makeOwl(); owl.g.scale.setScalar(1.15); g.add(owl.g);
     const PERCH = [2.9 - 1.25, 3.56, -9 + 0.72];
+    yield;
     // viele Augenpaare im Dunkeln (Schattenschleicher)
     const eyeM = new T.SpriteMaterial({ map: glowTex('rgba(255,235,120,1)', 'rgba(255,200,40,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false });
     const pairs = [[-2.6, 0.55, 6.6], [2.7, 0.8, 7.4], [-3.6, 1.2, 8.8], [3.6, 0.5, 9.4], [-2.2, 0.4, 9.6], [2.4, 1.5, 10.6], [-4.6, 0.7, 7.2], [4.6, 1.1, 8.2], [-3.2, 1.7, 11.5], [3.2, 0.45, 12], [-1.3, 0.5, 12.6], [1.3, 0.9, 13.4], [-5.2, 1.9, 10], [5.4, 1.8, 11]].map(([x, y, z], i) => { const p = new T.Group(); p.position.set(x, y, z); g.add(p); for (const k of [-1, 1]) { const s = new T.Sprite(eyeM); s.position.x = k * 0.1; s.scale.set(0.16, 0.1, 1); p.add(s); } p.userData.at = 13.0 + i * 0.13; return p; });
+    yield;
     // Lichtkegel: Suchscheinwerfer des Barons, Lämpchen der Mäusepanzer
     const beamM = new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.06, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
     const beamG = new T.ConeGeometry(1, 1, 20, 1, true); beamG.translate(0, -0.5, 0); beamG.rotateZ(-Math.PI / 2); // Spitze im Ursprung, Kegel nach +x
@@ -395,14 +413,16 @@
     const flag = mesh(new T.PlaneGeometry(0.7, 0.42, 8, 1), new T.MeshStandardMaterial({ color: 0x3a8ad8, side: T.DoubleSide, roughness: 0.8 }), b, 5.15, 1.75, 0); mesh(CYL, rail, b, 5.5, 1.3, 0, 0.025, 1.4, 0.025);
     return { g: b, wheel, flag, funnel: [-2.3, 4.8, 0], pipe: [-2.8, 3.7, 0.45] };
   }
-  function makeFluss(scene) {
+  function* makeFlussG(scene) {
     const g = new T.Group(); scene.add(g); sd = 59;
     ground(g, 'kiesel', 34, 0xb8b0a4);
+    yield;
     // Fluss: bewegtes Wasser, am Ufer etwas Schaum
     const SH = -3.4, wn = tex('matsch_n.webp', { rep: 22 }), wm = new T.MeshPhysicalMaterial({ color: 0x2f6f9a, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, normalMap: wn, normalScale: new T.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 });
     const water = mesh(new T.PlaneGeometry(220, 70), wm, g, 0, 0.14, SH - 35); water.rotation.x = -Math.PI / 2; water.castShadow = false;
     const foamT = canvasTex(256, 32, (c) => { c.clearRect(0, 0, 256, 32); for (let i = 0; i < 150; i++) { c.fillStyle = 'rgba(255,255,255,' + rr(0.2, 0.8) + ')'; c.beginPath(); c.ellipse(rd() * 256, 16 + rr(-9, 9), rr(3, 12), rr(1, 3), 0, 0, TAU); c.fill(); } }, { rep: 14, repY: 1 });
     const foam = mesh(new T.PlaneGeometry(220, 0.9), new T.MeshBasicMaterial({ map: foamT, transparent: true, opacity: 0.7, depthWrite: false }), g, 0, 0.15, SH - 0.3); foam.rotation.x = -Math.PI / 2; foam.castShadow = false;
+    yield;
     // Ufersteine, Schilf, Treibholz am Strand
     const rm = rockMat(0xa8a6a0, 1), st = [], reed = [];
     for (let i = 0; i < 46; i++) { const x = rr(-26, 26), r = rr(0.2, 0.75); if (Math.abs(x) < 2.6) continue; st.push([x, r * 0.25, SH + rr(-1.2, 2.2), r, r * 0.7, r, 0, rd() * TAU, 0]); }
@@ -410,9 +430,11 @@
     many(rockGeo(0), rm, g, st);
     for (let c = 0; c < 22; c++) { const cx = rr(-24, 24), cz = SH + rr(-1.4, 0.8); if (Math.abs(cx) < 3.4) continue; for (let i = 0; i < 9; i++) { const h = rr(0.8, 1.7); reed.push([cx + rr(-0.5, 0.5), h / 2, cz + rr(-0.4, 0.4), 0.022, h, 0.022, rr(-0.1, 0.1), 0, rr(-0.1, 0.1)]); } }
     many(CONE, new T.MeshStandardMaterial({ color: 0x7f9a46, roughness: 0.8 }), g, reed).castShadow = false;
+    yield;
     // anderes Ufer im Dunst: Hügel und Wald
     const far = mat(0x4f7a48, 0.95), fh = []; for (let i = 0; i < 26; i++) fh.push([-75 + i * 6 + rr(-2, 2), rr(-1, 1), SH - 68 - rr(0, 10), rr(6, 11), rr(4, 9), rr(5, 8), 0, rd() * TAU, 0]);
     many(blobGeo(0), far, g, fh).castShadow = false;
+    yield;
     // Anleger: Rampe vom Strand, dann Bohlen auf Pfählen hinaus zum Dampfer
     const DECK = 0.62, END = -9.3, pmat = new T.MeshStandardMaterial({ map: tex('planken.webp', { rep: 1, srgb: true }), normalMap: tex('planken_n.webp', { rep: 1 }), roughness: 0.9 }), log = mat(0x5a4630, 0.9); pmat.color.setRGB(1.7, 1.55, 1.35);
     const deckY = (z) => DECK * clamp((1.6 - z) / 3.0), pl = [], po = [];
@@ -423,8 +445,10 @@
     for (const k of [-1, 1]) { mesh(CYL, log, g, k * 1.62, 1.15, -4.2, 0.045, 5.0, 0.045).rotation.x = Math.PI / 2; }
     const lamp = new T.Group(); lamp.position.set(1.62, 1.0, END + 0.3); g.add(lamp); mesh(CYL, log, lamp, 0, 0.6, 0, 0.05, 1.2, 0.05); mesh(SPH_LO, glowMat(0xffe0a0, 1.5), lamp, 0, 1.3, 0, 0.11, 0.13, 0.11);
     const sign = new T.Group(); sign.position.set(2.5, 0, 1.6); sign.rotation.y = -0.3; g.add(sign); mesh(CYL, log, sign, 0, 0.8, 0, 0.06, 1.6, 0.06); board(sign, 'ANLEGER', 0.02, 1.35, 0.07, 0, 0.86, false);
+    yield;
     // Raddampfer am Ende des Anlegers
     const boat = makeBoat(), BZ = END - 2.15; g.add(boat.g);
+    yield;
     // ein altes Floß aus Stämmen treibt vorbei
     const raft = new T.Group(); g.add(raft);
     for (let k = 0; k < 5; k++) mesh(CYL, mat(0x7a5a38, 0.9), raft, 0, 0.22, -0.56 + k * 0.28, 0.13, 2.2 + (k % 2) * 0.2, 0.13).rotation.z = Math.PI / 2;
@@ -477,16 +501,18 @@
   // =====================================================================================
   // 5) BURG KRAWALL – der Baron rollt über die Zugbrücke, das Fallgitter rasselt herunter, die Brücke geht hoch
   // =====================================================================================
-  function makeBurg(scene) {
+  function* makeBurgG(scene) {
     const g = new T.Group(); scene.add(g); sd = 71;
     ground(g, 'kiesel', 30, 0x7a7684);
     const path = strip(g, 'weg', 60, 4.4, 10, 0x8a8290, 0.012); path.rotation.z = Math.PI / 2; path.position.z = 27;
     const WZ = -9.4, M0 = -4.2, M1 = -8.0; // Mauer; Burggraben von M0 bis M1
     const stone = (rep, repY) => { const m = new T.MeshStandardMaterial({ map: tex('mauer.webp', { rep, srgb: true }), normalMap: tex('mauer_n.webp', { rep }), color: 0xa49cae, roughness: 0.92 }); return m; };
+    yield;
     // Burggraben: dunkles Wasser zwischen zwei Steinkanten
     const wn = tex('matsch_n.webp', { rep: 16 }), moat = mesh(new T.PlaneGeometry(120, M0 - M1), new T.MeshPhysicalMaterial({ color: 0x1c2438, roughness: 0.12, clearcoat: 1, normalMap: wn, normalScale: new T.Vector2(0.3, 0.3) }), g, 0, 0.03, (M0 + M1) / 2); moat.rotation.x = -Math.PI / 2; moat.castShadow = false;
     const curb = [], sm1 = stone(1); for (let x = -40; x < 40; x += 1.02) for (const z of [M0 + 0.2, M1 - 0.2]) { if (z === M1 - 0.2 && Math.abs(x) < 2.6) continue; curb.push([x + rr(-0.02, 0.02), 0.14, z, 1.0, 0.3 + rr(0, 0.06), 0.46, 0, rr(-0.04, 0.04), 0]); }
     many(BOX, sm1, g, curb);
+    yield;
     // Mauer mit Zinnen, Torbogen, zwei Tortürme
     const big = stone(6), mid = stone(2), H = 6.2, GW = 2.35, GH = 4.3;
     const uvBox = (w, h, d, k) => { const ge = new T.BoxGeometry(w, h, d), uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / k, uv.getY(i) * h / k); return ge; };
@@ -503,10 +529,12 @@
       return tw; };
     tower(-GW - 1.9, WZ, 1.9, 8.6); tower(GW + 1.9, WZ, 1.9, 8.6);
     [[-15, WZ - 1, 1.6, 7.6], [15, WZ - 1, 1.6, 7.6], [-27, WZ - 1, 1.7, 8.2], [27, WZ - 1, 1.7, 8.2]].forEach(([x, z, r, h]) => tower(x, z, r, h));
+    yield;
     // Bergfried und Palas dahinter
     tower(-2.5, WZ - 12, 3.2, 15); tower(8, WZ - 10, 2.2, 11.5); tower(-12, WZ - 9, 2.0, 10.5);
     const palas = mesh(uvBox(12, 8, 6, 6), mid, g, 3, 4, WZ - 9); for (let i = 0; i < 5; i++) mesh(rbox(0.4, 0.8, 0.1, 0.03), winM, g, -1.2 + i * 2.1, 5.6, WZ - 5.96);
     const flag = mesh(new T.PlaneGeometry(2.2, 1.3, 10, 1), new T.MeshStandardMaterial({ color: 0xc8322a, side: T.DoubleSide, roughness: 0.8 }), g, -1.3, 23.4, WZ - 12); mesh(CYL, mat(0x2a2a30, 0.5), g, -2.5, 22.6, WZ - 12, 0.05, 3.2, 0.05);
+    yield;
     // Tor: dunkler Gang, Fallgitter, Banner, Fackeln
     mesh(BOX, dark, g, 0, GH / 2, WZ - 2.0, GW * 2, GH, 0.2);
     const bars = [], gate = new T.Group(); g.add(gate); for (let x = -GW + 0.25; x < GW; x += 0.5) bars.push([x, GH / 2, 0, 0.07, GH, 0.07]); for (let y = 0.5; y < GH; y += 0.75) bars.push([0, y, 0, GW * 2, 0.07, 0.07]);
@@ -516,16 +544,20 @@
     for (const s of [-1, 1]) { const b = mesh(new T.PlaneGeometry(1.0, 2.1), new T.MeshStandardMaterial({ map: banT, side: T.DoubleSide, roughness: 0.85 }), g, s * (GW + 1.9), 5.2, WZ + 2.02); b.castShadow = false; }
     const torchM = mat(0x3a2a1a, 0.8), torches = [-1, 1].map((s) => { mesh(CYL, torchM, g, s * (GW + 0.3), 2.3, WZ - 0.22, 0.05, 0.7, 0.05).rotation.x = 0.4; return [s * (GW + 0.3), 2.75, WZ - 0.05]; });
     const fl = torches.map(() => puffs(g, 4, 0xffa040)); fl.flat().forEach((p) => { p.material.blending = T.AdditiveBlending; p.material.fog = false; });
+    yield;
     // Zugbrücke mit Ketten
     const BL = M0 - M1 + 0.5, bridge = new T.Group(); bridge.position.set(0, 0.3, M1 - 0.25); g.add(bridge);
     const bm = new T.MeshStandardMaterial({ map: tex('planken.webp', { rep: 1, srgb: true }), normalMap: tex('planken_n.webp', { rep: 1 }), roughness: 0.9 }); bm.color.setRGB(1.3, 1.15, 1.0);
     const bp = []; for (let z = 0.25; z < BL; z += 0.5) bp.push([0, 0, z, GW * 2 - 0.1, 0.12, 0.47]); many(BOX, bm, bridge, bp); for (const s of [-1, 1]) mesh(BOX, mat(0x3a2e22, 0.8), bridge, s * (GW - 0.1), 0.08, BL / 2, 0.14, 0.2, BL);
     const chainM = new T.MeshStandardMaterial({ color: 0x55555e, roughness: 0.4, metalness: 0.8 }), chains = [-1, 1].map((s) => mesh(CYL, chainM, g, 0, 0, 0, 0.035, 1, 0.035));
+    yield;
     // Felsen, kahle Bäume, Warnschild am Weg
     const rm = rockMat(0x8a8696, 1), rk = []; for (let i = 0; i < 30; i++) { const s = i % 2 ? 1 : -1, x = s * rr(3.2, 16), r = rr(0.3, 1.2); rk.push([x, r * 0.3, rr(M0 + 1.2, 16), r, r * 0.8, r, 0, rd() * TAU, 0]); } many(rockGeo(1), rm, g, rk);
     const dead = mat(0x2e2a30, 0.95); [[-4.6, 3.5, 1.0], [5.2, 6.5, 1.2], [-7.5, -1, 1.1], [8.4, 0.5, 0.9], [-5.5, 11, 1.2], [6.5, 13, 1.0]].forEach(([x, z, k], n) => { const tr = new T.Group(); tr.position.set(x, 0, z); tr.scale.setScalar(k); tr.rotation.y = n * 1.7; g.add(tr); mesh(tube([[0, 0, 0], [0.1, 1.3, 0.05], [-0.15, 2.6, 0], [0.1, 3.8, 0.1]], 0.17, { seg: 10, rad: 7, taper: 0.3 }), dead, tr); for (let b = 0; b < 4; b++) { const y = 1.5 + b * 0.6, a = b * 2.1 + n, L = rr(0.8, 1.4); mesh(tube([[0, y, 0], [Math.cos(a) * L * 0.5, y + 0.3, Math.sin(a) * L * 0.5], [Math.cos(a) * L, y + 0.5, Math.sin(a) * L]], 0.05, { seg: 6, rad: 5, taper: 0.25 }), dead, tr); } });
     const sign = new T.Group(); sign.position.set(2.9, 0, 0.6); sign.rotation.y = -0.25; g.add(sign); mesh(CYL, mat(0x4a3826, 0.9), sign, 0, 0.75, 0, 0.06, 1.5, 0.06); board(sign, 'KEIN ZUTRITT', 0, 1.3, 0.07, 0, 1.05, false);
+    yield;
     // ---- Feinheiten: Die Burg ist auch eine Dreckschleuder – Schlote, Abwasserrohr, Suchscheinwerfer ----
+    yield;
     // Mauerwerk: Sockel, Gesims mit Kragsteinen, Strebepfeiler, Schießscharten
     const trim = [], slits = [];
     for (const sd2 of [-1, 1]) {
@@ -535,6 +567,7 @@
       for (let x = GW + 10.4; x < 34; x += 6.4) slits.push([sd2 * x, 3.7, WZ - 0.29, 0.13, 0.95, 0.06], [sd2 * x, 3.8, WZ - 0.29, 0.42, 0.12, 0.06]);
     }
     many(BOX, sm1, g, trim); many(BOX, dark, g, slits);
+    yield;
     // Torbogen: Pfeiler, Keilsteine, darüber das eitle Bildnis des Hausherrn im Goldrahmen
     const arch = [[-GW - 0.16, GH / 2, WZ + 0.08, 0.36, GH, 0.34], [GW + 0.16, GH / 2, WZ + 0.08, 0.36, GH, 0.34]];
     for (let i = 0; i < 9; i++) { const k = (i - 4) / 4; arch.push([k * (GW + 0.1), GH + 0.26 + (1 - k * k) * 0.16, WZ + 0.08, 0.6, i === 4 ? 0.72 : 0.5, 0.36, 0, 0, -k * 0.2]); }
@@ -557,11 +590,13 @@
     }, { srgb: true });
     mesh(rbox(2.1, 2.6, 0.12, 0.05), mat(0xd8a830, 0.35, 0.85), g, 0, GH + 2.35, WZ + 0.04);
     mesh(new T.PlaneGeometry(1.84, 2.3), new T.MeshStandardMaterial({ map: porT, roughness: 0.7, emissive: 0xffffff, emissiveMap: porT, emissiveIntensity: 0.22 }), g, 0, GH + 2.35, WZ + 0.11).castShadow = false;
+    yield;
     // zwei Schlote hinter der Mauer: dicker schwarzer Qualm – hier wird Tag und Nacht Krach und Dreck gemacht
     const brick = new T.MeshStandardMaterial({ color: 0x4a3c44, roughness: 0.9 }), warn = new T.MeshStandardMaterial({ color: 0xd83a2a, emissive: 0xd83a2a, emissiveIntensity: 0.5, roughness: 0.6 });
     const STACK = [[11.2, 14.5, WZ - 6.5, 0.95], [13.6, 17, WZ - 8.5, 0.8], [-19, 12.5, WZ - 7, 0.85]];
     STACK.forEach(([x, h, z, r]) => { mesh(new T.CylinderGeometry(r * 0.72, r, h, 20), brick, g, x, h / 2, z); mesh(CYL, warn, g, x, h - 1.1, z, r * 0.78, 0.5, r * 0.78); mesh(CYL, mat(0x2a2630, 0.6, 0.4), g, x, h + 0.1, z, r * 0.8, 0.3, r * 0.8); });
     const stackSmoke = STACK.map(() => puffs(g, 9, 0x14121a));
+    yield;
     // Abwasserrohr: giftgrüne Brühe tropft in den Burggraben
     const PX = -9.6, pipeM = new T.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.45, metalness: 0.7 }), rustM = new T.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.8, metalness: 0.3 }), gooM = new T.MeshStandardMaterial({ color: 0x4fd02a, emissive: 0x3fc81a, emissiveIntensity: 0.9, roughness: 0.3 });
     const pipe = mesh(CYL, rustM, g, PX, 1.35, WZ + 0.75, 0.36, 2.3, 0.36); pipe.rotation.x = Math.PI / 2; mesh(new T.TorusGeometry(0.38, 0.08, 8, 20), pipeM, g, PX, 1.35, WZ + 1.9); mesh(new T.TorusGeometry(0.38, 0.06, 8, 20), pipeM, g, PX, 1.35, WZ + 0.9);
@@ -569,10 +604,12 @@
     const gooFall = mesh(CYL, gooM, g, PX, 0.62, WZ + 2.0, 0.09, 1.2, 0.09), drips = [0, 1, 2].map(() => mesh(SPH_LO, gooM, g, PX, 1, WZ + 2.0, 0.07, 0.1, 0.07));
     const pool = mesh(new T.PlaneGeometry(4.2, 2.6), new T.MeshBasicMaterial({ map: glowTex('rgba(140,255,80,.75)', 'rgba(120,255,60,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), g, PX + 0.3, 0.05, WZ + 2.5); pool.rotation.x = -Math.PI / 2; pool.castShadow = false; pool.renderOrder = 2;
     const gooFog = puffs(g, 4, 0x9dff6a);
+    yield;
     // Feuerschalen auf den Mauern
     const BOWL = [[-11, H + 0.75, WZ - 0.6], [11, H + 0.75, WZ - 0.6], [-21, H + 0.75, WZ - 0.6], [21, H + 0.75, WZ - 0.6]];
     BOWL.forEach(([x, y, z]) => { mesh(CYL, mat(0x2a2630, 0.5, 0.7), g, x, y - 0.3, z, 0.06, 0.6, 0.06); mesh(new T.CylinderGeometry(0.3, 0.14, 0.2, 12), mat(0x2a2630, 0.5, 0.7), g, x, y, z); });
     const bowlFire = BOWL.map(() => puffs(g, 3, 0xffa040)); bowlFire.flat().forEach((p2) => { p2.material.blending = T.AdditiveBlending; p2.material.fog = false; });
+    yield;
     // Suchscheinwerfer auf den Tortürmen und rote Warnleuchten
     const LAMP = [-1, 1].map((sd2) => V(sd2 * (GW + 1.9), 9.75, WZ + 1.5));
     const beamM = new T.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.085, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
@@ -582,17 +619,21 @@
       const spot = mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: glowTex('rgba(255,244,205,.5)', 'rgba(255,244,205,0)'), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), g, 0, 0.04, 0); spot.rotation.x = -Math.PI / 2; spot.castShadow = false; spot.renderOrder = 3; return { b, spot }; });
     const alarmM = new T.MeshStandardMaterial({ color: 0x5a1210, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.4, fog: false });
     for (const sd2 of [-1, 1]) { mesh(CYL, pipeM, g, sd2 * (GW + 1.2), H + 3.55, WZ + 1.05, 0.12, 0.3, 0.12); mesh(SPH_LO, alarmM, g, sd2 * (GW + 1.2), H + 3.8, WZ + 1.05, 0.17, 0.17, 0.17); }
+    yield;
     // Blitz am Himmel: gezackte Bahn weit hinter der Burg
     const boltM = new T.MeshBasicMaterial({ color: 0xf2f4ff, fog: false }), bolt = new T.Group(); bolt.position.set(0, 0, -70); bolt.visible = false; g.add(bolt);
     { const seg2 = []; let x = 0, y = 52; const line = (x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0; seg2.push([(x0 + x1) / 2, (y0 + y1) / 2, 0, w, Math.hypot(dx, dy) + w * 0.5, w, 0, 0, Math.atan2(-dx, dy)]); };
       for (let i = 0; i < 11; i++) { const nx = x + rr(-3.2, 3.2), ny = y - rr(3.2, 5); line(x, y, nx, ny, 0.34 - i * 0.015); if (i === 4) { let bx = nx, by = ny; for (let j = 0; j < 4; j++) { const cx = bx + rr(1.5, 4), cy = by - rr(2, 3.6); line(bx, by, cx, cy, 0.14); bx = cx; by = cy; } } x = nx; y = ny; }
       many(BOX, boltM, bolt, seg2); bolt.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); }
+    yield;
     // Fledermäuse stieben vom Torturm auf, als das Fallgitter kracht
     const batM = new T.MeshBasicMaterial({ color: 0x0c0a12, side: T.DoubleSide }), batG = new T.BufferGeometry(); batG.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0.34, 0.05, -0.1, 0.3, 0, 0.14, 0, 0, 0, 0.3, 0, 0.14, 0.12, 0, 0.1], 3));
     const bats = Array.from({ length: 9 }, (_, i) => { const b = new T.Group(); const w = [1, -1].map((k) => { const m = new T.Mesh(batG, batM); m.scale.z = k; m.frustumCulled = false; b.add(m); return m; }); w[1].rotation.y = Math.PI; mesh(SPH_LO, batM, b, 0, 0, 0, 0.05, 0.04, 0.09).castShadow = false; b.visible = false; g.add(b); return { b, w, vx: rr(-2.6, 2.2), vy: rr(1.0, 2.4), vz: rr(2.2, 5), ph: rd() * 6, d: i * 0.07 }; });
+    yield;
     // Pfützen auf dem Vorplatz
     const pud = new T.MeshPhysicalMaterial({ color: 0x2a3046, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.5 });
     [[1.6, 2.4, 0.9, 0.5], [-2.2, 4.6, 1.2, 0.6], [0.6, 7.5, 0.8, 0.5], [-1.3, 0.2, 0.7, 0.4], [2.6, 9.6, 1.1, 0.55], [-3.4, -1.6, 0.9, 0.5]].forEach(([x, z, a, b], i) => { const m = mesh(new T.CircleGeometry(1, 22), pud, g, x, 0.02, z, a, b, 1); m.rotation.x = -Math.PI / 2; m.rotation.z = i * 1.3; m.castShadow = false; m.renderOrder = 2; });
+    yield;
     // Regen
     const NR = 420, rain = new T.InstancedMesh(BOX, new T.MeshBasicMaterial({ color: 0xaab8dc, transparent: true, opacity: 0.32, depthWrite: false }), NR), rD = Array.from({ length: NR }, () => ({ x: rr(-12, 12), z: rr(-12, 10), y: rd() * 9, s: rr(0.8, 1.3) })); rain.castShadow = false; rain.frustumCulled = false; g.add(rain);
     const dust = puffs(g, 6, 0xb8b0a8);
@@ -657,6 +698,8 @@
   const BLOBS = []; function blobGeo(k) { return BLOBS[k] || (BLOBS[k] = blob(1, 3, 0.16, 2 + k * 5)); }
 
   // einzeln, damit die Regie die Orte in Abschnitten bauen kann (Reihenfolge bleibt gleich, also auch der Zufall)
-  C3.orte = { berg: makeBerg, sumpf: makeSumpf, nacht: makeNacht, fluss: makeFluss, burg: makeBurg };
+  const run = (g) => { let r; while (!(r = g.next()).done); return r.value; };
+  C3.orteG = { berg: makeBergG, sumpf: makeSumpfG, nacht: makeNachtG, fluss: makeFlussG, burg: makeBurgG }; // stückweise (yield* in der Regie)
+  C3.orte = {}; for (const k in C3.orteG) C3.orte[k] = (scene) => run(C3.orteG[k](scene));
   C3.makeOrte = (scene) => { const o = {}; for (const k in C3.orte) { o[k] = C3.orte[k](scene); o[k].g.visible = false; } return o; };
 })();

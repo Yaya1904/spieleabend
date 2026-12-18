@@ -142,7 +142,7 @@
   }
 
   // ================= Mäuse =================
-  function makeMouse(furCol, scarfCol, kind) {
+  function* makeMouseG(furCol, scarfCol, kind) {
     const root = new T.Group(), body = new T.Group(); root.add(body);
     const f = fur(furCol, { rep: 5, bump: 1.3 }), belly = fur(0xfaf1ea, { rep: 4, bump: 1.1 }), pink = new T.MeshPhysicalMaterial({ color: 0xf2a2b4, roughness: 0.5, sheen: 0.6, sheenColor: new T.Color(0xffd0da) });
     const eyeM = shiny(0x0d0a12), white = glowMat(0xffffff, 0.5), whiskM = mat(0xf4efe8, 0.5), toothM = mat(0xfffdf4, 0.25);
@@ -171,6 +171,7 @@
       const cheek = mesh(SPH_LO, new T.MeshStandardMaterial({ color: 0xff8fa8, transparent: true, opacity: 0.4 }), head, 0.041, -0.015, 0.043 * k, 0.012, 0.008, 0.006); cheek.castShadow = false;
       mesh(BOX, toothM, head, 0.068, -0.037, 0.0042 * k, 0.004, 0.011, 0.0072);
     }
+    yield;
     const mouth = mesh(new T.TorusGeometry(0.008, 0.0018, 6, 12, Math.PI), mat(0x5a2a2a), head, 0.064, -0.03, 0); mouth.rotation.set(0, Math.PI / 2, Math.PI);
     if (kind === 'flocke') for (const [dz, l, ax] of [[-0.008, 0.017, 0.9], [0, 0.022, 0.55], [0.008, 0.016, 0.2]]) stick(CONE, f, head, [0.02, 0.05, dz], [ax, 1, dz * 14], l, 0.0065); // freche Stirnlocke
     if (kind === 'kruemel') { // Tüftlerin: Schutzbrille auf der Stirn
@@ -179,12 +180,47 @@
       for (const k of [-1, 1]) { const l = new T.Group(); g.add(l); l.position.set(0.052, 0.03, 0.021 * k); l.rotation.set(0, 0, -Math.PI / 2); l.rotation.y = -0.33 * k;
         mesh(CYL, brass, l, 0, 0.004, 0, 0.0165, 0.012, 0.0165); mesh(CYL, new T.MeshPhysicalMaterial({ color: 0x8fd0ff, roughness: 0.05, clearcoat: 1, metalness: 0.3 }), l, 0, 0.0105, 0, 0.013, 0.002, 0.013); }
     }
+    yield;
     // Halstuch in Spielerfarbe mit Knoten
     const scarf = mat(scarfCol, 0.85); scarf.bumpMap = C3.furTex(); scarf.bumpScale = 0.5;
     mesh(new T.TorusGeometry(0.042, 0.0125, 12, 32), scarf, body, 0.012, 0.128, 0, 1, 1, 0.8).rotation.x = Math.PI / 2;
     mesh(SPH, scarf, body, -0.012, 0.122, 0.042, 0.012, 0.011, 0.012);
     const e1 = mesh(rbox(0.02, 0.005, 0.05, 0.002), scarf, body, -0.03, 0.1, 0.05); e1.rotation.set(0.5, 0.3, 1.15);
     const e2 = mesh(rbox(0.018, 0.005, 0.042, 0.002), scarf, body, -0.02, 0.097, 0.058); e2.rotation.set(0.9, -0.2, 1.3);
+    yield;
+    // ---------- Kleinigkeiten, die man erst beim zweiten Hinsehen bemerkt ----------
+    for (const k of [-1, 1]) mesh(SPH_LO, mat(0xb85a72, 0.6), head, 0.0885, -0.0085, 0.0052 * k, 0.0022, 0.0026, 0.002).castShadow = false; // Nasenlöcher
+    ears.forEach((ear) => { for (const dz of [-0.009, 0, 0.009]) stick(CONE, belly, ear, [0.007, 0.002, dz], [0.5, 1, dz * 22], 0.015 - Math.abs(dz) * 0.3, 0.0042).castShadow = false; }); // Flaum im Ohr
+    for (const e of [e1, e2]) for (const dx of [-0.006, 0, 0.006]) mesh(BOX, scarf, e, dx, 0, 0.028, 0.0032, 0.003, 0.011); // Fransen am Halstuch
+    { // Gürtel um die Hüfte: folgt der Form von Körper und Bauch, vorn eine Messingschnalle, an der Seite ein Täschchen
+      const leather = mat(0x5a3a26, 0.8), brass = mat(0xc9963a, 0.3, 0.9), by = 0.046, pts = [];
+      const rad = (th) => { const c = Math.cos(th), sn = Math.sin(th), a = 0.0416, b = 0.0425, A = c * c / (a * a) + sn * sn / (b * b), B = -2 * 0.026 * c / (a * a), C = 0.026 * 0.026 / (a * a) - 1, D = B * B - 4 * A * C;
+        return Math.max(0.0625, D > 0 ? (-B + Math.sqrt(D)) / (2 * A) : 0) + 0.003; };
+      for (let i = 0; i <= 40; i++) { const th = Math.PI + i / 40 * 6.2832, r = rad(th); pts.push([Math.cos(th) * r, by, Math.sin(th) * r]); }
+      mesh(tube(pts, 0.0042, { seg: 60, rad: 6 }), leather, body, 0, 0, 0, 1, 1.5, 1).position.y = -by * 0.5; // etwas höher als breit: ein Riemen, kein Seil
+      mesh(rbox(0.005, 0.016, 0.017, 0.002), brass, body, rad(0) + 0.002, by, 0); mesh(BOX, leather, body, rad(0) + 0.0045, by, 0, 0.002, 0.008, 0.009);
+      const side = kind === 'flocke' ? 1 : -1, th = 0.66 * side, pr = rad(th) + 0.007, pouch = new T.Group(); body.add(pouch); pouch.position.set(Math.cos(th) * pr, by - 0.004, Math.sin(th) * pr); pouch.rotation.y = -th;
+      mesh(rbox(0.014, 0.022, 0.022, 0.004), leather, pouch); mesh(rbox(0.016, 0.01, 0.024, 0.003), mat(0x6f4a30, 0.75), pouch, 0.001, 0.008, 0); // Klappe
+      mesh(SPH_LO, kind === 'flocke' ? mat(0xf2c23c, 0.5) : brass, pouch, 0.009, 0.004, 0, 0.003, 0.003, 0.003); // Knopf
+      if (kind === 'kruemel') { // Tüftlerin: Schraubenschlüssel schaut aus der Tasche
+        const st = mat(0xaeb4bc, 0.25, 0.9); stick(CYL, st, pouch, [0, 0.008, 0.004], [-0.15, 1, 0.1], 0.024, 0.0022);
+        mesh(new T.TorusGeometry(0.0048, 0.0018, 6, 12, Math.PI * 1.5), st, pouch, -0.004, 0.036, 0.0065).rotation.set(0, Math.PI / 2, 0.6); }
+    }
+    if (kind === 'kruemel') { // Bleistift, hinter den Riemen der Schutzbrille geklemmt
+      const pen = new T.Group(); head.add(pen); pen.position.set(0.016, -0.004, -0.0615); pen.quaternion.setFromUnitVectors(UP, V(0.3, 1, -0.1).normalize());
+      mesh(new T.CylinderGeometry(0.0027, 0.0027, 0.05, 6), mat(0xf2c12e, 0.5), pen, 0, 0.025, 0);
+      mesh(new T.ConeGeometry(0.0027, 0.008, 6), mat(0xd9b88a, 0.8), pen, 0, 0.054, 0); mesh(new T.ConeGeometry(0.001, 0.003, 6), mat(0x2a2a2e, 0.5), pen, 0, 0.0568, 0);
+      mesh(CYL, mat(0xc9963a, 0.3, 0.9), pen, 0, -0.001, 0, 0.0029, 0.004, 0.0029); mesh(CYL, pink, pen, 0, -0.005, 0, 0.0027, 0.005, 0.0027);
+    }
+    if (kind === 'flocke') {
+      // Gänseblümchen hinter dem Ohr und lange Wimpern
+      const n = V(0.4, 0.74, -0.54).normalize(), fl = new T.Group(); head.add(fl); fl.position.set(n.x * 0.062, n.y * 0.058, n.z * 0.062); fl.quaternion.setFromUnitVectors(UP, V(0.75, 0.6, -0.28).normalize());
+      const petal = mat(0xffffff, 0.6), mid = mat(0xf6c21c, 0.6);
+      for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832, pt = mesh(SPH_LO, petal, fl, Math.cos(a) * 0.0085, 0.002, Math.sin(a) * 0.0085, 0.0062, 0.0012, 0.0028); pt.rotation.y = -a; }
+      mesh(SPH_LO, mid, fl, 0, 0.003, 0, 0.0042, 0.003, 0.0042);
+      stick(CYL, mat(0x4f8a2e, 0.8), fl, [0, 0, 0], [-0.9, -0.5, -0.2], 0.014, 0.0011);
+      eyes.forEach((e, i) => { const k = i ? 1 : -1; for (const [dy, dz, l] of [[0.9, 0.55, 0.0085], [0.55, 0.95, 0.0075]]) stick(CONE, mat(0x2a1c1c, 0.6), e, [0.004, 0.0165, 0.009 * k], [0.5, dy, dz * k], l, 0.0011).castShadow = false; });
+    }
     const arms = [], legs = [];
     for (const k of [-1, 1]) {
       const a = new T.Group(); body.add(a); a.position.set(0.022, 0.108, 0.05 * k);
@@ -197,9 +233,13 @@
       for (const dz of [-0.008, 0, 0.008]) mesh(SPH_LO, pink, l, 0.05, -0.0225, dz, 0.0065, 0.006, 0.0048);
       legs.push(l);
     }
+    yield;
     const tail = mesh(tube([[-0.05, 0.03, 0], [-0.1, 0.018, 0.022], [-0.15, 0.05, -0.02], [-0.185, 0.11, 0.008], [-0.17, 0.15, 0.02]], 0.0052, { seg: 30, taper: 0.3 }), pink, body);
+    yield;
+    if (C3.bake) C3.bake(root, [...brows, mouth, tail]); // starre Teile je Gruppe und Material verschmelzen (Brauen, Mund und Schwanz bewegen sich einzeln)
     return { root, body, head, eyes, brows, ears, arms, legs, mouth, tail, kind, mats: matsOf(root) };
   }
+  const makeMouse = (...a) => { const g = makeMouseG(...a); let r; while (!(r = g.next()).done); return r.value; };
   function poseMouse(m, t, o = {}) {
     const ph = o.ph || 0, blink = ((t + ph) % 3.1) < 0.1, run = o.run || 0, sc = o.scared || 0;
     m.eyes.forEach((e) => { e.scale.set(1 + sc * 0.12, blink ? 0.15 : 1 + sc * 0.18, 1); });
@@ -277,5 +317,5 @@
     b.arm2.rotation.set(0.3, 0, 0.75);
   }
 
-  Object.assign(C3, { makeDeer, poseDeer, deerGait, deerLids, makeMouse, poseMouse, makeBaron, poseBaron, stick });
+  Object.assign(C3, { makeDeer, poseDeer, deerGait, deerLids, makeMouse, makeMouseG, poseMouse, makeBaron, poseBaron, stick });
 })();
