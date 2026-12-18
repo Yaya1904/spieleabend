@@ -1113,14 +1113,19 @@ window.TankAudio = (() => {
       const total = Math.max(128, pos);
       const A = ARR[name] || ARR.sand, k = KEYS[name] || [0, 0];
       let i = 0, next = ctx.currentTime + 0.12;
+      const stepLen = () => 60 / (S.bpm * (rage && ARR[name] && ARR[name].stress ? 1.07 : 1)) / 4; // in der Wut-Phase eine Spur schneller
       m.timer = setInterval(() => {
-        while (next < ctx.currentTime + 0.3) {
-          const s = i % total, step = 60 / (S.bpm * (rage && ARR[name] && ARR[name].stress ? 1.07 : 1)) / 4; // in der Wut-Phase eine Spur schneller
+        // Die Noten werden knapp eine halbe Sekunde im Voraus gesetzt: Ein kurzer Hänger der Seite ist dann nicht zu hören.
+        // Hing sie länger, werden die verpassten Schritte übersprungen (die Musik bleibt im Takt), statt sie als Salve nachzuholen.
+        const now = ctx.currentTime;
+        if (next < now + 0.02) { const st = stepLen(), k = Math.ceil((now + 0.06 - next) / st); i += k; next += k * st; }
+        while (next < now + 0.45) {
+          const s = i % total, step = stepLen();
           if (band) bandStep(S, A, k, notes, s, Math.floor(i / total) % 3, next, step, g);
           else synthStep(S, notes, s, next, step, g);
           next += step; i++;
         }
-      }, 80);
+      }, 60);
     };
     (loadSamples() || Promise.resolve()).then(go, go);
   }
@@ -1480,7 +1485,7 @@ window.TankAudio = (() => {
     const S = scoreSt, bus = scoreOut();
     if (t < S.t - 0.05 || t > S.t + 0.6) { S.i = S.ev.findIndex((e) => e[0] >= t - 0.06); if (S.i < 0) S.i = S.ev.length; } // Sprung oder Neubeginn: dort einsetzen, nichts nachholen
     S.t = t; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(SCORE_GAIN, ctx.currentTime, 0.06);
-    while (S.i < S.ev.length && S.ev[S.i][0] <= t + 0.14) { const e = S.ev[S.i++]; try { e[1](ctx.currentTime + Math.max(0.012, e[0] - t)); } catch (err) { console.warn(err); } }
+    while (S.i < S.ev.length && S.ev[S.i][0] <= t + 0.3) { const e = S.ev[S.i++]; try { e[1](ctx.currentTime + Math.max(0.012, e[0] - t)); } catch (err) { console.warn(err); } }
   }
   // ---------- Mausfreunde: himmlische Musik, solange die Mäuse laufen (eigene Komposition, D-Dur mit lydischem Glanz) ----------
   // heaven(true) beim Rufen: Chor und Harfe schwellen in der Pause an (1,5 s), dann blüht alles auf und läuft taktweise weiter.

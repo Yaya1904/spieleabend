@@ -444,6 +444,10 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 /* Schwarzblende für Übergänge */
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; transition: opacity .5s ease; }
 #fade.on { opacity: 1; }
+/* Ladezeichen im Schwarz, wenn vor einer Story noch geladen wird (läuft auf der Grafikkarte weiter, auch wenn die Seite gerade rechnet) */
+#fade::after { content: ''; position: absolute; left: 50%; bottom: 12%; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%; border: 3px solid rgba(160,190,255,.16); border-top-color: #9fc4ff; opacity: 0; will-change: transform, opacity; }
+#fade.busy::after { opacity: .9; transition: opacity .4s ease; animation: fadespin .9s linear infinite; }
+@keyframes fadespin { to { transform: rotate(360deg); } }
 body.leaving #menu { opacity: 0; transform: scale(.94); transition: opacity .4s ease, transform .8s ease-in; }
 /* Ankunft aus der Spieleauswahl: vom ersten Bild an schwarz, darin wächst der Schriftzug heran, während das Spiel lädt
    (Deckkraft und Größe rechnet die Grafikkarte: Das läuft auch dann ruhig, wenn im Hintergrund gebaut wird) */
