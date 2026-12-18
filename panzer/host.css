@@ -636,4 +636,10 @@ body.testmode #game::after { content: '🛠 TESTMODUS · unverwundbar · Pause: 
 .bf-conf i { position: absolute; top: -3vh; width: 10px; height: 16px; border-radius: 2px; opacity: 0; animation: bfconf 3s linear both; }
 @keyframes bfconf { 0% { opacity: 1; transform: translate(0, 0) rotate(var(--r)); } 100% { opacity: .9; transform: translate(var(--x), 108vh) rotate(calc(var(--r) + 720deg)); } }
 .hs.c-boost { --sc: #ff9a3d; }
+.hs.c-mortar { --sc: #ffc857; }
+.gd-keys.buy.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 7px; } .gd-keys.buy.four > div { padding: 7px 6px; gap: 4px 6px; flex-wrap: nowrap; min-width: 0; font-size: .9em; }
 .gd-keys:not(.buy) > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Werkstatt auf niedrigen Bildschirmen (iPad quer): ganze Karte etwas kleiner, damit Kombi-Boni und Tastenhilfe sichtbar bleiben */
+@media (max-height: 880px) { .card-ov.shop { zoom: .84; max-height: 112vh; } }
+@media (max-height: 790px) { .card-ov.shop { zoom: .77; max-height: 122vh; } }
+@media (max-height: 720px) { .card-ov.shop { zoom: .7; max-height: 134vh; } }
