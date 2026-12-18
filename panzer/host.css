@@ -600,3 +600,40 @@ body.testmode #game::after { content: '🛠 TESTMODUS · unverwundbar · Pause: 
 }
 .pcard2.r .pc-port .pi { transform: scaleX(-1); }
 @media (max-width: 1180px) { .hgoal { font-size: .9em; max-width: 44vw; } }
+
+/* ---------- Boss besiegt: Zeitlupe, Rückblick, Siegesfeier ---------- */
+.arena { overflow: hidden; }
+.bossfx { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.bossfx.hidden { display: none; }
+.bf-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.bossfx.slow .bf-flash { animation: bfflash .9s ease-out both; }
+.bossfx.replay .bf-flash, .bossfx.party .bf-flash { animation: bfflash2 .5s ease-out both; }
+@keyframes bfflash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes bfflash2 { 0% { opacity: .7; } 100% { opacity: 0; } }
+.bf-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #05060a; transform: translateY(-100%); transition: transform .35s ease; }
+.bf-bar.b { bottom: 0; transform: translateY(100%); } .bf-bar.t { top: 0; }
+.bossfx.slow .bf-bar, .bossfx.replay .bf-bar { transform: none; }
+.bossfx.slow::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%); animation: fadein .4s both; }
+.bf-replay { position: absolute; left: 50%; top: 50%; width: min(70vw, 124vh); transform: translate(-50%, -50%) scale(.6); opacity: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 4px #f2c14e, 0 0 0 9px #1a1408, 0 30px 90px rgba(0,0,0,.75); background: #000; }
+.bossfx.replay { background: rgba(4,5,10,.72); }
+.bossfx.replay .bf-replay { opacity: 1; transform: translate(-50%, -50%); transition: transform .35s cubic-bezier(.2,1.3,.4,1), opacity .2s; }
+.bf-replay canvas { display: block; width: 100%; height: auto; filter: sepia(.35) contrast(1.08) saturate(1.1); }
+.bf-replay::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.1) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.5) 100%); pointer-events: none; }
+.bf-tag { position: absolute; left: 14px; top: 12px; z-index: 1; padding: 4px 14px; border-radius: 9px; background: rgba(10,8,4,.8); color: #ffe08a; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; font-size: clamp(.8em, 1.5vw, 1.25em); box-shadow: inset 0 0 0 1.5px #f2c14e; animation: bftag 1s steps(2) infinite; }
+@keyframes bftag { 50% { color: #fff; } }
+.bf-cap { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 1; text-align: center; color: #fff; font-weight: 800; font-size: clamp(1em, 2vw, 1.6em); text-shadow: 0 2px 8px #000, 0 0 2px #000; }
+.bf-stamp { position: absolute; left: 50%; top: 46%; z-index: 2; transform: translate(-50%, -50%) rotate(-8deg) scale(3); opacity: 0; padding: .05em .45em; border: .09em solid #ff4d3d; border-radius: .2em; color: #ff4d3d; background: rgba(20,6,4,.55); font-weight: 900; letter-spacing: .1em; text-transform: uppercase; font-size: clamp(2.2em, 7vw, 6em); text-shadow: 0 0 22px rgba(255,80,60,.8); }
+.bossfx.stamp .bf-stamp { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); transition: transform .16s cubic-bezier(.3,1.6,.5,1), opacity .08s; }
+.bf-band { position: absolute; left: 0; right: 0; top: 16vh; display: none; flex-direction: column; align-items: center; text-align: center; padding: .6em 0 .7em; background: linear-gradient(90deg, transparent, rgba(20,12,4,.82) 18%, rgba(20,12,4,.82) 82%, transparent); border-top: 3px solid #f2c14e; border-bottom: 3px solid #f2c14e; }
+.bossfx.party .bf-band { display: flex; animation: bfband 7.2s ease both; }
+@keyframes bfband { 0% { opacity: 0; transform: scaleY(0); } 5% { opacity: 1; transform: none; } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
+.bf-band small { color: #ffe08a; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; font-size: clamp(.9em, 1.8vw, 1.4em); }
+.bf-band b { font-weight: 900; font-size: clamp(2.2em, 6.4vw, 5.2em); line-height: 1.05; letter-spacing: .03em; background: linear-gradient(180deg, #fffbe0 0%, #ffe680 40%, #ffb62e 62%, #fff0a8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #5b2410) drop-shadow(0 0 24px rgba(255,200,80,.5)); animation: bfname .7s .15s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes bfname { from { transform: scale(2.2); opacity: 0; } }
+.bf-band i { font-style: normal; color: #fff; font-weight: 750; font-size: clamp(1em, 2vw, 1.5em); } .bf-band u { text-decoration: none; font-weight: 900; }
+.bf-conf { position: absolute; inset: 0; display: none; }
+.bossfx.party .bf-conf { display: block; }
+.bf-conf i { position: absolute; top: -3vh; width: 10px; height: 16px; border-radius: 2px; opacity: 0; animation: bfconf 3s linear both; }
+@keyframes bfconf { 0% { opacity: 1; transform: translate(0, 0) rotate(var(--r)); } 100% { opacity: .9; transform: translate(var(--x), 108vh) rotate(calc(var(--r) + 720deg)); } }
+.hs.c-boost { --sc: #ff9a3d; }
+.gd-keys:not(.buy) > div:last-child:nth-child(odd) { grid-column: 1 / -1; }

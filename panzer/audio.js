@@ -336,6 +336,7 @@ window.TankAudio = (() => {
     buy() { [84, 91].forEach((m, i) => tone(n(m + 12), 0.2, { type: 'triangle', vol: 0.12, at: i * 0.07 })); noise(0.12, { filter: 'highpass', freq: 6000, vol: 0.08, at: 0.12 }); setTimeout(() => fx.squeak(), 180); },
     patter() { noise(0.025, { filter: 'bandpass', freq: 3200 + Math.random() * 900, q: 2, vol: 0.07 }); },
     alarm() { [0, 0.16, 0.32].forEach((at) => tone(880, 0.12, { to: 1320, type: 'square', vol: 0.06, at })); tone(220, 0.5, { to: 110, type: 'sawtooth', vol: 0.08 }); },
+    boost() { noise(0.5, { filter: 'bandpass', freq: 380, to: 2800, q: 1.4, vol: 0.3, attack: 0.05 }); tone(85, 0.55, { to: 250, type: 'sawtooth', vol: 0.16, attack: 0.03 }); tone(60, 0.3, { to: 40, vol: 0.35 }); noise(0.9, { filter: 'highpass', freq: 5200, vol: 0.05, attack: 0.25, at: 0.3 }); },
     avwarn() { noise(1.1, { filter: 'lowpass', freq: 220, to: 600, vol: 0.35, attack: 0.3 }); tone(60, 1, { to: 45, vol: 0.2 }); },
     snowpuff() { noise(0.35, { filter: 'highpass', freq: 1800, vol: 0.18 }); noise(0.25, { filter: 'lowpass', freq: 500, vol: 0.2 }); },
     ultimate() { // Mausfreunde gerufen: Pfiff auf zwei Fingern, tiefer Schub (das Spiel hält an); die Musik dazu spielt heaven()
@@ -726,6 +727,13 @@ window.TankAudio = (() => {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(115, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.16);
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + 0.25);
   }
+  // Kurzer, harter Strich der tiefen Streicher (Spiccato): zwei verstimmte Sägezähne, das Filter schnappt zu
+  function spic(freq, t0, vol, bus) {
+    const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(1500, t0); f.frequency.exponentialRampToValueAtTime(380, t0 + 0.09);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    for (const det of [-9, 8]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det; o.connect(f); o.start(t0); o.stop(t0 + 0.14); }
+    f.connect(g); g.connect(bus);
+  }
   function pluck(freq, t0, dur, vol, bus) {
     const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'triangle'; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = 900;
@@ -1013,7 +1021,7 @@ window.TankAudio = (() => {
     mine: { lead: 'clar', hi: 'xylo', hiUp: 0, harm: 'clar', bell: 'harp', after: 'horn', afLo: 50, timp: true },
     beach: { lead: 'tpt', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'glock', after: 'horn', afLo: 50, timp: true },
     fair: { lead: 'clar', hi: 'xylo', hiUp: 12, harm: 'flute', harmUp: 12, bell: 'glock', after: 'tpt', afLo: 57, dbl: 'xylo' },
-    boss: { lead: 'tpt', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'xylo', after: 'horn', afLo: 50, timp: true },
+    boss: { lead: 'tpt', hi: 'picc', hiUp: 12, harm: 'clar', bell: 'xylo', after: 'horn', afLo: 50, timp: true, stress: true, loud: 1 },
     menu: { lead: 'clar', hi: 'flute', hiUp: 0, harm: 'flute', harmUp: 0, bell: 'harp', after: null, afLo: 57, soft: true },
   };
   // Ein Sechzehntel der Kapelle. pass 0 = Thema, 1 = Tutti mit Oberstimme, 2 = Trio (leiser)
@@ -1041,6 +1049,13 @@ window.TankAudio = (() => {
         hit('timp_' + (b16 === 0 ? 2 : 1), T, 0.2, g, { rate: Math.pow(2, (r - SM.timpNote) / 12) });
       }
     } else if (b16 === 0 && bar % 2 === 0) hit('tri_1', T, 0.1, g, { pan: 0.5 });
+    // --- Stress (Bossmusik): gehetztes Sechzehntel-Ostinato der tiefen Streicher mit Reibeton, darüber zitternde hohe Streicher ---
+    if (A.stress) {
+      const patt = [0, 0, 12, 0, 0, 7, 0, 12, 0, 0, 12, 0, 1, 0, 13, 12];
+      spic(n(root - 12 + patt[b16]), T, b16 % 4 === 0 ? 0.2 : 0.12, g);
+      if (b16 === 0 && (bar % 4 === 2 || rage)) pad([root + 24, root + 25 + (rage ? bar % 2 : 0)], T, step * 13, rage ? 0.05 : 0.035, { trem: rage ? 14 : 10, a: 0.25, rel: 0.25, lp0: 900, lp: 2600, bus: g });
+      if (rage) { if (b16 % 4 === 2) hit('sn_2', T, 0.14, g); if (b16 === 0 && bar % 2 === 0) note('horn', root - 12, T, step * 6, 0.3, g, { rel: 0.1 }); if (b16 === 6 && bar % 2 === 1) [root, root + 3, root + 6].forEach((m) => note('tpt', m + 12, T, step * 1.6, 0.2, g)); }
+    }
     // --- Tuba (Humpta) und Nachschlag ---
     let tr = root; while (tr > 47) tr -= 12; while (tr < 36) tr += 12;
     if (b16 === 0) note('tuba', tr, T, step * 3.2, soft ? 0.32 : 0.62, g);
@@ -1073,7 +1088,7 @@ window.TankAudio = (() => {
     }
   }
 
-  let mus = null, intense = false;
+  let mus = null, intense = false, rage = false; // rage: Der Boss ist fast besiegt – die Bossmusik zieht an
   function music(name) {
     if (!ctx) init();
     if (!ctx) return;
@@ -1087,15 +1102,16 @@ window.TankAudio = (() => {
       if (mus !== m) return;
       const band = loaded;
       g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(band ? 0.7 : 1, ctx.currentTime + 0.6);
+      g.gain.exponentialRampToValueAtTime(band ? (ARR[name] && ARR[name].loud) || 0.7 : 1, ctx.currentTime + 0.6);
+      if (ARR[name] && ARR[name].stress) intense = true; // Bossmusik: treibendes Schlagwerk von Anfang an
       const notes = new Map(); let pos = 0;
       for (const [mm, len] of S.mel) { if (mm) notes.set(pos, [mm, len]); pos += len; }
-      const total = Math.max(128, pos), step = 60 / S.bpm / 4;
+      const total = Math.max(128, pos);
       const A = ARR[name] || ARR.sand, k = KEYS[name] || [0, 0];
       let i = 0, next = ctx.currentTime + 0.12;
       m.timer = setInterval(() => {
         while (next < ctx.currentTime + 0.3) {
-          const s = i % total;
+          const s = i % total, step = 60 / (S.bpm * (rage && ARR[name] && ARR[name].stress ? 1.07 : 1)) / 4; // in der Wut-Phase eine Spur schneller
           if (band) bandStep(S, A, k, notes, s, Math.floor(i / total) % 3, next, step, g);
           else synthStep(S, notes, s, next, step, g);
           next += step; i++;
@@ -1118,7 +1134,7 @@ window.TankAudio = (() => {
     if (nt) flute(n(nt[0]), next, nt[1] * step, S.soft ? 0.07 : 0.1, g);
   }
   function stopMusic() {
-    intense = false;
+    intense = false; rage = false;
     if (!mus || !ctx) return;
     const m = mus; mus = null;
     try {
@@ -1501,6 +1517,51 @@ window.TankAudio = (() => {
     [62, 69, 74, 78, 81, 86, 90].forEach((m, i) => hvNote('harp', m, now + 0.02 + i * 0.05, 0.6, 0.3, e, { pan: -0.4 + i * 0.13 }));
     [86, 93, 98].forEach((m, i) => hvNote('glock', m, now + 0.1 + i * 0.12, 0.5, 0.18, e)); hvNote('tri', 84, now + 0.02, 0.6, 0.14, e, { ring: true });
   }
+  // ---------- Boss besiegt: erst Spannung (Zeitlupe und Rückblick), dann eine Fanfare, die sich aufbaut ----------
+  // Eigene Komposition in D-Dur. 'rise' dauert so lange wie Zeitlupe und Rückblick zusammen (dur in Sekunden), 'party' gut sieben Sekunden, 'off' bricht ab.
+  let tr = null;
+  function triumph(part, dur) {
+    const now = ctx.currentTime, T = now + 0.03;
+    if (part === 'off') { if (tr) { tr.gain.cancelScheduledValues(now); tr.gain.setTargetAtTime(0, now, 0.08); tr = null; } return; }
+    loadSamples();
+    if (!tr) { tr = ctx.createGain(); tr.gain.value = 1.25; tr.connect(hvBus); }
+    const g = tr;
+    if (part === 'rise') {
+      // Herzschlag in der Zeitlupe, darunter ein tiefer Orgelpunkt, der anschwillt
+      [0, 0.62, 1.24].forEach((at) => { tone(52, 0.22, { to: 38, vol: 0.5, at }); tone(48, 0.2, { to: 36, vol: 0.32, at: at + 0.17 }); });
+      pad([38, 45, 50], T, Math.max(0.6, dur - 0.3), 0.05, { a: 0.4, rel: 0.3, lp0: 240, lp: 1500, swell: 3.2, bus: g });
+      // die Harfe steigt Stufe um Stufe und wird dabei immer dichter
+      const steps = [50, 54, 57, 62, 64, 66, 69, 74, 76, 78, 81, 86]; let at = 1.9, gap = 0.42, i = 0;
+      while (at < dur - 0.5 && i < 40) { hvNote('harp', steps[i % steps.length] + (i >= steps.length ? 12 : 0), T + at, 0.5, 0.16 + Math.min(0.2, i * 0.014), g, { pan: -0.5 + (i % 8) * 0.14 }); at += gap; gap = Math.max(0.13, gap * 0.93); i++; }
+      // Paukenwirbel und ein anschwellendes Becken führen in den Schlag
+      const R0 = Math.max(0, dur - 1.3); for (let k = 0; k < 22; k++) hvNote('timp', 38, T + R0 + k * 0.058, 0.2, 0.05 + k * 0.014, g, { ring: true });
+      noise(1.2, { filter: 'highpass', freq: 3500, vol: 0.12, attack: 1.1, at: Math.max(0, dur - 1.25), bus: g });
+      return;
+    }
+    if (!loaded) { fx.victory(); return; }
+    const q = 0.4545, B = (b) => T + b * q; // 132 Schläge pro Minute
+    const brass = (ms, b, len, vol) => ms.forEach((m) => hvNote('horn', m, B(b), len * q - 0.05, vol, g, { rel: 0.12 }));
+    const tp = (m, b, len, vol = 0.34) => { hvNote('tpt', m, B(b), len * q - 0.04, vol, g, { rel: 0.08 }); hvNote('picc', m + 12, B(b), len * q - 0.04, vol * 0.3, g, { rel: 0.08 }); };
+    const hit = (b, m, vol) => { hvNote('timp', m, B(b), 0.9, vol, g, { ring: true }); tone(70, 0.18, { to: 40, vol: vol * 0.7, at: B(b) - now, bus: g }); };
+    // Schlag: Becken, Pauke, voller Akkord – dann Takt 1 in D
+    hvNote('crash', 60, T, 2, 0.3, g, { ring: true }); hit(0, 38, 0.5);
+    brass([50, 57, 62, 66], 0, 4, 0.2); choir([62, 69], T, 4 * q - 0.1, 0.2, g, { a: 0.1, rel: 0.3 });
+    [[74, 0, 0.5], [74, 0.5, 0.25], [74, 0.75, 0.25], [78, 1, 1], [81, 2, 2]].forEach(([m, b, l]) => tp(m, b, l));
+    // Takt 2: G – A, eine Stimme mehr
+    brass([47, 55, 59, 62], 4, 2, 0.2); brass([45, 57, 61, 64], 6, 2, 0.22); hit(4, 43, 0.36); hit(6, 45, 0.4);
+    choir([62, 67, 71], B(4), 2 * q - 0.05, 0.26, g, { a: 0.08, rel: 0.25 }); choir([64, 69, 73], B(6), 2 * q - 0.05, 0.28, g, { a: 0.08, rel: 0.25 });
+    [[83, 4, 0.75], [81, 4.75, 0.25], [79, 5, 1], [81, 6, 2]].forEach(([m, b, l]) => tp(m, b, l));
+    // Takt 3: h-Moll – G – A, die Trompete steigt weiter, die Pauke wirbelt in den Schluss
+    brass([47, 54, 59, 62], 8, 2, 0.22); brass([43, 55, 59, 62], 10, 1, 0.22); brass([45, 57, 61, 64], 11, 1, 0.24); hit(8, 47, 0.4);
+    choir([62, 66, 71, 74], B(8), 2 * q - 0.05, 0.32, g, { a: 0.08, rel: 0.25 }); choir([62, 67, 71, 74], B(10), q - 0.04, 0.34, g, { a: 0.06, rel: 0.2 }); choir([64, 69, 73, 76], B(11), q - 0.04, 0.36, g, { a: 0.06, rel: 0.2 });
+    [[86, 8, 1.5], [85, 9.5, 0.5], [86, 10, 0.5], [88, 10.5, 0.5], [90, 11, 1]].forEach(([m, b, l]) => tp(m, b, l));
+    for (let k = 0; k < 8; k++) hvNote('timp', 45, B(11) + k * 0.057, 0.2, 0.14 + k * 0.03, g, { ring: true });
+    // Schlussakkord: reines D-Dur mit Chor, Harfe und Glockenspiel, klingt lange aus
+    const E = B(12); hvNote('crash', 60, E, 2.5, 0.34, g, { ring: true }); hit(12, 38, 0.55);
+    choir([62, 66, 69, 74, 78], E, 1.6, 0.5, g, { a: 0.05, rel: 1.8 }); brass([50, 57, 62, 66, 69], 12, 4.5, 0.24); tp(86, 12, 4.5, 0.36); tp(90, 12, 4.5, 0.2);
+    [62, 66, 69, 74, 78, 81, 86, 90].forEach((m, i) => hvNote('harp', m, E + 0.05 + i * 0.045, 0.6, 0.3, g, { pan: -0.5 + i * 0.14 }));
+    [86, 90, 93, 98].forEach((m, i) => hvNote('glock', m, E + 0.2 + i * 0.11, 0.5, 0.2, g));
+  }
   function scoreOff() { if (scoreBus) { scoreBus.gain.cancelScheduledValues(ctx.currentTime); scoreBus.gain.setTargetAtTime(0, ctx.currentTime, 0.14); } if (scoreSt) scoreSt.t = -9; }
   return {
     init, music, stopMusic, tick, rebuild, get stalled() { return !!(ctx && badSince && performance.now() - badSince > 2500); }, get state() { return ctx ? ctx.state : 'none'; }, get rebuilds() { return rebuilds; }, setIntense(v) { intense = !!v; }, engine(l, p) { try { engine(l, p); } catch (e) {} },
@@ -1517,6 +1578,8 @@ window.TankAudio = (() => {
     scoreOff() { try { if (ctx) scoreOff(); } catch (e) {} },
     // Mausfreunde-Musik: true beim Rufen, false sobald die Mäuse durch sind
     heaven(on) { try { if (ctx && hvBus) heaven(!!on); } catch (e) { console.warn(e); } },
+    rage(on) { try { if (!ctx || rage === !!on || !mus || !(ARR[mus.name] && ARR[mus.name].stress)) return; rage = !!on; if (rage) { const T = ctx.currentTime + 0.02; for (let k = 0; k < 10; k++) hvNote('timp', 38, T + k * 0.06, 0.2, 0.12 + k * 0.03, mus.g, { ring: true }); hvNote('crash', 60, T + 0.6, 1.5, 0.3, mus.g, { ring: true }); } } catch (e) { console.warn(e); } },
+    triumph(part, dur) { try { if (ctx && hvBus) triumph(part, dur || 0); } catch (e) { console.warn(e); } },
     get heavenOn() { return !!hv; },
     get scoreNames() { return ['intro', 'cliff:berg', 'cliff:sumpf', 'cliff:nacht', 'cliff:fluss', 'cliff:burg', 'outro']; },
     play(name) { try { if (!ctx) return; playOut(name, sfxPick[name] || (recOn ? 'auto' : 'syn')); } catch (e) {} },
