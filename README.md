@@ -20,15 +20,15 @@ Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per P
 ### Technik
 Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
 
-## Klickbait – das YouTube-Deutschland-Quiz
-Quiz über deutsches YouTube von 2010 bis heute, mit Schwerpunkt auf den letzten Jahren: über 100 Kanäle, rund 4.500 echte Videos (Titel, Aufrufe, Jahr; gut die Hälfte aus 2024–2026) plus über 100 Trivia-Fragen zu Dramen, schönen Momenten und bürgerlichen Namen. Falsche Antworten sind bewusst ähnliche Creator (gleiche Sparte, ähnliche Größe). 16 Rundenarten (Taschenlampe, verpixelt, Zoom, Puzzle-Buzzer, Mehr Klicks?, Echt oder Fake, Titel-Detektiv, Zeitmaschine/Zeitstrahl, Abo-Duell, Drama-Akte, Gute Momente, Bürgerlich, Gedankenleser, Konter, YouTuber-Songs) und ein Finale mit Einsätzen. Wer hinten liegt, wählt die nächste Runde; jeder hat zwei ×2-Joker. Länge: kurz (5), mittel (9) oder lang (alle 16 Runden, ca. 2 Std.).
+## All-in – das Quiz-Poker
+Zu jeder Frage tippt jeder heimlich eine Zahl ins Handy. Dann wird gepokert: vier Setzrunden (schieben, mitgehen, erhöhen, aussteigen, All-in), vor jeder neuen Runde deckt der Fernseher einen Hinweis auf. Wer am Ende am nächsten an der Lösung liegt, gewinnt den Pott; ein exakter Treffer bringt Bonus von der Bank. Pleite? Die Bank gibt 500 € Kredit, der am Ende abgezogen wird. Der Grundeinsatz steigt im Lauf des Abends. Gesetzt wird nach „Table Stakes“: Niemand kann mehr setzen, als der kleinste noch beteiligte Stapel decken kann – so gibt es keine Nebentöpfe.
 
-1. iPad: Spieleabend → Klickbait → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
-2. Für die Musikrunde einmal im kleinen Video in der Lobby auf ▶ tippen (iOS erlaubt Ton sonst nicht). Ohne das ersetzt das Spiel die Songs automatisch durch Thumbnail-Fragen.
-   Keine Werbung mit YouTube Premium: Klickbait im Safari-Tab öffnen (nicht über das Home-Bildschirm-Symbol), in Safari auf youtube.com mit dem Premium-Konto anmelden und unter Einstellungen → Apps → Safari „Websiteübergreifendes Tracking verhindern“ ausschalten. Sonst darf das eingebettete Video den Login nicht sehen.
-3. Handys: QR-Code scannen, Namen eingeben, Länge wählen, starten. Alles Weitere am Handy (Menü ☰: Pause, Frage überspringen, beenden).
+Fragen: rund 90 Wissensfragen in positiven Themen (Tiere, Welt, Weltall, Mensch, Film/Musik/Spiele, Zeitreise, Sport, Essen, Winter) und knapp 30 **Mach-Fragen**, deren Lösung ihr erst am Ende selbst herausfindet: in der Wohnung zählen, im Handy nachschauen, messen oder mit der Stoppuhr am Handy stoppen. Dazu ein paar YouTube-Schätzfragen aus den Klickbait-Daten (Aufrufe, Abonnenten). Themen lassen sich in der Lobby am Handy an- und abwählen; jede Frage kann vor dem Setzen getauscht werden. Gespielte Fragen merkt sich das iPad.
 
-Thumbnails und Songs kommen zur Laufzeit direkt von YouTube, es gibt keinen API-Schlüssel. Bereits gespielte Videos merkt sich das iPad, damit sich Fragen an späteren Abenden kaum wiederholen. Technik: `klickbait/data.js` (Kanäle + Videos), `questions.js` (Trivia, Fake-Titel, Gedankenleser, Songs), `engine.js` (Fragen-Generatoren + Punkte), `host.js` (TV), `play.js` (Handy).
+1. iPad: Spieleabend → All-in → „Am Fernseher starten“, per AirPlay auf den TV, „Los geht's“ tippen.
+2. Handys (2–4): QR-Code scannen, Namen eingeben, Länge, Startgeld und Themen wählen, starten. Alles Weitere am Handy (Menü ☰: Frage abbrechen, abrechnen, zurück zur Lobby).
+
+Technik: `allin/fragen.js` (Fragen mit Hinweisen), `host.js` (TV, Spiellogik), `play.js` (Handy), `common.js` (Helfer, Klang). Das alte YouTube-Quiz **Klickbait** liegt weiter unter `klickbait/host.html`, ist aber nicht mehr in der Spieleauswahl.
 
 ## Blechpanzer – Koop-Panzerschlacht
 Zwei Spielzeugpanzer, gesteuert nur mit zwei Controllern (PS5 DualSense, Xbox u. a. per Bluetooth am iPad/Mac). Das Hauptmenü wird komplett mit dem Controller bedient.
