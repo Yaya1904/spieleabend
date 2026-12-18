@@ -1341,6 +1341,7 @@
       } else { A.engine(0, 0); A.loop('foes', S.phase === 'doom' && !S.paused ? (renderer.doomFox || 0) * 0.45 : 0); A.loop('boss', 0); A.loop('bohrer', 0); A.missile(0, 0); A.rotor(game && S.phase === 'intro' ? game.tanks.filter((t) => t.alive && t.heli).length * 0.6 : 0, 0); }
     }
     A.loop('baron', game && !S.paused ? renderer.cameoLevel() * 0.8 : 0); // der Baron ist zu hören, solange er im Raum steht oder davonfährt
+    A.wx(S.screen === 'game' && game && !S.paused && (S.phase === 'play' || S.phase === 'intro' || S.phase === 'shop' || S.phase === 'doom') ? renderer.wxSound() : null); // Regen, Sturm oder Wind des Raums
     if (S.phase === 'play' || S.phase === 'intro') hud();
   }
   requestAnimationFrame(frame);
