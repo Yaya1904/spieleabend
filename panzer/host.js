@@ -177,7 +177,7 @@
   function storyInfo() {
     const sv = loadStory();
     const st = sv ? `<div class="save-card"><div class="sc-h">💾 Spielstand</div><div class="sc-r"><b>Raum ${sv.room + 1} / ${ST.ROOMS.length}</b> · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}</div><div class="sc-r">${hearts(sv.lives, storyLives())} · ${esc(BP.DIFF_NAMES[sv.diff] || '')}</div>${sv.wallet ? `<div class="sc-r">${sv.wallet.map((w, i) => `🧀 <b>${w}</b> ${esc((ST.MICE[i] || {}).name || '')}`).join(' · ')}</div>` : ''}<div class="sc-r muted">Spielzeit ${fmtTime(sv.t)} · gespeichert ${esc(fmtDate(sv.at))}</div><div class="sc-bar"><i style="width:${Math.round(100 * sv.room / ST.ROOMS.length)}%"></i></div></div>` : '<div class="save-card empty">Noch kein Spielstand – startet ein neues Abenteuer!</div>';
-    return `<div class="inf-art story"><canvas id="infArt" width="560" height="260"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Zwei mutige Mäuse springen in ihre Blechpanzer und jagen ihn durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln und neuen Gegnern.</p><p>Krümel und Flocke sammeln unterwegs Käse und bauen damit in der <b>Käse-Werkstatt</b> ihre Panzer aus – vom kleinen Blechpanzer bis zum Kampfroboter.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
+    return `<div class="inf-art story"><canvas id="infArt" width="1120" height="520"></canvas></div><h2>Die Jagd auf Baron Krawall</h2><p>Der fiese Baron Krawall hat das kleine Rehkitz Pünktchen verletzt. Zwei mutige Mäuse springen in ihre Blechpanzer und jagen ihn durch den Zauberwald bis zu seiner Burg – Raum für Raum, mit Rätseln und neuen Gegnern.</p><p>Krümel und Flocke sammeln unterwegs Käse und bauen damit in der <b>Käse-Werkstatt</b> ihre Panzer aus – vom kleinen Blechpanzer bis zum Kampfroboter.</p><p class="muted">${ST.ROOMS.length} Räume · ca. 20 Minuten · speichert nach jedem Raum</p>${st}`;
   }
   function arcadeInfo() {
     const sv = loadArcade();
@@ -199,10 +199,10 @@
     return { title: 'Story', items: () => {
       const sv = loadStory();
       return [
-        { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => launch(() => startStory(sv.room, sv)) },
-        { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => launch(() => startStory(0, null)) },
+        { icon: '▶', label: 'Fortsetzen', sub: sv ? `Raum ${sv.room + 1} · ${esc(ST.ROOMS[Math.min(sv.room, ST.ROOMS.length - 1)].name)}` : '', hide: () => !sv, off: needPlayers, info: storyInfo, act: () => launch(() => startStory(sv.room, sv), true) },
+        { icon: '✨', label: 'Neues Abenteuer', sub: sv ? 'überschreibt den Spielstand' : 'mit Zwischensequenz', off: needPlayers, info: storyInfo, act: () => launch(() => startStory(0, null), true) },
         { icon: '🎓', label: 'Schwierigkeit', val: () => BP.DIFF_NAMES[S.diff], change: (d) => cycleDiff(d), info: storyInfo },
-        { icon: '🛠️', label: 'Testmodus', val: () => `Raum ${(S.testRoom || 0) + 1} · ${esc(ST.ROOMS[S.testRoom || 0].name)}`, change: (d) => { const n = ST.ROOMS.length; S.testRoom = ((S.testRoom || 0) + d + n) % n; }, off: needPlayers, info: () => '<h2>Testmodus</h2><p>Zum Ausprobieren: Mit ◀ ▶ den Raum wählen, mit ✕ starten.</p><p>Ihr seid <b>unverwundbar</b>, habt <b>alle Waffen</b> und <b>9999 Käse</b>, die Türen stehen offen. In der Pause springt ihr zum nächsten oder vorigen Raum.</p><p class="muted">Der Testmodus ändert euren Spielstand nicht.</p>', act: () => launch(() => startTest(S.testRoom || 0)) },
+        { icon: '🛠️', label: 'Testmodus', val: () => `Raum ${(S.testRoom || 0) + 1} · ${esc(ST.ROOMS[S.testRoom || 0].name)}`, change: (d) => { const n = ST.ROOMS.length; S.testRoom = ((S.testRoom || 0) + d + n) % n; }, off: needPlayers, info: () => '<h2>Testmodus</h2><p>Zum Ausprobieren: Mit ◀ ▶ den Raum wählen, mit ✕ starten.</p><p>Ihr seid <b>unverwundbar</b>, habt <b>alle Waffen</b> und <b>9999 Käse</b>, die Türen stehen offen. In der Pause springt ihr zum nächsten oder vorigen Raum.</p><p class="muted">Der Testmodus ändert euren Spielstand nicht.</p>', act: () => launch(() => startTest(S.testRoom || 0), true) },
         { icon: '📖', label: 'So geht\'s', sub: 'Steuerung, Herzen, Rastplätze, Käse', info: () => '<h2>So geht\'s</h2><p>Sechs kurze Seiten: Steuerung, Wiederbeleben, Rastplätze, Käse und Werkstatt, Fähigkeiten und die Mausfreunde.</p>', act: () => openGuide() },
         { icon: '←', label: 'Zurück', act: () => menu.back() },
       ];
@@ -292,14 +292,12 @@
     const il = $('itemList'); if (il && !il.dataset.done) renderItems(il);
     const art = $('infArt'); if (art && !art.dataset.done) { art.dataset.done = '1'; drawInfoArt(art); }
   }
-  function drawInfoArt(cv) { // kleines Standbild aus der Story
+  function drawInfoArt(cv) { // Standbild aus der Story: ein fertiges Bild. Früher wurde es hier live in 3D gerechnet – das hielt Menü und Musik sekundenlang an.
     const c = cv.getContext('2d');
-    if (window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d'))) {
-      if (!Cut3D.wald && !cv.dataset.again) { cv.dataset.again = '1'; Cut3D.ready().then((ok) => { if (ok && cv.isConnected) drawInfoArt(cv); }); } // Wald-Modelle noch unterwegs: danach neu zeichnen
-      try { const s = Cut3D.still('intro', 39.6, cv.width, cv.height, [pc(0), pc(1)]); if (s) { c.drawImage(s, 0, 0); return; } } catch (e) { console.error(e); }
-    }
-    try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {}
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22);
+    const alt = () => { try { ST.drawIntro(c, cv.width, cv.height, 31.2, [pc(0), pc(1)]); } catch (e) {} c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, cv.height * 0.78, cv.width, cv.height * 0.22); };
+    if (!infoArt) { infoArt = new Image(); infoArt.src = 'tex/story-art.jpg?v=1'; }
+    const draw = () => { if (cv.isConnected) c.drawImage(infoArt, 0, 0, cv.width, cv.height); };
+    if (infoArt.complete && infoArt.naturalWidth) draw(); else { infoArt.addEventListener('load', draw, { once: true }); infoArt.addEventListener('error', alt, { once: true }); }
   }
   function renderItems(box) {
     box.dataset.done = '1';
@@ -316,12 +314,19 @@
     });
   }
   // Weiche Übergänge: kurz schwarz abblenden, umschalten, wieder aufblenden (versteckt das Umbauen der Szene)
-  let launching = false;
+  let launching = false, infoArt = null;
   function fade(on, ms) { const f = $('fade'); f.style.transitionDuration = (ms || 500) + 'ms'; f.classList.toggle('on', !!on); }
-  function launch(fn) {
+  // need3d: Vor einer Story wird im Schwarz alles für die 3D-Szenen auf die Grafikkarte geladen (einmal je Sitzung).
+  // Dauert das länger als einen Moment, zeigt das Schwarz ein kleines Ladezeichen.
+  function launch(fn, need3d) {
     if (launching) return; launching = true;
     A.play('enter'); fade(true, 650);
-    setTimeout(() => { try { fn(); } finally { launching = false; settle(() => fade(false, 900)); } }, 700);
+    const f = $('fade'), go = () => { try { fn(); } finally { launching = false; f.classList.remove('busy'); settle(() => fade(false, 900)); } };
+    setTimeout(() => {
+      if (!need3d) return go();
+      const sign = setTimeout(() => f.classList.add('busy'), 500);
+      prep3d(true).then(() => { clearTimeout(sign); go(); });
+    }, 700);
   }
   // Erst aufblenden, wenn das neue Bild wirklich läuft: Das erste Bild einer Szene oder eines Raums baut oft noch auf und dauert länger.
   // Gewartet wird im Schwarz, bis zwei Bilder hintereinander zügig kamen (höchstens 1,5 s) – so sieht man kein Stocken.
@@ -1766,21 +1771,22 @@
     showScreen('menu'); menu.open(mainPage());
     setTimeout(() => A.ambient(true), 600);
   }
-  // 3D-Szenen vorbereiten, solange nichts Bewegtes zu sehen ist (Startbild oder Schwarz): Im Menü würde das Bauen sichtbar stocken.
-  let prepP = null;
-  function prep3d() {
-    if (prepP) return prepP;
-    return prepP = new Promise((res) => {
+  // 3D-Szenen vorbereiten, in zwei Stufen:
+  // prep3d()     – läuft nebenher (Modelle und Texturen holen, Shader übersetzen), hält das Menü nicht an.
+  // prep3d(true) – lädt zusätzlich alles auf die Grafikkarte. Das blockiert kurz und passiert deshalb erst im Schwarz vor einer Story.
+  let prepLazy = null, prepFull = null;
+  function prep3d(full) {
+    const run = (lazy) => new Promise((res) => {
       let done = false; const fin = () => { if (!done) { done = true; res(); } };
-      setTimeout(fin, 6000);
-      setTimeout(() => {
-        try {
-          if (!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')))) return fin();
-          const p = Cut3D.prepare ? Cut3D.prepare([pc(0), pc(1)]) : (Cut3D.warm([pc(0), pc(1)]), null);
-          if (p && p.then) p.then(fin, fin); else fin();
-        } catch (e) { fin(); }
-      }, 60);
+      setTimeout(fin, lazy ? 6000 : 14000);
+      try {
+        if (!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')))) return fin();
+        const p = Cut3D.prepare([pc(0), pc(1)], lazy);
+        if (p && p.then) p.then(fin, fin); else fin();
+      } catch (e) { fin(); }
     });
+    if (!full) return prepLazy || (prepLazy = run(true));
+    return prepFull || (prepFull = run(false));
   }
   // Szenen-Studio „Im Spiel ansehen“: host.html?szene=intro|outro|berg|sumpf|nacht|fluss|burg spielt die Szene im echten Spiel,
   // mit denselben Blenden und dem Übergang in den Spielbildschirm. Läuft als Testmodus: Der Spielstand bleibt unberührt.
@@ -1791,17 +1797,20 @@
     document.body.classList.add('vorschau');
     while (S.players.length < 2) { const n = S.players.length; S.players.push({ pid: 'vorschau' + n, name: cleanName(savedNames()[n]) || 'Spieler ' + (n + 1), stats: newStats(), perks: [] }); }
     const room = which === 'intro' ? 0 : which === 'outro' ? ST.ROOMS.length - 1 : cl;
-    launch(() => startStory(room, { room, lives: storyLives(), wallet: [60, 60], shop: [{}, {}], diff: S.diff, test: true }, which));
+    launch(() => startStory(room, { room, lives: storyLives(), wallet: [60, 60], shop: [{}, {}], diff: S.diff, test: true }, which), true);
   }
   if (SZENE) addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goReady(); } });
   $('btnEnter').onclick = () => enter();
   // Aus der Spieleauswahl gekommen: kein zweiter Startbildschirm, direkt (aus Schwarz) ins Menü
   { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on', 'arrive'); document.documentElement.classList.remove('jump'); enter(true); A.ambient(true, true);
-    // erst wenn alles gebaut ist und der Hintergrund läuft, blendet das Bild auf – und die Fahrt geht weiter bis vors Menü
+    // Aufgeblendet wird, sobald der Hintergrund läuft – die Fahrt geht dann weiter bis vors Menü. Im Schwarz wird nur das Gerüst der
+    // 3D-Szenen gebaut und das Übersetzen der Shader angestoßen (beides kurz). Das eigentliche Laden auf die Grafikkarte kommt erst
+    // im Schwarz vor einer Story: Hier hielt es früher Bild und Musik sekundenlang an.
     const t0 = performance.now(), show = () => { if (window.Bg3D && Bg3D.ok && Bg3D.arrive) Bg3D.arrive(); fade(false, 900); setTimeout(() => f.classList.remove('arrive'), 1000); };
-    const wait = () => { if ((window.Bg3D && Bg3D.ok && Bg3D.ready && !Bg3D.ready()) && performance.now() - t0 < 8000) setTimeout(wait, 50); else requestAnimationFrame(() => requestAnimationFrame(show)); };
-    prep3d().then(() => setTimeout(wait, Math.max(0, 700 - (performance.now() - t0)))); }
-  else if (SZENE) { enter(true); prep3d().then(() => setTimeout(() => previewScene(SZENE), 900)); }
+    const busy = () => (window.Bg3D && Bg3D.ok && Bg3D.ready && !Bg3D.ready() && performance.now() - t0 < 8000) || (window.Cut3D && Cut3D.ok && Cut3D.stat && Cut3D.stat.compileSync === undefined && performance.now() - t0 < 1600);
+    const wait = () => { if (busy()) setTimeout(wait, 50); else requestAnimationFrame(() => requestAnimationFrame(show)); };
+    setTimeout(() => { prep3d(); setTimeout(wait, Math.max(0, 500 - (performance.now() - t0))); }, 30); }
+  else if (SZENE) { enter(true); setTimeout(() => previewScene(SZENE), 900); }
   else setTimeout(prep3d, 500); }
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
   window.__bp = { startTest, testJump, openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };

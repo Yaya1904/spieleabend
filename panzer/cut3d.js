@@ -7,7 +7,7 @@
   const C3 = window.C3 || {}, T = window.THREE;
   let wald = null, waldP = null;
   const HERE = ((document.currentScript && document.currentScript.src) || location.href).replace(/[^/]*$/, '');
-  const api = { ok: false, init, render, still, warm, prepare, overlaps, ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles } : null) };
+  const api = { ok: false, init, render, still, warm, prepare, overlaps, ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles, progs: R.info.programs ? R.info.programs.length : 0, geo: R.info.memory.geometries, tex: R.info.memory.textures, lost: R.getContext().isContextLost() } : null) };
   window.Cut3D = api;
   if (!T || !C3.ok || !C3.makeMouse || !C3.makeTank || !C3.makeSky) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -568,18 +568,38 @@
     R.render(scene, cam);
     const f = fadeK(which, t); if (cvs.dataset.f !== String(f)) { cvs.dataset.f = String(f); cvs.style.filter = f < 1 ? 'brightness(' + f.toFixed(3) + ')' : ''; }
   }
-  // Vorwärmen im Menü: Shader übersetzen und einmal in voller Größe zeichnen, damit der Start der Szene nicht hängt
-  // Alles vorab fertig machen, ohne das Bild anzuhalten: auf Modelle und Texturen warten, Shader nebenher übersetzen, dann ein Bild rechnen
-  // (lädt Geometrie und Texturen auf die Grafikkarte). Gedacht für Momente, in denen nichts Bewegtes zu sehen ist.
-  let prepP = null;
-  function prepare(colors) {
+  // Vorbereiten in zwei Teilen, damit weder das Menü noch die Szene hakt:
+  // lazy  = alles, was das Bild nicht anhält: auf Modelle und Texturen warten, Shader nebenher übersetzen (läuft im Menü mit).
+  // voll  = dazu wird einmal ALLES gezeichnet, auch was gerade unsichtbar ist (Baron-Panzer, Krankenhaus, alle Orte der Zwischenszenen).
+  //         Das lädt jede Geometrie und Textur auf die Grafikkarte – sonst lädt jede Figur bei ihrem ersten Auftritt nach und Bild und
+  //         Filmmusik stocken. Dieser Teil blockiert kurz und gehört deshalb ins Schwarz vor einer Szene.
+  let prepP = null, lazyP = null;
+  const stat = api.stat = {};
+  function everything(fn) {
+    const hid = [], cull = [];
+    scene.traverse((o) => { if (o.isLight) return; if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+    try { return fn(); } finally { hid.forEach((o) => { o.visible = false; }); cull.forEach((o) => { o.frustumCulled = true; }); }
+  }
+  function prepare(colors, lazy) {
     if (!R) return Promise.resolve(false);
-    if (prepP) return prepP;
     const first = () => { R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors); resetBaron(); intro(0.5); };
-    const late = new Promise((res) => setTimeout(res, 3500));
-    prepP = Promise.race([api.ready(), late]).catch(() => {})
-      .then(() => { first(); return R.compileAsync ? Promise.race([R.compileAsync(scene, cam), new Promise((res) => setTimeout(res, 4000))]) : null; }).catch(() => {})
-      .then(() => { try { first(); R.render(scene, cam); } catch (e) {} return true; });
+    if (!lazyP) {
+      const late = new Promise((res) => setTimeout(res, 3500)), t0 = performance.now();
+      lazyP = Promise.race([api.ready(), late]).catch(() => {})
+        .then(() => { stat.assets = Math.round(performance.now() - t0); first(); const t1 = performance.now();
+          const c = R.compileAsync ? R.compileAsync(scene, cam) : null; stat.compileSync = Math.round(performance.now() - t1);
+          return c ? Promise.race([c, new Promise((res) => setTimeout(res, 4000))]).then(() => { stat.compileWait = Math.round(performance.now() - t1); }) : null; }).catch(() => {});
+    }
+    if (lazy) return lazyP.then(() => true);
+    // voll: im Schwarz lohnt es, länger auf Modelle und Texturen zu warten – was erst später ankommt, würde mitten in der Szene nachladen
+    if (!prepP) prepP = Promise.race([api.ready(), new Promise((res) => setTimeout(res, 8000))]).catch(() => {}).then(() => lazyP).then(() => { const t1 = performance.now();
+      try { first(); everything(() => R.render(scene, cam));
+        // dieselben Dinge noch im Abendlicht und an jedem Ort der Zwischenszenen: Nebel und Himmel wechseln dort, das sind eigene Shader-Fassungen
+        pose('outro', 0.5); R.render(scene, cam);
+        for (const k in world.orte) { pose('cliff', 0.5, k); R.render(scene, cam); }
+        first(); pose('intro', 0.5); R.render(scene, cam);
+      } catch (e) { console.error(e); }
+      stat.render = Math.round(performance.now() - t1); return true; });
     return prepP;
   }
   function warm(colors) {
