@@ -14,7 +14,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261218g';
+  var V = '20261218h';
   try { var j = +sessionStorage.getItem('sa_jump'); if (j && Date.now() - j < 20000) document.documentElement.classList.add('jump'); } catch (e) {}
   try { fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
@@ -23,8 +23,9 @@
   }).catch(function () {}); } catch (e) {}
 })();
 </script>
+<link rel="expect" href="#seite-fertig" blocking="render">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="common/menu.css?v=20261218g">
+<link rel="stylesheet" href="common/menu.css?v=20261218h">
 </head>
 <body class="hub">
 <canvas id="bg" class="bgcv"></canvas>
@@ -47,7 +48,7 @@
 </section>
 
 <script src="vendor/three.min.js?v=r187b"></script>
-<script src="common/bg3d.js?v=20261218g"></script>
+<script src="common/bg3d.js?v=20261218h"></script>
 <script>
 (() => {
   const GAMES = [
@@ -99,10 +100,11 @@
   function diveSound() {
     const a = audio(); if (!a) return; const t = a.currentTime + 0.02, rv = verb();
     const sweep = (f0, f1, dur, vol, at) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + dur); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur); o.connect(g).connect(a.destination); o.start(t + at); o.stop(t + at + dur + 0.05); };
-    sweep(74, 27, 2.6, 0.55, 0); sweep(49, 24, 3.2, 0.45, 0.02); tone(36.7, t + 0.1, 3.4, 'sine', 0.3);
-    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(90, t + 1.6); lp.connect(rv); lp.connect(a.destination);
-    [55, 82.4, 110].forEach((f) => { tone(f, t, 2.4, 'sawtooth', 0.04, lp); tone(f * 1.008, t, 2.4, 'sawtooth', 0.03, lp); });
-    [1318.5, 1760, 2637].forEach((f, i) => tone(f, t + i * 0.05, 1.4, 'sine', 0.035, rv));
+    // kurz und weich: Der Wechsel dauert keine halbe Sekunde, drüben geht der Klang des Spiels weiter
+    sweep(92, 38, 0.5, 0.5, 0); sweep(61, 30, 0.55, 0.38, 0.02);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1600, t); lp.frequency.exponentialRampToValueAtTime(220, t + 0.45); lp.connect(rv); lp.connect(a.destination);
+    [55, 82.4, 110].forEach((f) => { tone(f, t, 0.45, 'sawtooth', 0.04, lp); tone(f * 1.008, t, 0.45, 'sawtooth', 0.03, lp); });
+    [1318.5, 1760, 2637].forEach((f, i) => tone(f, t + i * 0.04, 0.4, 'sine', 0.035, rv));
   }
 
   // ---------- Darstellung ----------
@@ -118,9 +120,11 @@
   let going = false;
   function go() {
     if (going) return; going = true;
-    diveSound(); setTimeout(() => hubMusic(false), has3d ? 1300 : 450); if (has3d && Bg3D.dive) Bg3D.dive(1.7); // die Musik läuft während der Fahrt weiter und geht drüben nahtlos weiter
-    document.body.classList.add('diving'); sessionStorage.setItem('sa_jump', String(Date.now()));
-    const url = GAMES[sel].tv; setTimeout(() => { location.href = url; }, has3d ? 1780 : 900);
+    // Das Menü zoomt nach vorn weg, der Hintergrund bleibt stehen; die Spielseite zeigt dieselbe Welt im selben Bild weiter
+    diveSound(); setTimeout(() => hubMusic(false), 120);
+    document.body.classList.add('diving');
+    const url = GAMES[sel].tv;
+    setTimeout(() => { try { sessionStorage.setItem('sa_jump', String(Date.now())); } catch (e) {} if (has3d && Bg3D.save) Bg3D.save(); location.href = url; }, 430);
   }
   // Spiele schon im Hintergrund laden, damit der Wechsel nicht hängt
   function prefetch() {
@@ -134,7 +138,8 @@
   $('list').addEventListener('click', (e) => { const it = e.target.closest('.ml-it'); if (!it) return; const i = +it.dataset.i; if (i === sel && matchMedia('(min-width: 800px)').matches) go(); else { sel = i; nav(); render(false); } });
 
   // ---------- Start ----------
-  const has3d = window.Bg3D && Bg3D.ok && Bg3D.start($('bg'), {});
+  const jumpIn = (() => { try { const j = +(sessionStorage.getItem('sa_jump') || 0); sessionStorage.removeItem('sa_jump'); return !!(j && Date.now() - j < 20000); } catch (e) { return false; } })();
+  const has3d = window.Bg3D && Bg3D.ok && Bg3D.start($('bg'), { resume: jumpIn });
   if (!has3d) document.body.classList.add('no3d');
   let entered = false;
   function enter(instant) {
@@ -142,13 +147,15 @@
     if (!instant) { bootSound(); setTimeout(() => hubMusic(true), 2400); } else hubMusic(true, true);
     if (has3d) Bg3D.fly(instant);
     document.body.classList.add('booting');
-    setTimeout(() => { $('splash').classList.add('hidden'); $('hub').classList.remove('hidden'); render(true); document.body.classList.remove('booting'); }, instant ? 0 : 2600);
+    const show = () => { $('splash').classList.add('hidden'); $('hub').classList.remove('hidden'); render(true); document.body.classList.remove('booting'); };
+    if (instant) show(); else setTimeout(show, 2600); // sofort: schon im ersten Bild da (kein Aufblitzen des Startbilds beim Zurückkommen)
     sessionStorage.setItem('sa_booted', '1');
   }
   if (sessionStorage.getItem('sa_booted') === '1') enter(true);
   setTimeout(prefetch, 1500);
-  // Zurück aus einem Spiel: aus Schwarz aufblenden
-  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); enter(true); document.body.classList.add('diving', 'nofade'); document.documentElement.classList.remove('jump'); if (has3d && Bg3D.arrive) Bg3D.arrive(-1); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('diving', 'nofade'))); } }
+  // Zurück aus einem Spiel: Der Hintergrund steht schon, das Menü kommt von vorn heran (html.jump, siehe menu.css)
+  if (jumpIn) { enter(true); setTimeout(() => document.documentElement.classList.remove('jump'), 900); }
+  addEventListener('pageshow', (e) => { if (e.persisted) { going = false; document.body.classList.remove('diving'); } }); // über „Zurück“ des Browsers wiedergekommen
   $('splash').addEventListener('click', () => enter(false));
   addEventListener('keydown', (e) => {
     if (!entered) { if (e.key === 'Enter' || e.key === ' ') enter(false); return; }
@@ -174,5 +181,6 @@
   requestAnimationFrame(poll);
 })();
 </script>
+<i id="seite-fertig" hidden></i>
 </body>
 </html>

@@ -7,7 +7,7 @@
   const C3 = window.C3 || {}, T = window.THREE;
   let wald = null, waldP = null;
   const HERE = ((document.currentScript && document.currentScript.src) || location.href).replace(/[^/]*$/, '');
-  const api = { ok: false, init, render, still, warm, prepare, overlaps, ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles, progs: R.info.programs ? R.info.programs.length : 0, geo: R.info.memory.geometries, tex: R.info.memory.textures, lost: R.getContext().isContextLost() } : null) };
+  const api = { ok: false, init, initLazy, render, still, warm, prepare, overlaps, scene: () => scene, /* für Prüfwerkzeuge */ ready: () => Promise.all([waldP || Promise.resolve(false), C3.texReady ? C3.texReady() : 0]).then((r) => r[0]), get wald() { return !!(world && world.waldOn); }, info: () => (R ? { calls: R.info.render.calls, tris: R.info.render.triangles, progs: R.info.programs ? R.info.programs.length : 0, geo: R.info.memory.geometries, tex: R.info.memory.textures, lost: R.getContext().isContextLost() } : null) };
   window.Cut3D = api;
   if (!T || !C3.ok || !C3.makeMouse || !C3.makeTank || !C3.makeSky) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -17,21 +17,58 @@
 
   // ---------- Welt ----------
   let R, scene, cam, sun, hemi, sky, world = null, cvs = null, sizeKey = '', resK = 1, lastDraw = 0, frames = 0, slow = 0;
-  function init(canvas) {
+  // Der Aufbau der Welt ist in Abschnitte geteilt (build ist ein Generator, jedes yield ist eine Sollbruchstelle):
+  // init() baut alles auf einmal – initLazy(canvas) je Bild nur wenige Millisekunden. So entsteht die Welt nebenher
+  // im Menü, ohne dass dessen Bild stockt. Braucht eine Szene die Welt früher, baut init() den Rest sofort fertig.
+  const jobs = []; // offene Bauabschnitte (Generatoren), der Reihe nach
+  let pumping = false, envDone = '', waldFail = false;
+  function begin(canvas) {
     if (R && cvs === canvas) return true;
     cvs = canvas;
     try {
       R = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
       R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.localClippingEnabled = true;
-      build();
+      jobs.push(build());
     } catch (e) { console.warn('3D-Szene nicht verfügbar', e); api.ok = false; return false; }
     return true;
   }
-  function build() {
+  // einen Abschnitt weiter; false = alles fertig
+  function step() {
+    if (!jobs.length) return false;
+    const a = performance.now(); let d = true;
+    try { d = jobs[0].next().done; } catch (e) { console.warn('3D-Szene: Bauabschnitt fehlgeschlagen', e); if (!world || !world.orte) { api.ok = false; jobs.length = 0; return false; } }
+    if (d) jobs.shift();
+    const ms = performance.now() - a; stat.initSteps = (stat.initSteps || 0) + 1; stat.initSum = Math.round((stat.initSumF = (stat.initSumF || 0) + ms)); if (ms > (stat.initMaxF || 0)) { stat.initMaxF = ms; stat.initMax = Math.round(ms); } (stat.steps = stat.steps || []).push(Math.round(ms));
+    return jobs.length > 0;
+  }
+  function init(canvas) { // alles sofort fertig bauen
+    if (!begin(canvas)) return false;
+    while (step());
+    return api.ok;
+  }
+  // nebenher bauen: je Bild nur wenige Millisekunden. Das Versprechen meldet, wenn nichts mehr offen ist.
+  let idleRes = [];
+  function pump() {
+    if (pumping) return; pumping = true;
+    const tick = () => {
+      const t0 = performance.now(); let more = jobs.length > 0;
+      while (more && performance.now() - t0 < 3) more = step();
+      if (more) { let ran = false; const go = () => { if (!ran) { ran = true; tick(); } }; requestAnimationFrame(go); setTimeout(go, 120); } // der Timer hilft, wenn das Fenster verdeckt ist
+      else { pumping = false; const r = idleRes; idleRes = []; r.forEach((f) => f(api.ok)); }
+    };
+    tick();
+  }
+  function initLazy(canvas) {
+    if (!begin(canvas)) return Promise.resolve(false);
+    if (!jobs.length) return Promise.resolve(true);
+    return new Promise((res) => { idleRes.push(res); pump(); });
+  }
+  function* build() {
     C3.setSeed(5); C3.setRd(9);
     scene = new T.Scene();
     cam = new T.PerspectiveCamera(42, 16 / 9, 0.02, 400);
-    const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
+    scene.environmentIntensity = 0.35; // die Spiegelungen selbst kommen später (ensureEnv), wenn der Himmel geladen ist
+    loadWald(); // die Modelle des Waldes laden derweil
     scene.fog = new T.Fog(0xcfe3f0, 14, 55);
     sky = C3.makeSky(scene);
     hemi = new T.HemisphereLight(0xcfe4ff, 0x4f6a2a, 1.1); scene.add(hemi);
@@ -40,54 +77,60 @@
     scene.add(sun); scene.add(sun.target);
     world = {};
     const forest = world.forest = new T.Group(); scene.add(forest); // der ganze Zauberwald hängt an einer Gruppe: die Zwischenszenen spielen an eigenen Orten
-    Object.assign(world, C3.makeGround(forest));
-    world.grass = C3.makeGrass(forest, false); world.grassFar = C3.makeGrass(forest, true);
-    world.flowers = C3.makeFlowers(forest);
-    world.fx = C3.makeFx(scene);
+    yield; Object.assign(world, C3.makeGround(forest));
+    yield; world.grass = C3.makeGrass(forest, false);
+    yield; world.grassFar = C3.makeGrass(forest, true);
+    yield; world.flowers = C3.makeFlowers(forest);
+    yield; world.fx = C3.makeFx(scene);
     // Abgas des Barons: dicke schwarze Wolken aus beiden Rohren (er verpestet den Wald)
     { const maps = [1, 2, 3, 4].map((i) => C3.tex('rauch' + i + '.webp', { srgb: true }));
       world.soot = Array.from({ length: 28 }, (_, i) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: maps[i % 4], color: 0x17141a, transparent: true, depthWrite: false, opacity: 0, rotation: i * 1.7 })); sp.userData.r = i * 1.7; sp.scale.setScalar(0.01); sp.renderOrder = 3; scene.add(sp); return sp; }); }
+    yield;
     const cc = new T.Color();
     // Bäume (bis die Modelle geladen sind: einfache Platzhalter). Der Waldweg bleibt frei.
     const bark = mat(0x5a3d26, 0.95), nearTrees = [], trees = [], stones = [];
     const clear = (x, z) => { const d = z - trailZ(x); return Math.abs(d) < 2.5 ? trailZ(x) + (d < 0 ? -1 : 1) * (2.5 + rnd() * 1.2) : z; };
+    // Gebaut werden die Platzhalter erst, wenn sie wirklich gebraucht werden (placeholders): Fast immer sind die Modelle längst da.
     for (let i = 0; i < 70; i++) {
       const a = (i / 70) * 6.283 + rnd() * 0.08, r = 9 + rnd() * 16, x = Math.cos(a) * r, z = clear(x, Math.sin(a) * r * 0.85 - 3);
       if (z > 3.4 && Math.abs(x) < 9.5) continue; // Blick der Kamera frei lassen
       const h = 2.4 + rnd() * 2.6, tr = new T.Group(); tr.position.set(x, 0, z); forest.add(tr);
-      mesh(new T.CylinderGeometry(0.12, 0.22, h, 10), bark, tr, 0, h / 2, 0);
-      const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(0.24 + rnd() * 0.08, 0.5, 0.2 + rnd() * 0.1), roughness: 0.85 });
-      for (let k = 0; k < 4; k++) mesh(blob(1, 3, 0.18, rnd() * 10), leaf, tr, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7);
-      tr.userData = { h, ph: i * 1.7 }; trees.push(tr);
+      const hsl = [0.24 + rnd() * 0.08, 0.5, 0.2 + rnd() * 0.1], bl = [];
+      for (let k = 0; k < 4; k++) bl.push([1, 3, 0.18, rnd() * 10, (rnd() - 0.5) * 1.2, h + (rnd() - 0.2) * 1.0, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7, 0.8 + rnd() * 0.5, 0.9 + rnd() * 0.7]);
+      tr.userData = { h, ph: i * 1.7, pl: { st: [0.12, 0.22, 10], hsl, ro: 0.85, bl } }; trees.push(tr);
       if (z > 3 && z < 8 && Math.abs(x) < 5) nearTrees.push(tr); // stehen beim Tanzfest der Kamera im Weg
     }
     for (let i = 0; i < 60; i++) { // ferne Bäume
       const a = (i / 60) * 6.283, r = 27 + rnd() * 10, x = Math.cos(a) * r, z = clear(x, Math.sin(a) * r * 0.85 - 3), h = 3 + rnd() * 3, tr = new T.Group(); tr.position.set(x, 0, z); forest.add(tr);
-      mesh(new T.CylinderGeometry(0.15, 0.25, h, 8), bark, tr, 0, h / 2, 0);
-      const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(0.25 + rnd() * 0.06, 0.45, 0.22), roughness: 0.9 });
-      for (let k = 0; k < 2; k++) mesh(blob(1.4, 2, 0.15, rnd() * 10), leaf, tr, (rnd() - 0.5), h + k * 0.8, (rnd() - 0.5), 1.1, 1, 1.1);
-      tr.userData = { h, far: true, ph: i * 2.3 }; trees.push(tr);
+      const hsl = [0.25 + rnd() * 0.06, 0.45, 0.22], bl = [];
+      for (let k = 0; k < 2; k++) bl.push([1.4, 2, 0.15, rnd() * 10, (rnd() - 0.5), h + k * 0.8, (rnd() - 0.5), 1.1, 1, 1.1]);
+      tr.userData = { h, far: true, ph: i * 2.3, pl: { st: [0.15, 0.25, 8], hsl, ro: 0.9, bl } }; trees.push(tr);
     }
+    world.bark = bark;
+    yield;
     // Steine am Rand der Lichtung
     const free = (x, z, r) => !PLAN.onTrail(x, z, 1.5 + r) && !PLAN.ramp(x, z) && !PLAN.keep.some((k) => Math.hypot(x - k[0], z - k[1]) < k[2] + r);
     for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 5.5, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7 - 1, sr = 0.22 + rnd() * 0.3; if (z > 2.6 || !free(x, z, sr)) continue; const st = mesh(blob(sr, 2, 0.25, rnd() * 9), mat(0x8a8a84, 0.9), forest, x, 0.05, z, 1, 0.6, 1); st.userData = { r: sr }; stones.push(st); }
+    yield;
     // Versteck der Mäuse hinten rechts: zwei Felsen, Fliegenpilze, Farn – dahinter parken die Blechpanzer hinter einem Busch
     const H = PLAN.hide, hide = world.hide = new T.Group(); forest.add(hide);
     world.rocks = [[H[0] - 0.24, H[1] + 0.13, 0.25, 0.3], [H[0] + 0.25, H[1] + 0.08, 0.19, 0.2]].map(([x, z, r, h], i) => { const g = new T.Group(); g.position.set(x, 0, z); g.userData = { r, h }; hide.add(g); mesh(blob(r, 2, 0.2, 3 + i * 4), mat(0x8a8a84, 0.9), g, 0, h * 0.42, 0, 1, h / r * 0.62, 0.8); return g; });
-    world.shrooms = [[H[0] - 0.62, H[1] + 0.32, 0.72, 0.15], [H[0] + 0.66, H[1] + 0.3, 0.5, 0.9], [H[0] + 0.02, H[1] + 0.42, 0.34, 0.4], [H[0] - 0.86, H[1] - 0.05, 0.4, 0.0], [-2.6, 1.9, 0.85, 0.2], [-2.95, 2.25, 0.5, 0.8], [-2.3, 2.3, 0.32, 0], [-5.6, -3.9, 0.7, 0.6], [6.9, 0.9, 0.6, 0.3], [7.2, 1.25, 0.36, 0.9]].map(([x, z, s, fl]) => C3.mushroom(forest, x, z, s, { flat: fl }));
+    world.shrooms = [];
+    for (const [x, z, s, fl] of [[H[0] - 0.62, H[1] + 0.32, 0.72, 0.15], [H[0] + 0.66, H[1] + 0.3, 0.5, 0.9], [H[0] + 0.02, H[1] + 0.42, 0.34, 0.4], [H[0] - 0.86, H[1] - 0.05, 0.4, 0.0], [-2.6, 1.9, 0.85, 0.2], [-2.95, 2.25, 0.5, 0.8], [-2.3, 2.3, 0.32, 0], [-5.6, -3.9, 0.7, 0.6], [6.9, 0.9, 0.6, 0.3], [7.2, 1.25, 0.36, 0.9]]) { if (world.shrooms.length % 3 === 0) yield; world.shrooms.push(C3.mushroom(forest, x, z, s, { flat: fl })); }
     const bush = new T.Group(); bush.position.set(4.45, 0, -3.3); forest.add(bush);
     mesh(blob(0.6, 3, 0.15, 3), mat(0x2f5a24, 0.85), bush, 0, 0.42, 0, 1.2, 0.8, 0.9);
     Object.assign(world, { nearTrees, trees, stones, bush });
 
-    // Figuren
-    world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
-    world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
-    world.mice = [makeMouse(0xc9c3c8, 0x2f6dff, 'kruemel'), makeMouse(0xd8b08a, 0xff4f9a, 'flocke')];
-    world.mice.forEach((m) => { scene.add(m.root); m.clip = new T.Plane(V(0, 1, 0), 100); m.mats.forEach((mt) => { mt.clippingPlanes = [m.clip]; mt.clipShadows = true; }); });
-    world.mtanks = [makeTank(0x2f6dff, MSC, { num: '1' }), makeTank(0xff4f9a, MSC, { num: '2' })];
-    world.mtanks.forEach((t) => scene.add(t.root));
-    world.btank = makeBoss(1.9); scene.add(world.btank.root);
-    world.baron = makeBaron(); resetBaron();
+    // Figuren (jede ein eigener Abschnitt)
+    yield; world.mama = makeDeer(1.0, false); scene.add(world.mama.root);
+    yield; world.kitz = makeDeer(0.62, true); scene.add(world.kitz.root);
+    world.mice = [];
+    for (const [fur, col, nm] of [[0xc9c3c8, 0x2f6dff, 'kruemel'], [0xd8b08a, 0xff4f9a, 'flocke']]) { yield; const m = makeMouse(fur, col, nm); world.mice.push(m); scene.add(m.root); m.clip = new T.Plane(V(0, 1, 0), 100); m.mats.forEach((mt) => { mt.clippingPlanes = [m.clip]; mt.clipShadows = true; }); }
+    world.mtanks = [];
+    for (const [col, num] of [[0x2f6dff, '1'], [0xff4f9a, '2']]) { yield; const t = yield* C3.makeTankG(col, MSC, { num }); world.mtanks.push(t); scene.add(t.root); }
+    yield; world.btank = yield* C3.makeBossG(1.9); scene.add(world.btank.root);
+    yield; world.baron = makeBaron(); resetBaron();
+    yield;
     world.mud = mesh(new T.CircleGeometry(1, 32), new T.MeshPhysicalMaterial({ color: 0x3d2a18, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 0.35 }), forest, -1.6, 0.012, -0.9, 1.3, 1.3, 1); world.mud.rotation.x = -Math.PI / 2;
     // Waldkrankenhaus (Outro): weißes Häuschen mit rotem Dach und rotem Kreuz, davor ein Bettchen
     const hosp = world.hosp = new T.Group(); hosp.position.set(-7.0, 0, 1.4); hosp.rotation.y = 1.0; forest.add(hosp);
@@ -107,6 +150,7 @@
     mesh(SPH, mat(0xffffff, 0.9), bed, -0.36, 0.43, 0, 0.14, 0.06, 0.2); // Kissen
     world.blanket = mesh(rbox(0.6, 0.06, 0.58, 0.03), mat(0x7ab8ff, 0.85), bed, 0.15, 0.4, 0);
     world.hosp.visible = bed.visible = false;
+    yield;
     // Herzchen über dem Bett
     const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'); hx.fillStyle = '#ff6f9a'; hx.beginPath(); hx.moveTo(32, 56); hx.bezierCurveTo(2, 34, 6, 9, 21, 9); hx.bezierCurveTo(27, 9, 32, 14, 32, 20); hx.bezierCurveTo(32, 14, 37, 9, 43, 9); hx.bezierCurveTo(58, 9, 62, 34, 32, 56); hx.fill(); // gezeichnet statt Schriftzeichen: sieht auf jedem Gerät gleich aus
     const heartT = new T.CanvasTexture(hc); heartT.colorSpace = T.SRGBColorSpace;
@@ -116,12 +160,38 @@
     world.confData = Array.from({ length: NC }, (_, i) => { world.confetti.setColorAt(i, cc.set([0xff4f9a, 0xffd34d, 0x4fc3ff, 0x7dff8a, 0xb38cff, 0xff8a3d][i % 6])); return { x: (rnd() - 0.5) * 6, z: (rnd() - 0.5) * 4, y: rnd() * 4, sp: 0.4 + rnd() * 0.5, r: rnd() * 6, w: 2 + rnd() * 4 }; });
     world.confetti.castShadow = false; world.confetti.visible = false; scene.add(world.confetti);
     world.party = [0xff4f9a, 0x4fc3ff, 0xffd34d].map((c) => { const l = new T.PointLight(c, 0, 7, 1.4); scene.add(l); return l; });
-    world.orte = C3.makeOrte ? C3.makeOrte(scene) : {}; // eigene Orte für die Zwischenszenen am Kapitelende
-    // ihre Shader im Hintergrund übersetzen, damit der Start einer Zwischenszene nicht stockt
-    Object.values(world.orte).forEach((o, i) => setTimeout(() => { try { if (!R || !R.compileAsync) return; const vis = o.g.visible; o.g.visible = true; R.compileAsync(o.g, cam, scene).catch(() => {}); o.g.visible = vis; } catch (e) {} }, 2500 + i * 900));
-    if (wald) applyWald(); else loadWald();
-    // Spiegelungen aus dem echten Himmel, sobald er geladen ist
-    C3.texReady().then(() => { try { const m = sky.userData.maps.tag; if (m.image) { scene.environment = pm.fromEquirectangular(m).texture; } } catch (e) {} });
+    // eigene Orte für die Zwischenszenen am Kapitelende, jeder ein eigener Abschnitt
+    const orte = {};
+    for (const k in C3.orte || {}) { yield; orte[k] = C3.orte[k](scene); orte[k].g.visible = false; }
+    world.orte = orte;
+    if (wald) yield* applyWald(); else if (waldFail) yield* placeholders();
+    world.done = true;
+  }
+  // einfache Bäume aus Stamm und Laubkugeln: nur, wenn die Modelle fehlen (Datei nicht ladbar) oder zu spät kommen
+  function* placeholders() {
+    if (!world || world.waldOn || world.phOn) return;
+    world.phOn = true;
+    for (let i = 0; i < world.trees.length; i++) {
+      if (i % 4 === 3) yield;
+      if (world.waldOn) return;
+      const tr = world.trees[i], d = tr.userData, P = d.pl; if (!P || tr.children.length) continue;
+      mesh(new T.CylinderGeometry(P.st[0], P.st[1], d.h, P.st[2]), world.bark, tr, 0, d.h / 2, 0);
+      const leaf = new T.MeshStandardMaterial({ color: new T.Color().setHSL(P.hsl[0], P.hsl[1], P.hsl[2]), roughness: P.ro });
+      for (const b of P.bl) mesh(blob(b[0], b[1], b[2], b[3]), leaf, tr, b[4], b[5], b[6], b[7], b[8], b[9]);
+    }
+  }
+  // vor dem ersten Bild: Spiegelungen da? Bäume da (Modelle oder ersatzweise die einfachen)?
+  function ensureLook() { if (!envDone) ensureEnv(); if (world && world.done && !world.waldOn && !world.phOn) for (const _ of placeholders()); }
+  // Spiegelungen: aus dem echten Himmel, sobald er geladen ist – bis dahin aus einem neutralen Raum. Erst beim ersten Bedarf,
+  // weil das Erzeugen kurz die Grafikkarte belegt (und die Shader zur Größe der Spiegelkarte passen müssen).
+  let pmrem = null;
+  function ensureEnv() {
+    if (envDone === 'sky' || !R || !scene) return;
+    try {
+      const m = sky.userData.maps.tag; pmrem = pmrem || new T.PMREMGenerator(R);
+      if (m && m.image) { scene.environment = pmrem.fromEquirectangular(m).texture; envDone = 'sky'; }
+      else if (!envDone) { scene.environment = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture; envDone = 'room'; C3.texReady().then(() => { const up = () => { ensureEnv(); if (envDone === 'sky' && lazyP) { compiled.clear(); compileSliced(); } }; if (lazyP) lazyP.then(up); else up(); }); }
+    } catch (e) { envDone = envDone || 'room'; }
   }
   const MSC = 0.42; // Größe der Mäusepanzer
 
@@ -129,7 +199,7 @@
   // Die selbst gebauten Platzhalter bleiben stehen, bis die Datei geladen ist (und falls sie fehlt).
   function loadWald() {
     if (waldP) return waldP;
-    if (!T.GLTFLoader) { waldP = Promise.resolve(false); return waldP; }
+    if (!T.GLTFLoader) { waldFail = true; waldP = Promise.resolve(false); return waldP; }
     waldP = new Promise((res) => {
       try {
         new T.GLTFLoader().load(HERE + 'models/wald.glb?v=1', (g) => {
@@ -147,14 +217,15 @@
             });
             lib[o.name] = { o, h: bb.max.y - bb.min.y, w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), y0: bb.min.y };
           });
-          wald = lib; if (world) { applyWald(); try { if (R && R.compileAsync) R.compileAsync(scene, cam).catch(() => {}); } catch (e) {} } // Shader im Hintergrund übersetzen, damit die Szene nicht stockt
-          res(true);
-        }, undefined, () => res(false));
-      } catch (e) { res(false); }
+          wald = lib;
+          // Steht die Welt schon, wird der Wald als eigener Abschnitt eingesetzt (sonst macht das der Aufbau selbst an seinem Ende)
+          if (world && world.done) { jobs.push(applyWald()); jobs.push((function* () { res(true); if (lazyP) lazyP.then(compileSliced); })()); pump(); } else res(true);
+        }, undefined, () => { waldFail = true; if (world && world.done) { jobs.push(placeholders()); pump(); } res(false); });
+      } catch (e) { waldFail = true; res(false); }
     });
     return waldP;
   }
-  function applyWald() {
+  function* applyWald() {
     if (!wald || !world || world.waldOn) return;
     const need = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_2', 'Pine_4', 'Pine_5', 'Rock_Medium_1', 'Bush_Common_Flowers'];
     if (need.some((n) => !wald[n])) return;
@@ -167,10 +238,12 @@
     };
     const empty = (g) => g.children.slice().forEach((c) => { g.remove(c); if (c.geometry) c.geometry.dispose(); });
     const LAUB = ['CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'CommonTree_1', 'CommonTree_2'].filter((n) => wald[n]), NADEL = ['Pine_2', 'Pine_4', 'Pine_5', 'Pine_1', 'Pine_3'].filter((n) => wald[n]);
-    world.trees.forEach((tr, i) => {
-      const d = tr.userData, pine = d.far ? i % 3 !== 0 : i % 5 < 2, nm = d.far ? (pine ? 'Pine_5' : 'CommonTree_5') : (pine ? NADEL : LAUB)[Math.floor(rd() * (pine ? NADEL : LAUB).length)];
+    for (let i = 0; i < world.trees.length; i++) {
+      if (i % 10 === 0) yield;
+      const tr = world.trees[i], d = tr.userData, pine = d.far ? i % 3 !== 0 : i % 5 < 2, nm = d.far ? (pine ? 'Pine_5' : 'CommonTree_5') : (pine ? NADEL : LAUB)[Math.floor(rd() * (pine ? NADEL : LAUB).length)];
       empty(tr); put(nm, tr, d.h + (d.far ? 2.4 : 1.7) + rd() * 0.8);
-    });
+    }
+    yield;
     world.stones.forEach((st, i) => {
       st.visible = false; const g = new T.Group(); g.position.set(st.position.x, 0, st.position.z); world.forest.add(g);
       put('Rock_Medium_' + (1 + i % 3), g, st.userData.r * 1.5, true);
@@ -179,20 +252,22 @@
     empty(world.bush); put('Bush_Common_Flowers', world.bush, 1.05, true).scale.multiply(V(1.25, 1, 1.0));
     const dec = (name, x, z, h, parent) => { if (!wald[name]) return; const g = new T.Group(); g.position.set(x, 0, z); (parent || world.forest).add(g); put(name, g, h, true); return g; };
     dec('Fern_1', PLAN.hide[0] + 0.1, PLAN.hide[1] - 0.5, 0.42, world.hide); dec('Fern_1', PLAN.hide[0] - 0.75, PLAN.hide[1] - 0.35, 0.3, world.hide); dec('Grass_Wispy_Tall', PLAN.hide[0] + 0.7, PLAN.hide[1] - 0.25, 0.4, world.hide);
+    yield;
     // Unterholz hinter der Lichtung und Blumenbüschel am Rand (nicht dort, wo Figuren laufen oder Panzer fahren)
     const deco = world.deco = new T.Group(); world.forest.add(deco);
     const kinds = [['Fern_1', 0.34, 0.5], ['Plant_1_Big', 0.45, 0.8], ['Flower_3_Group', 0.3, 0.42], ['Flower_4_Group', 0.3, 0.42], ['Grass_Wispy_Tall', 0.38, 0.55], ['Bush_Common_Flowers', 0.8, 1.15], ['Fern_1', 0.3, 0.45], ['Mushroom_Common', 0.14, 0.2]];
     for (let i = 0, n = 0; i < 400 && n < 54; i++) {
       const x = (rd() - 0.5) * 19, z = -6.7 - rd() * 3.0, k = kinds[n % kinds.length];
       if (!wald[k[0]]) { n++; continue; }
-      dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), deco); n++;
+      dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), deco); n++; if (n % 12 === 0) yield;
     }
+    yield;
     const meadow = world.meadow = new T.Group(); world.forest.add(meadow);
     const mk = [['Flower_3_Group', 0.24, 0.34], ['Flower_4_Group', 0.24, 0.34], ['Fern_1', 0.26, 0.4], ['Flower_3_Group', 0.2, 0.3], ['Grass_Wispy_Tall', 0.3, 0.42], ['Flower_4_Group', 0.2, 0.3], ['Mushroom_Common', 0.1, 0.16]];
     for (let i = 0, n = 0; i < 900 && n < 60; i++) {
       const a = rd() * 6.283, r = 3.2 + rd() * 7.5, x = Math.cos(a) * r + 0.4, z = Math.sin(a) * r * 0.62 - 0.2, k = mk[n % mk.length];
       if (PLAN.grass(x, z) < 0.13 || PLAN.onTrail(x, z, 2.2) || PLAN.keep.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2] + 0.4)) continue;
-      dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), meadow); n++;
+      dec(k[0], x, z, k[1] + rd() * (k[2] - k[1]), meadow); n++; if (n % 12 === 0) yield;
     }
   }
   // sanfter Wind: die nahen Bäume wiegen sich ganz leicht, das Gras bewegt sich
@@ -556,12 +631,14 @@
   // Auf- und Abblenden gehört zur Szene (im Spiel und im Szenen-Studio gleich): Helligkeit statt Durchsicht, damit nichts durchscheint
   function fadeK(which, t) { const S = window.TANK_STORY || {}, L = which === 'intro' ? S.INTRO_LEN || 70.5 : which === 'cliff' ? S.CLIFF_LEN || 10.2 : 1e9; return sm(clamp(Math.min(0.2 + t / 0.8, (L - t) / 0.9))); }
   function size(w, h) { const k = w + 'x' + h; if (k !== sizeKey) { sizeKey = k; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
+  const built = () => !!(R && world && world.done); // solange die Welt noch entsteht, wird nichts gezeichnet
   function render(which, t, colors, v) {
-    if (!R) return;
+    if (!built()) return;
     const w = cvs.clientWidth || innerWidth || 1280, h = cvs.clientHeight || innerHeight || 720;
     // Läuft es zäh (unter ~42 Bildern pro Sekunde), rechnet die Szene stufenweise in kleinerer Auflösung: flüssig geht vor scharf
     const now = performance.now(), gap = now - lastDraw; lastDraw = now;
     if (gap < 250) { frames++; if (gap > 24) slow++; if (frames >= 40) { if (slow > 24 && resK > 0.5) resK = Math.max(0.5, resK * 0.8); frames = slow = 0; } }
+    if (!envDone || !(world.waldOn || world.phOn)) ensureLook();
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1) * resK); size(w, h);
     tint(colors);
     pose(which, t, v);
@@ -580,20 +657,50 @@
     scene.traverse((o) => { if (o.isLight) return; if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
     try { return fn(); } finally { hid.forEach((o) => { o.visible = false; }); cull.forEach((o) => { o.frustumCulled = true; }); }
   }
+  // Shader in Scheiben übersetzen: je Material und Bauart ein Vertreter, je Bild nur wenige Millisekunden.
+  // (R.compileAsync(scene) baut alle Shader-Texte in einem Stück – das hielt das Menü für einen Augenblick an.)
+  const compiled = new Set();
+  let compP = null;
+  function compileSliced() {
+    if (compP) return compP;
+    const list = [];
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      const g = o.geometry, ms = Array.isArray(o.material) ? o.material : [o.material];
+      const k = ms.map((m) => m.uuid).join('+') + '|' + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + (o.receiveShadow ? 'r' : '') + '|' + (g ? Object.keys(g.attributes).join(',') + (g.morphAttributes ? Object.keys(g.morphAttributes).join(',') : '') : '');
+      if (!compiled.has(k)) { compiled.add(k); list.push(o); }
+    });
+    stat.compileObjs = (stat.compileObjs || 0) + list.length;
+    compP = new Promise((res) => {
+      let i = 0; const t1 = performance.now();
+      const ready = () => { // warten, bis die Grafikkarte die Programme fertig hat (fragt nur ab, hält nichts an)
+        let ok = true; try { ok = !R.info.programs || R.info.programs.every((p) => !p.isReady || p.isReady()); } catch (e) {}
+        if (ok || performance.now() - t1 > 6000) { stat.compileWait = Math.round(performance.now() - t1); compP = null; res(true); } else setTimeout(ready, 40);
+      };
+      const tick = () => {
+        const t0 = performance.now();
+        try { while (i < list.length && performance.now() - t0 < 3) { const a = performance.now(); R.compile(list[i++], cam, scene); const ms = performance.now() - a; stat.compileSum = Math.round((stat.compileSumF = (stat.compileSumF || 0) + ms)); if (ms > (stat.sliceMaxF || 0)) { stat.sliceMaxF = ms; stat.sliceMax = Math.round(ms); } } } catch (e) { i = list.length; }
+        if (i < list.length) { let ran = false; const go = () => { if (!ran) { ran = true; tick(); } }; requestAnimationFrame(go); setTimeout(go, 120); } else ready();
+      };
+      tick();
+    });
+    return compP;
+  }
+  const nextFrame = () => new Promise((res) => { let ran = false; const go = () => { if (!ran) { ran = true; res(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
   function prepare(colors, lazy) {
-    if (!R) return Promise.resolve(false);
-    const first = () => { R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors); resetBaron(); intro(0.5); };
+    if (!R || !world || !world.done) return Promise.resolve(false);
+    const first = () => { ensureEnv(); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors); resetBaron(); intro(0.5); };
     if (!lazyP) {
       const late = new Promise((res) => setTimeout(res, 3500)), t0 = performance.now();
       lazyP = Promise.race([api.ready(), late]).catch(() => {})
-        .then(() => { stat.assets = Math.round(performance.now() - t0); first(); const t1 = performance.now();
-          const c = R.compileAsync ? R.compileAsync(scene, cam) : null; stat.compileSync = Math.round(performance.now() - t1);
-          return c ? Promise.race([c, new Promise((res) => setTimeout(res, 4000))]).then(() => { stat.compileWait = Math.round(performance.now() - t1); }) : null; }).catch(() => {});
+        .then(() => { stat.assets = Math.round(performance.now() - t0); const t1 = performance.now(); ensureEnv(); stat.env = Math.round(performance.now() - t1); return nextFrame(); })
+        .then(() => { const t1 = performance.now(); first(); stat.first = Math.round(performance.now() - t1); return nextFrame(); })
+        .then(() => compileSliced()).catch(() => {});
     }
     if (lazy) return lazyP.then(() => true);
     // voll: im Schwarz lohnt es, länger auf Modelle und Texturen zu warten – was erst später ankommt, würde mitten in der Szene nachladen
-    if (!prepP) prepP = Promise.race([api.ready(), new Promise((res) => setTimeout(res, 8000))]).catch(() => {}).then(() => lazyP).then(() => { const t1 = performance.now();
-      try { first(); everything(() => R.render(scene, cam));
+    if (!prepP) prepP = Promise.race([api.ready(), new Promise((res) => setTimeout(res, 8000))]).catch(() => {}).then(() => lazyP).then(() => { while (step()); const t1 = performance.now();
+      try { ensureLook(); first(); everything(() => R.render(scene, cam));
         // dieselben Dinge noch im Abendlicht und an jedem Ort der Zwischenszenen: Nebel und Himmel wechseln dort, das sind eigene Shader-Fassungen
         pose('outro', 0.5); R.render(scene, cam);
         for (const k in world.orte) { pose('cliff', 0.5, k); R.render(scene, cam); }
@@ -603,15 +710,15 @@
     return prepP;
   }
   function warm(colors) {
-    if (!R) return;
+    if (!built()) return;
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); size(innerWidth || 1280, innerHeight || 720); tint(colors);
-    resetBaron(); intro(0.5); try { R.compile(scene, cam); } catch (e) {} R.render(scene, cam);
+    ensureLook(); resetBaron(); intro(0.5); try { R.compile(scene, cam); } catch (e) {} R.render(scene, cam);
   }
 
   // Für das Szenen-Studio: Was steckt ineinander? Figuren und Fahrzeuge untereinander (Hüllquader, leicht verkleinert)
   // und gegen alles, was fest steht: Bäume, Felsen, Pilze, Busch (Kreise am Boden).
   function overlaps(which, t, v) {
-    if (!R) return [];
+    if (!built()) return [];
     pose(which, t, v);
     scene.updateMatrixWorld(true);
     const { mice, mtanks, btank, mama, kitz } = world, out = [];
@@ -641,7 +748,8 @@
     return out;
   }
   function still(which, t, w, h, colors, v) {
-    if (!R) return null;
+    if (!built()) return null;
+    ensureLook();
     R.setPixelRatio(1); size(w, h); tint(colors);
     pose(which, t, v);
     R.render(scene, cam);

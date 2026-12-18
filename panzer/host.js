@@ -338,10 +338,10 @@
   }
   function toHub() {
     if (launching) return; launching = true;
-    // herauszoomen: Die Kamera zieht sich zurück, das Bild wird schwarz, die Musik läuft bis zum Wechsel weiter
-    A.play('back'); if (window.Bg3D && Bg3D.ok && Bg3D.leave) Bg3D.leave(0.85); document.body.classList.add('leaving'); fade(true, 450); $('fade').style.transitionDelay = '350ms';
-    try { sessionStorage.setItem('sa_jump', String(Date.now())); } catch (e) {}
-    setTimeout(() => A.ambient(false), 500); setTimeout(() => { location.href = '../'; }, 880);
+    // Das Menü zoomt nach hinten weg, der Hintergrund bleibt stehen; die Spieleauswahl zeigt dieselbe Welt im selben Bild weiter
+    A.play('back'); document.body.classList.add('leaving');
+    setTimeout(() => A.ambient(false), 120);
+    setTimeout(() => { try { sessionStorage.setItem('sa_jump', String(Date.now())); } catch (e) {} if (window.Bg3D && Bg3D.ok && Bg3D.save) Bg3D.save(); location.href = '../'; }, 400);
   }
   function toMenu() {
     S.test = false; document.body.classList.remove('testmode');
@@ -1290,7 +1290,9 @@
   }
 
   // ---------- Hintergrund: schwebende Lichtwürfel (eigenes Design) ----------
-  const bg = $('bg'), use3d = !!(window.Bg3D && Bg3D.ok && Bg3D.start(bg, {})), bgc = use3d ? null : bg.getContext('2d');
+  // aus der Spieleauswahl gekommen? Dann läuft der Hintergrund im selben Bild weiter (siehe common/bg3d.js save/resume)
+  const JUMP = (() => { try { const j = +(sessionStorage.getItem('sa_jump') || 0); sessionStorage.removeItem('sa_jump'); return !!(j && Date.now() - j < 20000); } catch (e) { return false; } })();
+  const bg = $('bg'), use3d = !!(window.Bg3D && Bg3D.ok && Bg3D.start(bg, { resume: JUMP })), bgc = use3d ? null : bg.getContext('2d');
   const TOW = []; (() => { let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { if (Math.abs(x) < 2 && Math.abs(z) < 2) continue; TOW.push({ x, z, h: 1 + Math.floor(r() * r() * 6), ph: r() * 6.28, lit: r() < 0.25 }); } })();
   let bgT = 0;
   function drawBg(dt) {
@@ -1772,21 +1774,30 @@
     setTimeout(() => A.ambient(true), 600);
   }
   // 3D-Szenen vorbereiten, in zwei Stufen:
-  // prep3d()     – läuft nebenher (Modelle und Texturen holen, Shader übersetzen), hält das Menü nicht an.
-  // prep3d(true) – lädt zusätzlich alles auf die Grafikkarte. Das blockiert kurz und passiert deshalb erst im Schwarz vor einer Story.
+  // prep3d()     – läuft nebenher im Menü: Die Welt entsteht in kleinen Abschnitten (je Bild wenige Millisekunden), Modelle und
+  //                Texturen werden geholt, Shader in Scheiben übersetzt. Das Menü und sein Hintergrund laufen dabei weiter.
+  // prep3d(true) – baut den Rest sofort fertig und lädt alles auf die Grafikkarte. Das blockiert kurz und passiert deshalb erst
+  //                im Schwarz vor einer Story.
   let prepLazy = null, prepFull = null;
   function prep3d(full) {
-    const run = (lazy) => new Promise((res) => {
+    const cv = $('cut3d'), ok = () => !!(window.Cut3D && Cut3D.ok);
+    if (!full) return prepLazy || (prepLazy = new Promise((res) => {
       let done = false; const fin = () => { if (!done) { done = true; res(); } };
-      setTimeout(fin, lazy ? 6000 : 14000);
+      setTimeout(fin, 20000);
       try {
-        if (!(window.Cut3D && Cut3D.ok && Cut3D.init($('cut3d')))) return fin();
-        const p = Cut3D.prepare([pc(0), pc(1)], lazy);
+        if (!ok()) return fin();
+        Cut3D.initLazy(cv).then((good) => { if (!good) return fin(); const p = Cut3D.prepare([pc(0), pc(1)], true); if (p && p.then) p.then(fin, fin); else fin(); }, fin);
+      } catch (e) { fin(); }
+    }));
+    return prepFull || (prepFull = new Promise((res) => {
+      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      setTimeout(fin, 14000);
+      try {
+        if (!(ok() && Cut3D.init(cv))) return fin();
+        const p = Cut3D.prepare([pc(0), pc(1)], false);
         if (p && p.then) p.then(fin, fin); else fin();
       } catch (e) { fin(); }
-    });
-    if (!full) return prepLazy || (prepLazy = run(true));
-    return prepFull || (prepFull = run(false));
+    }));
   }
   // Szenen-Studio „Im Spiel ansehen“: host.html?szene=intro|outro|berg|sumpf|nacht|fluss|burg spielt die Szene im echten Spiel,
   // mit denselben Blenden und dem Übergang in den Spielbildschirm. Läuft als Testmodus: Der Spielstand bleibt unberührt.
@@ -1801,17 +1812,13 @@
   }
   if (SZENE) addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goReady(); } });
   $('btnEnter').onclick = () => enter();
-  // Aus der Spieleauswahl gekommen: kein zweiter Startbildschirm, direkt (aus Schwarz) ins Menü
-  { const j = +(sessionStorage.getItem('sa_jump') || 0); if (j && Date.now() - j < 20000) { sessionStorage.removeItem('sa_jump'); const f = $('fade'); f.style.transitionDuration = '0ms'; f.classList.add('on', 'arrive'); document.documentElement.classList.remove('jump'); enter(true); A.ambient(true, true);
-    // Aufgeblendet wird, sobald der Hintergrund läuft – die Fahrt geht dann weiter bis vors Menü. Im Schwarz wird nur das Gerüst der
-    // 3D-Szenen gebaut und das Übersetzen der Shader angestoßen (beides kurz). Das eigentliche Laden auf die Grafikkarte kommt erst
-    // im Schwarz vor einer Story: Hier hielt es früher Bild und Musik sekundenlang an.
-    const t0 = performance.now(), show = () => { if (window.Bg3D && Bg3D.ok && Bg3D.arrive) Bg3D.arrive(); fade(false, 900); setTimeout(() => f.classList.remove('arrive'), 1000); };
-    const busy = () => (window.Bg3D && Bg3D.ok && Bg3D.ready && !Bg3D.ready() && performance.now() - t0 < 8000) || (window.Cut3D && Cut3D.ok && Cut3D.stat && Cut3D.stat.compileSync === undefined && performance.now() - t0 < 1600);
-    const wait = () => { if (busy()) setTimeout(wait, 50); else requestAnimationFrame(() => requestAnimationFrame(show)); };
-    setTimeout(() => { prep3d(); setTimeout(wait, Math.max(0, 500 - (performance.now() - t0))); }, 30); }
+  // Aus der Spieleauswahl gekommen: kein Startbildschirm und kein Schwarz. Der Hintergrund steht schon im selben Bild,
+  // das Menü ist vom ersten Bild an da und zoomt heran (html.jump, siehe host.css).
+  if (JUMP) { enter(true); bootToMenu(); A.ambient(true, true); setTimeout(() => document.documentElement.classList.remove('jump'), 900); }
   else if (SZENE) { enter(true); setTimeout(() => previewScene(SZENE), 900); }
-  else setTimeout(prep3d, 500); }
+  // Das Gerüst der 3D-Szenen entsteht nebenher in kleinen Stücken, sobald das Menü ruhig steht – nichts davon hält das Bild an.
+  if (!SZENE) setTimeout(() => prep3d(), JUMP ? 1400 : 900);
+  addEventListener('pageshow', (e) => { if (e.persisted) { launching = false; document.body.classList.remove('leaving'); } }); // über „Zurück“ des Browsers wiedergekommen
   $('splash').addEventListener('click', (e) => { if (e.target.id !== 'btnEnter') enter(); });
-  window.__bp = { startTest, testJump, openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
+  window.__bp = { toHub, startTest, testJump, openGuide, guideStep, S, talk, talkNext, get game() { return game; }, playCut, startCampaign, startLevel, startStory, startRoom, renderer, menu, pauseMenu, goReady, openPause, toMenu };
 })();

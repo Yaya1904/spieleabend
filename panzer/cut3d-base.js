@@ -144,6 +144,38 @@
     list.forEach((d, i) => { e.set(d[6] || 0, d[7] || 0, d[8] || 0); q.setFromEuler(e); M.compose(V(d[0], d[1], d[2]), q, V(d[3] == null ? 1 : d[3], d[4] == null ? (d[3] == null ? 1 : d[3]) : d[4], d[5] == null ? (d[3] == null ? 1 : d[3]) : d[5])); im.setMatrixAt(i, M); });
     im.castShadow = true; im.receiveShadow = true; parent.add(im); return im;
   }
+  // Starre Teile zusammenfassen: Alle einfachen Meshes, die direkt in derselben Gruppe hängen und dasselbe Material haben, werden zu einem
+  // einzigen Mesh verschmolzen (ein Zeichenaufruf statt vieler – ein Panzer bestand aus über 150 Einzelteilen). Gruppen bleiben erhalten,
+  // also auch alles, was sich als Gruppe bewegt (Räder, Turm, Luke). keep = Meshes, die einzeln bleiben müssen, weil die Regie sie anfasst.
+  function bake(root, keep = []) {
+    const U = T.BufferGeometryUtils, skip = new Set(keep); if (!U || !U.mergeGeometries) return root;
+    const visit = (g) => {
+      const buckets = new Map();
+      for (const o of g.children) {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || skip.has(o) || !o.visible || Array.isArray(o.material) || o.userData.keep) continue;
+        const ge = o.geometry; if (!ge || !ge.attributes.position || !ge.attributes.normal || !ge.attributes.uv || ge.morphAttributes.position) continue;
+        const key = [o.material.uuid, +o.castShadow, +o.receiveShadow, o.renderOrder, +o.frustumCulled].join('|');
+        (buckets.get(key) || buckets.set(key, []).get(key)).push(o);
+      }
+      for (const list of buckets.values()) {
+        if (list.length < 2) continue;
+        const parts = list.map((o) => {
+          o.updateMatrix(); let ge = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          for (const k of Object.keys(ge.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') ge.deleteAttribute(k);
+          ge.applyMatrix4(o.matrix);
+          if (o.matrix.determinant() < 0) for (const k of ['position', 'normal', 'uv']) { const a = ge.attributes[k], n = a.itemSize, d = a.array; for (let i = 0; i < d.length; i += 3 * n) for (let j = 0; j < n; j++) { const t = d[i + n + j]; d[i + n + j] = d[i + 2 * n + j]; d[i + 2 * n + j] = t; } } // gespiegelt: Dreiecke wieder richtig herum drehen
+          return ge;
+        });
+        let merged = null; try { merged = U.mergeGeometries(parts, false); } catch (e) {}
+        parts.forEach((ge) => ge.dispose());
+        if (!merged) continue;
+        const f = list[0], m = new T.Mesh(merged, f.material); m.castShadow = f.castShadow; m.receiveShadow = f.receiveShadow; m.renderOrder = f.renderOrder; m.frustumCulled = f.frustumCulled;
+        list.forEach((o) => g.remove(o)); g.add(m);
+      }
+      g.children.slice().forEach((c) => { if (!c.isMesh && !skip.has(c) || (c.isMesh && c.children.length)) visit(c); });
+    };
+    visit(root); return root;
+  }
   // alle Materialien einer Figur einsammeln (zum Abschneiden an der Lukenkante)
   function matsOf(root) { const s = new Set(); root.traverse((o) => { if (o.material) s.add(o.material); }); return [...s]; }
   function clipBelow(mats, y) { // y == null: nichts abschneiden
@@ -151,5 +183,5 @@
     mats.forEach((m) => { m.clippingPlanes = pl; m.clipShadows = true; });
   }
 
-  Object.assign(C3, { clamp, seg, sm, lerp, V, rnd, along, mixA, tex, canvasTex, glowTex, smokeTex, furTex, fur, mat, shiny, tin, glowMat, mesh, SPH, SPH_LO, SPH_XS, CYL, CONE, BOX, HEMI, cap, rbox, prism, lathe, tube, blob, many, matsOf, clipBelow });
+  Object.assign(C3, { clamp, seg, sm, lerp, V, rnd, along, mixA, tex, canvasTex, glowTex, smokeTex, furTex, fur, mat, shiny, tin, glowMat, mesh, SPH, SPH_LO, SPH_XS, CYL, CONE, BOX, HEMI, cap, rbox, prism, lathe, tube, blob, many, bake, matsOf, clipBelow });
 })();

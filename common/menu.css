@@ -23,7 +23,7 @@ body.booting .hs-inner { opacity: 0; transform: scale(1.06); }
 .glyph.gdp { border-radius: 7px; font-size: .62em; letter-spacing: -1px; }
 
 /* Hauptmenü */
-.hub-menu { background: linear-gradient(90deg, rgba(3,4,14,.82) 0%, rgba(3,4,14,.55) 38%, rgba(3,4,14,.25) 70%, rgba(3,4,14,.45) 100%); display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
+.hub-menu { display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
 @keyframes menuin { from { opacity: 0; } }
 .m-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .m-logo { font-size: 2.3em; font-weight: 900; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff, #c7d6f2 55%, #8da3c8); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(108,195,255,.35)); }
@@ -74,7 +74,6 @@ body.booting .hs-inner { opacity: 0; transform: scale(1.06); }
 .m-help { display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--ink2); font-size: 1em; }
 .m-help .sep { width: 22px; }
 
-.hub-menu { background: linear-gradient(90deg, rgba(3,3,12,.8) 0%, rgba(3,3,12,.5) 40%, rgba(3,3,12,.25) 70%, rgba(3,3,12,.45) 100%); }
 .hub-hint { color: var(--ink2); }
 @media (min-width: 800px) { .hub-menu { font-size: 1.22em; } }
 .ml-it { cursor: pointer; }
@@ -105,14 +104,17 @@ body.booting .hs-inner { opacity: 0; transform: scale(1.06); }
   .m-info { padding: 18px; } .m-help { display: none; }
 }
 
-/* Eintauchen ins Spiel / Rückkehr: Menü zoomt weg, Bild blendet nach Schwarz */
-body::after { content: ''; position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; transition: opacity .8s ease; will-change: opacity; }
-/* beim Eintauchen erst spät schwarz: vorher fährt die Kamera durch die Welt */
-body.diving::after { opacity: 1; transition: opacity .5s ease 1.2s; }
-body.no3d.diving::after { transition: opacity .6s ease .25s; }
+/* Wechsel ins Spiel und zurück: Der Hintergrund bleibt stehen, nur das Menü zoomt weg bzw. heran. Kein Schwarz dazwischen.
+   Die nächste Seite zeigt dieselbe Welt im selben Bild weiter (Bg3D.save / resume); der Browser blendet beide Seiten ineinander. */
+/* Der dunkle Schleier hinter dem Menü ist eine eigene, feste Schicht (in Auswahl und Spielen gleich): Beim Zoomen des Menüs bleibt er stehen. */
+body.hub::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .7s ease; background: linear-gradient(90deg, rgba(3,4,14,.82) 0%, rgba(3,4,14,.55) 38%, rgba(3,4,14,.25) 70%, rgba(3,4,14,.45) 100%); }
+body.hub:has(#hub:not(.hidden))::before { opacity: 1; }
+html.jump body.hub::before { transition: none; }
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
 /* nur Deckkraft und Größe: beides rechnet die Grafikkarte, nichts stockt */
-body.diving .hub-menu { opacity: 0; transform: scale(1.12); transition: opacity .4s ease, transform .9s ease-in; will-change: opacity, transform; }
-body:not(.diving) .hub-menu { transition: opacity .6s ease, transform .9s ease-out; }
-/* aus einem Spiel zurück: von Anfang an schwarz, dann aufblenden */
-html.jump body::after { opacity: 1; transition: none; }
-body.nofade::after, body.nofade .hub-menu { transition: none !important; }
+.hub-menu { transition: opacity .6s ease, transform .9s ease-out; }
+body.diving .hub-menu { opacity: 0; transform: scale(1.16); transition: opacity .3s ease, transform .42s cubic-bezier(.5,0,.9,.5); will-change: opacity, transform; pointer-events: none; }
+/* aus einem Spiel zurück: Das Menü kommt von vorn heran */
+html.jump .hub-menu { animation: hubback .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes hubback { from { opacity: 0; transform: scale(1.14); } to { opacity: 1; transform: none; } }

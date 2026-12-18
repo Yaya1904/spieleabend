@@ -47,7 +47,7 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 .bl-sub { color: var(--ink2); letter-spacing: .4em; font-size: .85em; text-transform: uppercase; margin-right: -.4em; }
 
 /* Hauptmenü */
-#menu { background: linear-gradient(90deg, rgba(3,4,14,.82) 0%, rgba(3,4,14,.55) 38%, rgba(3,4,14,.25) 70%, rgba(3,4,14,.45) 100%); display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
+#menu { display: grid; grid-template-rows: auto 1fr auto; padding: calc(22px + env(safe-area-inset-top)) 5vw 18px; gap: 18px; animation: menuin .9s ease both; }
 @keyframes menuin { from { opacity: 0; } }
 .m-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .m-logo { font-size: 2.3em; font-weight: 900; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff, #c7d6f2 55%, #8da3c8); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(108,195,255,.35)); }
@@ -448,13 +448,17 @@ body.booting .boot-logo { animation: bootlogo 3.2s ease both; }
 #fade::after { content: ''; position: absolute; left: 50%; bottom: 12%; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%; border: 3px solid rgba(160,190,255,.16); border-top-color: #9fc4ff; opacity: 0; will-change: transform, opacity; }
 #fade.busy::after { opacity: .9; transition: opacity .4s ease; animation: fadespin .9s linear infinite; }
 @keyframes fadespin { to { transform: rotate(360deg); } }
-body.leaving #menu { opacity: 0; transform: scale(.94); transition: opacity .4s ease, transform .8s ease-in; }
-/* Ankunft aus der Spieleauswahl: vom ersten Bild an schwarz, darin wächst der Schriftzug heran, während das Spiel lädt
-   (Deckkraft und Größe rechnet die Grafikkarte: Das läuft auch dann ruhig, wenn im Hintergrund gebaut wird) */
-html.jump #fade { opacity: 1; transition: none; }
-.fade-logo { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font-weight: 800; letter-spacing: .04em; font-size: min(9vw, 120px); color: #cfd9ff; text-shadow: 0 0 40px rgba(120,110,255,.8), 0 0 120px rgba(80,140,255,.5); will-change: transform, opacity; }
-#fade.arrive .fade-logo { display: flex; animation: arrlogo 6s cubic-bezier(.2,.6,.3,1) both; }
-@keyframes arrlogo { from { opacity: 0; transform: scale(.55); } 12% { opacity: 1; } to { opacity: 1; transform: scale(1.12); } }
+/* Wechsel zwischen Spieleauswahl und Spiel: Der Hintergrund bleibt stehen, nur das Menü zoomt. Kein Schwarz dazwischen.
+   Beide Seiten zeigen dieselbe Welt im selben Bild (Bg3D.save / resume); der Browser blendet sie ineinander. */
+/* Der dunkle Schleier hinter dem Menü ist eine eigene, feste Schicht (wie in der Spieleauswahl): Beim Zoomen des Menüs bleibt er stehen. */
+body.tv::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .7s ease; background: linear-gradient(90deg, rgba(3,4,14,.82) 0%, rgba(3,4,14,.55) 38%, rgba(3,4,14,.25) 70%, rgba(3,4,14,.45) 100%); }
+body.tv:has(#menu:not(.hidden))::before { opacity: 1; }
+html.jump body.tv::before { transition: none; }
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
+body.leaving #menu { opacity: 0; transform: scale(.9); transition: opacity .3s ease, transform .4s cubic-bezier(.5,0,.9,.5); pointer-events: none; }
+html.jump #menu { animation: menuzoom .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes menuzoom { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
 /* Übersicht beim Betreten eines Raums: gespeichert, Käse, Werkstatt */
 .arrive { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 10px; font-weight: 700; }
 .arrive span { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }

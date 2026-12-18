@@ -3,7 +3,7 @@
 // Nutzung: Bg3D.start(canvas, { hue }) · Bg3D.fly() startet den Anflug · Bg3D.pause(true/false) · Bg3D.ok
 (() => {
   const T = window.THREE;
-  const api = { ok: false, start, fly, dive, arrive, leave, pause, ready: () => frames > 2, snapshot: null };
+  const api = { ok: false, start, fly, dive, arrive, leave, pause, save, ready: () => frames > 2, snapshot: null };
   window.Bg3D = api;
   if (!T) return;
   try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; } catch (e) { return; }
@@ -197,8 +197,25 @@
       R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
       build(opts);
     } catch (e) { console.warn('3D-Hintergrund nicht verfügbar', e); api.ok = false; return false; }
-    lastNow = performance.now(); running = true; if (opts.fly) fly(); resize(); frame();
+    lastNow = performance.now(); running = true; if (opts.fly) fly(); if (opts.resume) resume(); resize(); frame();
     return true;
+  }
+  // Nahtloser Seitenwechsel: Spieleauswahl und Spiele zeigen dieselbe Welt. Vor dem Wechsel merkt sich save() den genauen Stand
+  // (Zeit, Nebel, Lichter, Schweife); die nächste Seite startet mit { resume: true } exakt in diesem Bild weiter – der Hintergrund bleibt stehen,
+  // nur das Menü davor wechselt.
+  function save() {
+    if (!running) return;
+    try { sessionStorage.setItem('sa_bg', JSON.stringify({ at: Date.now(), t, m: mist.map((m) => +m.userData.x.toFixed(4)), o: orbData.map((d) => +d.a.toFixed(5)), s: streaks.map((x) => +x.userData.t.toFixed(4)), cap: dprCap })); } catch (e) {}
+  }
+  function resume() {
+    try {
+      const s = JSON.parse(sessionStorage.getItem('sa_bg') || 'null'); sessionStorage.removeItem('sa_bg');
+      if (!s || Date.now() - s.at > 20000) return fly(true);
+      t = s.t; flyT = 99; if (s.cap) dprCap = s.cap;
+      mist.forEach((m, i) => { if (s.m && s.m[i] != null) m.userData.x = s.m[i]; });
+      orbData.forEach((d, i) => { if (s.o && s.o[i] != null) d.a = s.o[i]; });
+      streaks.forEach((x, i) => { if (s.s && s.s[i] != null) x.userData.t = s.s[i]; });
+    } catch (e) { fly(true); }
   }
   function fly(instant) { flyT = instant ? 99 : 0; }
   // Eintauchen beim Spielstart: Kamera schießt nach vorn in die Lichter
