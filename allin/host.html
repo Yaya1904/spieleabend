@@ -11,18 +11,20 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>All-in – TV</title>
-<link rel="stylesheet" href="../style.css?v=20261218a">
-<link rel="stylesheet" href="host.css?v=20261218a">
+<title>Pi mal Daumen – TV</title>
+<link rel="stylesheet" href="../style.css?v=20261218d">
+<link rel="stylesheet" href="host.css?v=20261218d">
 </head>
 <body class="tv">
+<div class="room" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="banner" class="banner hidden"></div>
 
 <section id="splash" class="screen">
   <a class="back-link" href="../">← Spieleauswahl</a>
   <div class="splash-inner">
     <div class="chip-logo"><span>♠</span></div>
-    <h1 class="logo ai">All-in</h1>
+    <div class="kicker-gold">Spieleabend präsentiert</div>
+    <h1 class="logo ai">Pi mal Daumen</h1>
     <p class="muted">Das Quiz, bei dem ihr pokert</p>
     <button id="btnEnter" class="btn">Los geht's</button>
   </div>
@@ -30,7 +32,7 @@
 
 <section id="lobby" class="screen hidden">
   <header class="topbar">
-    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo ai h2">All-in</div></div>
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo ai h2">Pi mal Daumen</div></div>
     <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
   </header>
   <div class="lobby-grid">
@@ -62,19 +64,22 @@
 
 <section id="game" class="screen hidden">
   <header class="topbar game-top">
-    <div class="row"><div class="logo ai h2">All-in</div></div>
+    <div class="row"><div class="logo ai h2">Pi mal Daumen</div></div>
     <div id="qInfo" class="qinfo"></div>
-    <div class="row"><span class="pill">Code <b id="roomCode2"></b></span><button id="btnMusic" class="btn small secondary" title="Musik">🎷</button><button id="btnMute" class="btn small secondary">🔊</button></div>
+    <div class="row"><span class="pill">Code <b id="roomCode2"></b></span><button id="btnMusic" class="btn small secondary" title="Musik an/aus">♫</button><button id="btnMute" class="btn small secondary">🔊</button></div>
   </header>
-  <main id="main" class="table"></main>
-  <footer id="seats" class="seats"></footer>
+  <div id="placard" class="placard hidden"></div>
+  <div class="tablewrap">
+    <div class="rim"><div id="felt" class="felt"></div></div>
+    <div id="seats" class="seats"></div>
+  </div>
 </section>
 
 <script src="../vendor/peerjs.min.js"></script>
 <script src="../vendor/qrcode.js"></script>
-<script src="common.js?v=20261218a"></script>
-<script src="fragen.js?v=20261218a"></script>
+<script src="common.js?v=20261218d"></script>
+<script src="fragen.js?v=20261218d"></script>
 <script src="../klickbait/data.js"></script>
-<script src="host.js?v=20261218a"></script>
+<script src="host.js?v=20261218d"></script>
 </body>
 </html>

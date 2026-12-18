@@ -1,4 +1,4 @@
-// All-in – TV-Ansicht (iPad per AirPlay auf dem Fernseher). Bedient wird alles über die Handys.
+// Pi mal Daumen – TV-Ansicht (iPad per AirPlay auf dem Fernseher). Bedient wird alles über die Handys.
 (() => {
   const { COLORS, Sfx, esc, fmt, withUnit, money, thumb, shuffle, pick } = AI;
   const $ = (id) => document.getElementById(id);
@@ -11,7 +11,8 @@
 
   // ---------- Zustand ----------
   const defaultSettings = () => ({ len: 'mittel', start: 1000, cats: Object.fromEntries(THEMEN.map((t) => [t.id, true])) });
-  const freshStats = () => ({ won: 0, biggest: 0, bull: 0, bluff: 0, early: 0, folds: 0, allins: 0, shows: 0, closest: 0 });
+  const freshStats = () => ({ won: 0, biggest: 0, bull: 0, bluff: 0, early: 0, folds: 0, allins: 0, shows: 0, closest: 0, tips: 0 });
+  const TIPS = 3; // Geheimtipps pro Spieler und Spiel
   function loadSettings() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem('ai_settings') || 'null'); } catch (e) {}
@@ -110,13 +111,14 @@
       case 'ping': return;
       case 'set': if (G.phase === 'lobby') setSetting(m.key, m.val); return;
       case 'cat': if (G.phase === 'lobby') { G.settings.cats[m.id] = !!m.on; refresh(); } return;
-      case 'start': if (G.phase === 'lobby') { if (N() < 2) banner('Für All-in braucht ihr mindestens zwei Handys.', 'info', 4000); else startGame(); } return;
+      case 'start': if (G.phase === 'lobby') { if (N() < 2) banner('Für Pi mal Daumen braucht ihr mindestens zwei Handys.', 'info', 4000); else startGame(); } return;
       case 'leave': if (G.phase === 'lobby') { G.players.splice(me, 1); online.delete(pid); refresh(); } return;
       case 'ans': if (G.phase === 'ask') answer(me, m.v); return;
       case 'unans': if (G.phase === 'ask' && q.ans[me] !== null) { q.ans[me] = null; refresh(); } return;
       case 'swap': if (G.phase === 'ask') swapQuestion(); return;
       case 'act': if (G.phase === 'bet' && q.toAct === me) playerAct(me, m.a, m.to); return;
       case 'sw': return stopwatch(m.cmd);
+      case 'tip': return buyTip(me);
       case 'truth': if (G.phase === 'truth') setTruth(+m.v, me); return;
       case 'noTruth': if (G.phase === 'truth' && q.foldWin !== null) resolve(); return;
       case 'fix': if (G.phase === 'result' && q.act && q.snap) { G.players = JSON.parse(q.snap); q.pot = q.res.pot; q.truth = null; q.res = null; q.snap = null; G.phase = 'truth'; refresh(); } return;
@@ -202,7 +204,7 @@
     } else { key = choice.key; base = { id: key, act: null, ...choice.q }; }
     const n = N();
     return { ...base, key, ans: Array(n).fill(null), ante: anteFor(G.qi), pot: 0, paid: Array(n).fill(0), folded: Array(n).fill(false), contrib: Array(n).fill(0),
-      street: 0, shown: 0, bet: 0, minRaise: 0, toAct: null, acted: [], log: [], foldWin: null, sw: { start: 0, stop: 0 }, res: null, snap: null, truthBy: null, at: Date.now() };
+      street: 0, shown: 0, bet: 0, minRaise: 0, toAct: null, acted: [], log: [], tips: Array(n).fill(null), foldWin: null, sw: { start: 0, stop: 0 }, res: null, snap: null, truthBy: null, at: Date.now() };
   }
   // Grundeinsatz steigt im Lauf des Abends
   function anteFor(qi) {
@@ -213,7 +215,7 @@
 
   // ---------- Ablauf ----------
   function startGame() {
-    G.players.forEach((p) => { p.stack = G.settings.start; p.debt = 0; p.stats = freshStats(); });
+    G.players.forEach((p) => { p.stack = G.settings.start; p.debt = 0; p.tipsLeft = TIPS; p.stats = freshStats(); });
     G.used = []; G.qi = 0; G.btn = Math.floor(Math.random() * N());
     buildDeck();
     Sfx.play('chips');
@@ -330,6 +332,32 @@
     if (q.shown >= 3) schedule(3500, 'showdown'); else schedule(3800, 'runStep');
     refresh();
   }
+  // ---------- Geheimtipp ----------
+  // Nur in den ersten beiden Setzrunden, einmal pro Frage, drei pro Spiel. Der Preis geht in den Pott.
+  // Die Antwort ist da schon festgelegt – der Tipp hilft beim Setzen, nicht beim Antworten.
+  const tipPrice = (q) => q.ante * 3;
+  function canTip(i) {
+    const q = G.q, p = P(i);
+    return !!q && G.phase === 'bet' && q.street <= 1 && q.truth !== null && !q.act && !q.folded[i] && !q.tips[i] && (p.tipsLeft || 0) > 0 && p.stack > tipPrice(q);
+  }
+  function tipRange(v, unit) {
+    const r = () => 0.12 + Math.random() * 0.28;
+    if (unit === 'Jahr') { const a = 2 + Math.floor(Math.random() * 7), b = 2 + Math.floor(Math.random() * 7); return [v - a, v + b]; }
+    if (v <= 12 && Number.isInteger(v)) { const a = 1 + Math.floor(Math.random() * 3), b = 1 + Math.floor(Math.random() * 3); return [Math.max(0, v - a), v + b]; }
+    const step = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))) - 1);
+    const lo = Math.floor(v * (1 - r()) / step) * step, hi = Math.ceil(v * (1 + r()) / step) * step;
+    const clean = (x) => Number(x.toPrecision(6));
+    return [clean(Math.max(0, lo)), clean(hi)];
+  }
+  function buyTip(i) {
+    if (!canTip(i)) return;
+    const q = G.q, p = P(i), price = tipPrice(q);
+    p.stack -= price; q.pot += price; q.paid[i] += price; p.tipsLeft--; p.stats.tips++;
+    q.tips[i] = tipRange(q.truth, q.unit);
+    logAct(`${p.name} kauft einen Geheimtipp 🕵️`);
+    Sfx.play('spy');
+    refresh();
+  }
   function showdown() {
     const q = G.q;
     q.toAct = null; q.shown = 3;
@@ -431,7 +459,7 @@
     const v = {
       t: 'state', phase: G.phase, me: i, qi: G.qi, total: G.total, note: G.note,
       players: G.players.map((p, k) => ({ name: p.name, color: p.color, stack: p.stack, debt: p.debt, online: online.has(p.pid),
-        folded: q ? q.folded[k] : false, contrib: q ? q.contrib[k] : 0, answered: q ? q.ans[k] !== null : false })),
+        folded: q ? q.folded[k] : false, contrib: q ? q.contrib[k] : 0, answered: q ? q.ans[k] !== null : false, tipped: q ? !!q.tips[k] : false })),
     };
     if (G.phase === 'lobby') { v.settings = G.settings; v.themen = THEMEN; v.lens = LENGTHS; return v; }
     if (G.phase === 'end') { v.stats = statRows(); return v; }
@@ -439,7 +467,7 @@
     const th = themaOf(q.c);
     v.q = { key: q.key, prompt: q.prompt, sub: q.sub || '', unit: q.unit, theme: th.icon + ' ' + th.name, mach: !!q.act, act: q.act, hints: q.hints.slice(0, q.shown), shown: q.shown,
       street: q.street, pot: q.pot, ante: q.ante, bet: q.bet, toAct: q.toAct, myAns: q.ans[i], log: q.log.slice(-2), img: q.img || null,
-      sw: q.sw, now: Date.now() };
+      sw: q.sw, now: Date.now(), tip: q.tips[i], canTip: canTip(i), tipPrice: tipPrice(q), tipsLeft: P(i).tipsLeft || 0, tipAvail: q.truth !== null && !q.act };
     if (G.phase === 'bet' && q.toAct === i) {
       const p = P(i), cap = capOf(), toCall = q.bet - q.contrib[i];
       v.q.my = { toCall: Math.min(toCall, p.stack), canCheck: toCall <= 0, canRaise: p.stack > toCall && cap > q.bet, minTo: Math.min(cap, q.bet + q.minRaise), maxTo: cap, contrib: q.contrib[i], stack: p.stack };
@@ -472,131 +500,152 @@
   function renderLobby() {
     const ps = G.players;
     $('lobbyPlayers').innerHTML = ps.length ? ps.map((p, i) => `
-      <div class="lp pop" style="--c:${p.color}"><span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span><b>${esc(p.name)}</b>
-      <button class="btn small secondary" data-kick="${i}">✕</button></div>`).join('') : '<p class="muted">Noch niemand da – scannt den Code mit euren Handys.</p>';
+      <div class="lp pop" style="--c:${p.color}"><span class="av">${esc(p.name[0] || '?')}</span><b>${esc(p.name)}</b><span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span>
+      <button class="kick" data-kick="${i}">✕</button></div>`).join('') : '<p class="muted">Noch niemand da – scannt den Code mit euren Handys.</p>';
     $('lobbyPlayers').querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => { G.players.splice(+b.dataset.kick, 1); refresh(); }));
     const st = G.settings, lenTxt = { kurz: 'Kurz · 8 Fragen · ~30 Min.', mittel: 'Mittel · 15 Fragen · ~1 Std.', lang: 'Lang · 25 Fragen · ~1¾ Std.' };
     const on = THEMEN.filter((t) => st.cats[t.id]);
     $('lobbySettings').innerHTML = `<div class="set-chips"><span class="pill">⏱ ${lenTxt[st.len]}</span><span class="pill">💰 Startgeld ${money(st.start)}</span></div>
       <div class="theme-chips">${THEMEN.map((t) => `<span class="tchip ${st.cats[t.id] ? 'on' : ''}">${t.icon} ${esc(t.name)}</span>`).join('')}</div>
       <p class="muted small">${on.length} von ${THEMEN.length} Themen an · Einstellungen ändert ihr auf dem Handy.</p>`;
-    $('lobbyHint').textContent = ps.length >= 2 ? 'Alle da? Dann auf einem Handy „Spiel starten“ tippen.' : ps.length ? 'Noch ein Handy fehlt – All-in spielt ihr zu zweit bis zu viert.' : 'Gestartet wird auf dem Handy.';
+    $('lobbyHint').textContent = ps.length >= 2 ? 'Alle da? Dann auf einem Handy „Spiel starten“ tippen.' : ps.length ? 'Noch ein Handy fehlt – gespielt wird zu zweit bis zu viert.' : 'Gestartet wird auf dem Handy.';
   }
   function renderTop() {
     const q = G.q;
-    $('qInfo').innerHTML = G.phase === 'end' ? '<b>Abrechnung</b>' : q ? `<b>Frage ${G.qi + 1}</b><small> von ${G.total}</small><span class="sep">·</span>Grundeinsatz <b>${money(q.ante)}</b>` : '';
+    $('qInfo').innerHTML = G.phase === 'end' ? '<b>Abrechnung</b>' : q ? `<span class="qn">Frage <b>${G.qi + 1}</b> von ${G.total}</span><span class="sep">◆</span><span>Grundeinsatz <b>${money(q.ante)}</b></span>` : '';
   }
-  const PHASE_TXT = ['Setzrunde 1 · ohne Hinweis', 'Setzrunde 2 · nach Hinweis 1', 'Setzrunde 3 · nach Hinweis 2', 'Letzte Setzrunde · alle Hinweise'];
+  const STREET_TXT = ['Setzrunde 1 · noch ohne Hinweis', 'Setzrunde 2 · nach Hinweis 1', 'Setzrunde 3 · nach Hinweis 2', 'Letzte Setzrunde'];
+  const SUITS = [['♠', 'blk'], ['♥', 'red'], ['♦', 'red']];
   function renderMain() {
     const q = G.q;
     if (G.phase === 'end') {
-      const k = 'end';
-      if (keys.main !== k) { keys.main = k; $('main').innerHTML = endHtml(); confetti(); }
+      if (keys.main !== 'end') { keys.main = 'end'; keys.q = ''; $('placard').innerHTML = ''; $('placard').classList.add('hidden'); $('felt').innerHTML = endHtml(); confetti(); }
       return;
     }
     if (!q) return;
-    // Fragekarte
-    const qk = q.key + G.qi + (G.phase === 'result' ? 'r' : '');
-    if (keys.q !== qk) {
-      keys.q = qk; keys.main = 'q'; keys.hints = ''; keys.side = ''; keys.rev = '';
-      $('main').innerHTML = `<section class="qzone"><div id="qcard" class="qcard glass"></div><div id="hints" class="hints"></div><div id="reveal" class="reveal"></div></section>
-        <aside class="side"><div id="pot" class="pot"></div><div id="status" class="status glass"></div></aside>`;
-      $('qcard').innerHTML = qcardHtml(q);
-    }
-    $('qcard').classList.toggle('small', ['show', 'truth', 'result'].includes(G.phase));
-    // Hinweise
     const showRev = ['show', 'truth', 'result'].includes(G.phase);
-    const hk = q.shown + ':' + showRev + ':' + (G.phase === 'result');
-    if (keys.hints !== hk) {
-      const fresh = q.hintAt && Date.now() - q.hintAt < 1500;
-      keys.hints = hk;
-      const n = G.phase === 'result' ? 3 : q.shown;
-      $('hints').innerHTML = [0, 1, 2].map((k) => k < n
-        ? `<div class="hint glass open ${fresh && k === n - 1 ? 'flip' : ''}"><span class="hn">Hinweis ${k + 1}</span><p>${esc(q.hints[k])}</p></div>`
-        : `<div class="hint closed"><span class="hn">Hinweis ${k + 1}</span><span class="hq">?</span></div>`).join('');
-      $('hints').classList.toggle('compact', showRev);
+    // Fragekarte oben
+    const qk = q.key + G.qi;
+    if (keys.q !== qk) {
+      keys.q = qk; keys.main = 'q'; keys.board = ''; keys.side = ''; keys.rev = '';
+      $('placard').classList.remove('hidden');
+      $('placard').innerHTML = qcardHtml(q);
+      $('placard').classList.remove('deal'); void $('placard').offsetWidth; $('placard').classList.add('deal');
+      $('felt').dataset.name = AI.NAME;
+      $('felt').innerHTML = `<div id="status" class="status"></div><div class="mid"><div id="pot" class="pot"></div><div id="board" class="board"></div><div id="reveal" class="reveal hidden"></div><div id="side" class="tside"></div></div>`;
     }
-    // Auflösung
+    $('felt').classList.toggle('rev', showRev);
+    // Hinweise als Spielkarten (Gemeinschaftskarten)
+    const n = G.phase === 'result' ? 3 : q.shown;
+    const bk = n + ':' + showRev;
+    if (keys.board !== bk) {
+      const fresh = q.hintAt && Date.now() - q.hintAt < 1500;
+      const prevN = +(keys.board.split(':')[0] || 0);
+      keys.board = bk;
+      $('board').classList.toggle('deal', Date.now() - q.at < 1500 && n === 0);
+      $('board').innerHTML = [0, 1, 2].map((k) => {
+        const [s, col] = SUITS[k], open = k < n, flip = open && fresh && k >= prevN && k === n - 1;
+        return `<div class="pcard ${open ? 'open' : ''} ${flip ? 'flip' : ''}" style="--i:${k}"><div class="pc-in">
+          <div class="pc-back"><span>${s}</span></div>
+          <div class="pc-face ${col}"><span class="pc-idx">${k + 1}<i>${s}</i></span><p>${open ? esc(q.hints[k]) : ''}</p><span class="pc-idx bot">${k + 1}<i>${s}</i></span></div></div></div>`;
+      }).join('');
+    }
+    // Auflösung auf dem Tisch
     const rk = showRev ? G.phase + ':' + (q.truth ?? '') + ':' + (q.foldWin ?? '') : '';
     if (keys.rev !== rk) { keys.rev = rk; $('reveal').innerHTML = showRev ? revealHtml(q) : ''; }
     $('reveal').classList.toggle('hidden', !showRev);
-    // Seitenleiste: Pott + Status
     $('pot').innerHTML = potHtml(q);
-    const sk = JSON.stringify([G.phase, q.toAct, q.street, q.log, q.ans.map((a) => a !== null), G.note, q.sw.start, q.sw.stop]);
-    if (keys.side !== sk) { keys.side = sk; $('status').innerHTML = statusHtml(q); }
+    const sk = JSON.stringify([G.phase, q.toAct, q.street, q.log, q.ans.map((a) => a !== null), G.note, q.sw.start, q.sw.stop, q.res && q.res.pot]);
+    if (keys.side !== sk) { keys.side = sk; $('status').innerHTML = statusHtml(q); $('side').innerHTML = sideHtml(q); }
   }
   function qcardHtml(q) {
     const th = themaOf(q.c);
-    return `<div class="qtop"><span class="theme">${th.icon} ${esc(th.name)}</span>${q.act ? '<span class="mach">Mach-Frage</span>' : ''}${q.unit && q.unit !== 'Jahr' ? `<span class="unit">Antwort in: ${esc(q.unit)}</span>` : q.unit === 'Jahr' ? '<span class="unit">Antwort: eine Jahreszahl</span>' : ''}</div>
-      <div class="qbody">${q.img ? `<img class="qimg" src="${thumb(q.img)}" alt="">` : ''}<div><h1 class="qtext">${esc(q.prompt)}</h1>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}
+    const unit = q.unit === 'Jahr' ? 'Antwort: eine Jahreszahl' : q.unit ? `Antwort in ${esc(q.unit)}` : 'Antwort: eine Zahl';
+    return `<div class="pl-top"><span class="theme">${th.icon} ${esc(th.name)}</span>${q.act ? '<span class="mach">Mach-Frage</span>' : ''}<span class="unit">${unit}</span></div>
+      <div class="qbody">${q.img ? `<img class="qimg" src="${thumb(q.img)}" alt="">` : ''}<div class="qtxt"><h1 class="qtext">${esc(q.prompt)}</h1>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}
       ${q.act && q.act.need ? `<p class="need">🧰 Ihr braucht: ${esc(q.act.need)}</p>` : ''}</div></div>`;
   }
+  // Chips als kleine Türme: je größer der Pott, desto mehr Türme
+  const CHIP_COLS = ['#c0262d', '#1d4ed8', '#15803d', '#111827', '#7c3aed'];
+  function chipTowers(amount, max = 5) {
+    if (!amount) return '';
+    const n = Math.max(1, Math.min(max * 8, Math.round(Math.sqrt(amount / 6))));
+    const towers = Math.min(max, Math.ceil(n / 8));
+    let h = '';
+    for (let t = 0; t < towers; t++) {
+      const cnt = Math.ceil(n / towers) - (t === towers - 1 ? (Math.ceil(n / towers) * towers - n) : 0);
+      h += `<div class="tower" style="--t:${t}">${Array.from({ length: Math.max(1, cnt) }, (_, k) => `<i style="--k:${k};--c:${CHIP_COLS[(t + Math.floor(k / 3)) % CHIP_COLS.length]}"></i>`).join('')}</div>`;
+    }
+    return `<div class="towers">${h}</div>`;
+  }
   function potHtml(q) {
-    const chips = Math.min(12, Math.ceil(Math.sqrt(q.pot / 10)));
-    const pot = G.phase === 'result' && q.res ? q.res.pot : q.pot;
-    return `<div class="pot-lbl">Pott</div><div class="chipstack">${Array.from({ length: Math.max(chips, pot ? 1 : 0) }, (_, k) => `<i style="--k:${k};--c:${['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7'][k % 5]}"></i>`).join('')}</div>
-      <div class="pot-val ${G.phase === 'result' ? 'gone' : ''}">${money(pot)}</div>${q.bet ? `<div class="pot-sub">Aktueller Einsatz: ${money(q.bet)}</div>` : ''}`;
+    const pot = G.phase === 'result' && q.res ? 0 : q.pot;
+    return `${chipTowers(pot)}<div class="pot-lbl">Pott</div><div class="pot-val">${money(pot)}</div>`;
   }
   function stopwatchHtml(q) {
     if (!q.act || !q.act.sw) return '';
     const st = q.sw.start ? (q.sw.stop ? 'stop' : 'run') : 'idle';
-    return `<div class="sw ${st}"><span class="sw-ic">⏱</span><span id="swVal" class="sw-val">${swText(q)}</span><small>${st === 'idle' ? 'Start am Handy' : st === 'run' ? 'läuft …' : 'gestoppt'}</small></div>`;
+    return `<div class="sw ${st}"><small>Stoppuhr</small><span id="swVal" class="sw-val">${swText(q)}</span><small>${st === 'idle' ? 'Start am Handy' : st === 'run' ? 'läuft …' : 'gestoppt'}</small></div>`;
   }
   const swSecs = (q) => (q.sw.start ? ((q.sw.stop || Date.now()) - q.sw.start) / 1000 : 0);
   const swText = (q) => swSecs(q).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
+  // Kopfzeile auf dem Tisch: was gerade passiert
   function statusHtml(q) {
-    const note = G.note ? `<p class="note">💳 ${esc(G.note)}</p>` : '';
     switch (G.phase) {
       case 'ask': {
         const wait = G.players.filter((p, i) => q.ans[i] === null);
-        return `<div class="st-big">✍️ Antwort eintippen</div><p>Jeder tippt heimlich eine Zahl ins Handy. Danach wird gepokert – und erst ganz am Ende aufgelöst.</p>
-          ${wait.length ? `<p class="muted">Warte auf ${wait.map((p) => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')} …</p>` : ''}${q.act ? `<p class="muted small">Ihr könnt diese Frage am Handy tauschen, falls etwas fehlt.</p>` : ''}${stopwatchHtml(q)}${note}`;
+        return `<div class="st-kick">Tipps abgeben</div><div class="st-main">Jeder tippt heimlich eine Zahl ins Handy</div>${wait.length ? `<div class="st-sub">Warte auf ${wait.map((p) => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')} …</div>` : ''}`;
       }
-      case 'bet': return `<div class="st-kick">${PHASE_TXT[q.street]}</div><div class="st-big">${nm(q.toAct)} ist dran</div>${logHtml(q)}${stopwatchHtml(q)}${note}`;
-      case 'runout': return `<div class="st-kick">Alle Einsätze stehen</div><div class="st-big">Die restlichen Hinweise …</div>${logHtml(q)}${stopwatchHtml(q)}`;
-      case 'show': return `<div class="st-big">🃏 Karten auf den Tisch!</div><p>Das haben alle getippt …</p>${stopwatchHtml(q)}`;
+      case 'bet': return `<div class="st-kick">${STREET_TXT[q.street]}</div><div class="st-main">${nm(q.toAct)} ist dran</div>`;
+      case 'runout': return `<div class="st-kick">Alle Einsätze stehen</div><div class="st-main">Die restlichen Hinweise kommen …</div>`;
+      case 'show': return `<div class="st-kick">Showdown</div><div class="st-main">Karten auf den Tisch!</div>`;
       case 'truth': return q.foldWin !== null && q.truth === null
-        ? `<div class="st-big">${nm(q.foldWin)} gewinnt den Pott</div><p>Alle anderen sind ausgestiegen. Wollt ihr trotzdem nachschauen, wer richtig lag? Dann jetzt messen und am Handy eintragen – sonst „Überspringen“.</p>${stopwatchHtml(q)}`
-        : `<div class="st-big">🔎 Jetzt nachschauen!</div><p>${esc(q.act ? q.act.how : '')}</p><p class="muted">Ergebnis am Handy eintragen.</p>${stopwatchHtml(q)}`;
-      case 'result': return resultSide(q);
+        ? `<div class="st-kick">Alle anderen ausgestiegen</div><div class="st-main">${nm(q.foldWin)} gewinnt den Pott</div><div class="st-sub">Trotzdem nachschauen? Dann jetzt messen und am Handy eintragen – oder überspringen.</div>`
+        : `<div class="st-kick">Jetzt nachschauen</div><div class="st-main">${esc(q.act ? q.act.how : '')}</div><div class="st-sub">Ergebnis am Handy eintragen.</div>`;
+      case 'result': {
+        const r = q.res, w = r.winners.map((i) => nm(i)).join(' und ');
+        let h = `<div class="st-kick">${r.winners.length > 1 ? 'Unentschieden' : q.foldWin !== null ? 'Alle anderen ausgestiegen' : 'Am nächsten dran'}</div>
+          <div class="st-main win">${w} ${r.winners.length > 1 ? 'teilen sich' : 'gewinnt'} ${money(r.pot)}</div>`;
+        const extra = [];
+        r.bonus.forEach((b, i) => { if (b) extra.push(`<span class="bull">🎯 Volltreffer! ${nm(i)} bekommt ${money(b)} Bonus</span>`); });
+        if (r.bluff !== null) extra.push(`<span class="bluff">😏 Geblufft! ${nm(r.bluff)} lag gar nicht am nächsten</span>`);
+        return h + (extra.length ? `<div class="st-sub">${extra.join(' · ')}</div>` : '');
+      }
     }
     return '';
   }
-  function logHtml(q) { return q.log.length ? `<ul class="log">${q.log.slice(-4).map((l, k, a) => `<li class="${k === a.length - 1 ? 'last' : ''}">${esc(l)}</li>`).join('')}</ul>` : ''; }
-  function resultSide(q) {
-    const r = q.res;
-    const w = r.winners.map((i) => nm(i)).join(' und ');
-    let h = `<div class="st-kick">${r.winners.length > 1 ? 'Unentschieden' : q.foldWin !== null ? 'Alle anderen ausgestiegen' : 'Am nächsten dran'}</div>
-      <div class="st-big win">${w} ${r.winners.length > 1 ? 'teilen sich' : 'gewinnt'} ${money(r.pot)}</div>`;
-    r.bonus.forEach((b, i) => { if (b) h += `<p class="bull">🎯 Volltreffer! ${nm(i)} bekommt ${money(b)} Bonus von der Bank.</p>`; });
-    if (r.bluff !== null) h += `<p class="bluff">😏 Geblufft! ${nm(r.bluff)} lag gar nicht am nächsten.</p>`;
-    h += `<p class="muted small">Weiter geht's am Handy.</p>`;
-    return h;
+  // rechte Tischseite: Verlauf, Stoppuhr, Hinweise
+  function sideHtml(q) {
+    const note = G.note ? `<p class="note">💳 ${esc(G.note)}</p>` : '';
+    const log = q.log.length && ['bet', 'runout'].includes(G.phase) ? `<ul class="log">${q.log.slice(-4).map((l, k, a) => `<li class="${k === a.length - 1 ? 'last' : ''}">${esc(l)}</li>`).join('')}</ul>` : '';
+    const tip = G.phase === 'ask' && q.act ? '<p class="note muted">Fehlt etwas für diese Frage? Am Handy tauschen.</p>' : G.phase === 'result' ? '<p class="note muted">Weiter geht\'s am Handy.</p>' : '';
+    return log + stopwatchHtml(q) + note + tip;
   }
   function revealHtml(q) {
     const showTruth = q.truth !== null && G.phase === 'result';
     const items = G.players.map((p, i) => ({ i, v: q.ans[i], folded: q.folded[i] }));
     const vals = items.map((x) => x.v).concat(showTruth ? [q.truth] : []);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
     const useLog = lo > 0 && hi / lo > 40;
     const pos = (v) => {
       if (hi === lo) return 50;
       const t = useLog ? (Math.log(Math.max(v, 1e-9)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) : (v - lo) / (hi - lo);
-      return 6 + t * 88;
+      return 8 + t * 84;
     };
     // Beschriftungen nicht übereinander legen
     const sorted = items.slice().sort((a, b) => a.v - b.v);
     let lastX = -99, lvl = 0;
-    sorted.forEach((x) => { const px = pos(x.v); lvl = px - lastX < 16 ? lvl + 1 : 0; x.lvl = lvl % 3; lastX = px; });
+    sorted.forEach((x) => { const px = pos(x.v); lvl = px - lastX < 18 ? lvl + 1 : 0; x.lvl = lvl % 3; lastX = px; });
     const r = q.res;
     const marks = items.map((x, k) => {
       const p = P(x.i), win = r && r.winners.includes(x.i);
       const d = showTruth ? Math.abs(x.v - q.truth) : null;
-      return `<div class="mk ${x.folded ? 'folded' : ''} ${win ? 'win' : ''}" style="--x:${pos(x.v)}%;--c:${p.color};--l:${x.lvl};--d:${k * 0.7}s">
-        <div class="mk-lbl"><b>${esc(p.name)}</b><span>${withUnit(x.v, q.unit)}</span>${d !== null ? `<small>${d < 1e-9 ? '🎯 exakt!' : (q.unit === 'Jahr' ? `${Math.round(d)} ${Math.round(d) === 1 ? 'Jahr' : 'Jahre'} daneben` : 'daneben: ' + withUnit(Math.round(d * 1000) / 1000, q.unit))}</small>` : x.folded ? '<small>ausgestiegen</small>' : ''}</div><i></i></div>`;
+      const dTxt = d === null ? (x.folded ? 'ausgestiegen' : '') : d < 1e-9 ? '🎯 exakt!' : q.unit === 'Jahr' ? `${Math.round(d)} ${Math.round(d) === 1 ? 'Jahr' : 'Jahre'} daneben` : `${withUnit(Math.round(d * 1000) / 1000, q.unit)} daneben`;
+      return `<div class="mk ${x.folded ? 'folded' : ''} ${win ? 'win' : ''}" style="--x:${pos(x.v)}%;--c:${p.color};--l:${x.lvl};--d:${0.2 + k * 0.6}s">
+        <div class="mk-lbl"><b>${esc(p.name)}</b><span>${withUnit(x.v, q.unit)}</span>${dTxt ? `<small>${dTxt}</small>` : ''}</div><i></i></div>`;
     }).join('');
     const truthMk = showTruth ? `<div class="truth" style="--x:${pos(q.truth)}%"><i></i><div class="t-lbl"><small>Lösung</small><b>${withUnit(q.truth, q.unit)}</b></div></div>` : '';
-    return `<div class="nline ${showTruth ? 'has-truth' : ''}">${marks}<div class="axis"></div>${truthMk}</div>
+    return `<div class="nline">${marks}<div class="axis"></div>${truthMk}</div>
       ${showTruth && q.info ? `<p class="info">${esc(q.info)}</p>` : G.phase === 'truth' ? '<p class="info muted">Die Lösung wird gleich eingetragen …</p>' : ''}`;
   }
   function renderSeats() {
@@ -611,25 +660,27 @@
         else if (G.phase === 'bet' && q.toAct === i) badge = '<em class="b turn">ist dran</em>';
         if (G.phase === 'result' && q.res) { const g = q.res.gain[i] + q.res.bonus[i]; if (g) badge = `<em class="b won">+${money(g)}</em>`; }
       }
-      const bet = q && q.contrib[i] && ['bet', 'runout'].includes(G.phase) ? `<span class="betchip">${money(q.contrib[i])}</span>` : '';
+      const bet = q && q.contrib[i] && ['bet', 'runout'].includes(G.phase) ? `<div class="seatbet">${chipTowers(q.contrib[i], 2)}<span>${money(q.contrib[i])}</span></div>` : '';
       const turn = q && G.phase === 'bet' && q.toAct === i;
-      return `<div class="seat ${turn ? 'turn' : ''} ${q && q.folded[i] ? 'folded' : ''}" style="--c:${p.color}">
-        <div class="s-top"><span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span><b>${esc(p.name)}</b>${G.btn === i ? '<span class="dealer" title="Fängt an">D</span>' : ''}</div>
-        <div class="s-stack">${money(p.stack)}</div>${p.debt ? `<div class="s-debt">Kredit −${money(p.debt)}</div>` : ''}${badge}${bet}</div>`;
+      const spy = q && q.tips[i] && G.phase !== 'result' ? '<span class="spyb" title="Geheimtipp">🕵️</span>' : '';
+      return `<div class="seat ${turn ? 'turn' : ''} ${q && q.folded[i] ? 'folded' : ''}" style="--c:${p.color}">${bet}${spy}
+        <div class="av">${esc(p.name[0] || '?')}<span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span></div>
+        <div class="s-info"><div class="s-name">${esc(p.name)}${G.btn === i ? '<span class="dealer" title="Fängt an">D</span>' : ''}</div>
+        <div class="s-stack">${money(p.stack)}</div>${p.debt ? `<div class="s-debt">Kredit −${money(p.debt)}</div>` : ''}</div>${badge}</div>`;
     }).join('');
   }
   function endHtml() {
     const rows = statRows();
     const fmtM = (n) => (n ? money(n) : '–');
     return `<section class="end"><div class="trophy">🏆</div><h1>${esc(rows[0].name)} räumt ab!</h1>
-      <div class="end-cards">${rows.map((r, k) => `<div class="glass ecard ${k === 0 ? 'first' : ''}" style="--c:${r.color}"><div class="ec-head"><span class="rank">${k + 1}.</span><b>${esc(r.name)}</b><span class="net">${money(r.net)}</span></div>
+      <div class="end-cards">${rows.map((r, k) => `<div class="ecard ${k === 0 ? 'first' : ''}" style="--c:${r.color}"><div class="ec-head"><span class="rank">${k + 1}.</span><b>${esc(r.name)}</b><span class="net">${money(r.net)}</span></div>
         <div class="ec-grid"><span>Kontostand</span><b>${money(r.stack)}</b><span>Kredite</span><b>${r.debt ? '−' + money(r.debt) : '–'}</b><span>Pötte gewonnen</span><b>${r.won}</b><span>Größter Pott</span><b>${fmtM(r.biggest)}</b>
-        <span>Am nächsten dran</span><b>${r.closest}×</b><span>Volltreffer 🎯</span><b>${r.bull}</b><span>Erfolgreiche Bluffs 😏</span><b>${r.bluff}</b><span>Zu früh ausgestiegen</span><b>${r.early}</b><span>All-ins</span><b>${r.allins}</b></div></div>`).join('')}</div>
+        <span>Am nächsten dran</span><b>${r.closest}×</b><span>Volltreffer 🎯</span><b>${r.bull}</b><span>Erfolgreiche Bluffs 😏</span><b>${r.bluff}</b><span>Zu früh ausgestiegen</span><b>${r.early}</b><span>All-ins</span><b>${r.allins}</b><span>Geheimtipps 🕵️</span><b>${r.tips}</b></div></div>`).join('')}</div>
       <p class="muted">Nochmal? Am Handy auf „Nochmal spielen“.</p></section>`;
   }
   function confetti() {
     const box = document.createElement('div'); box.className = 'confetti';
-    for (let k = 0; k < 90; k++) { const s = document.createElement('i'); s.style.cssText = `--x:${Math.random() * 100}%;--d:${Math.random() * 1.5}s;--r:${Math.random() * 720}deg;--c:${pick(['#facc15', '#f472b6', '#38bdf8', '#4ade80', '#fff'])}`; box.appendChild(s); }
+    for (let k = 0; k < 90; k++) { const s = document.createElement('i'); s.style.cssText = `--x:${Math.random() * 100}%;--d:${Math.random() * 1.5}s;--r:${Math.random() * 720}deg;--c:${pick(['#e9c46a', '#f472b6', '#38bdf8', '#4ade80', '#fff'])}`; box.appendChild(s); }
     document.body.appendChild(box); setTimeout(() => box.remove(), 6000);
   }
   // Stoppuhr und kleine Animationen
