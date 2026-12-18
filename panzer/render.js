@@ -2718,6 +2718,16 @@
           const auraCol = bf && (bf.rapid > 0 ? '#ffd34d' : bf.rubber > 0 ? '#5fdc7a' : bf.turbo > 0 ? '#6fd6ff' : null);
           if (auraCol) { c.save(); c.globalAlpha = 0.35 + 0.15 * Math.sin(this.time * 8); c.fillStyle = auraCol; c.beginPath(); c.arc(t.x * ts, t.y * ts, ts * 0.58, 0, TAU); c.fill(); c.restore(); if (bf.turbo > 0 && t.moving > 0.5 && this.chance(0.5)) this.parts.push({ x: t.x - Math.cos(t.a) * 0.4, y: t.y - Math.sin(t.a) * 0.4, vx: 0, vy: 0, life: 0.4, t: 0, size: 0.07, color: 'rgba(160,230,255,.8)', drag: 0, grow: 0.3, kind: 'dot' }); }
         }
+        if (t.team === 'p' && G.players[t.pIdx] && G.players[t.pIdx].boostT > 0) { // Boost: Nachbrenner am Heck, Funken, Fahrtstreifen
+          const k = Math.min(1, G.players[t.pIdx].boostT / 0.4), bx = t.x - Math.cos(t.a) * 0.42, by = t.y - Math.sin(t.a) * 0.42, fl = (0.55 + 0.25 * Math.sin(this.time * 47) + 0.12 * Math.sin(this.time * 91)) * k;
+          c.save(); c.translate(bx * ts, by * ts); c.rotate(t.a + Math.PI); c.globalCompositeOperation = 'lighter';
+          if (t.moving > 0.5) for (const sy of [-0.36, 0.36]) { const lg = c.createLinearGradient(0, 0, 2.1 * ts, 0); lg.addColorStop(0, 'rgba(255,240,210,' + 0.5 * k + ')'); lg.addColorStop(1, 'rgba(255,240,210,0)'); c.fillStyle = lg; c.fillRect(-0.3 * ts, (sy - 0.035) * ts, 2.4 * ts, 0.07 * ts); } // Fahrtstreifen
+          for (const [w, l, col] of [[0.3, 1.7, 'rgba(255,120,30,.7)'], [0.2, 1.25, 'rgba(255,215,110,.85)'], [0.1, 0.8, 'rgba(200,238,255,.95)']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, -w * ts); c.quadraticCurveTo(l * fl * ts * 0.6, -w * ts * 0.6, l * fl * ts, 0); c.quadraticCurveTo(l * fl * ts * 0.6, w * ts * 0.6, 0, w * ts); c.closePath(); c.fill(); }
+          c.restore();
+          this.frameLight(bx, by, 2.2, '#ffb45a', 0.6 * k);
+          if (t.moving > 0.5) { if (this.chance(0.7)) this.parts.push({ x: bx + (Math.random() - 0.5) * 0.2, y: by + (Math.random() - 0.5) * 0.2, vx: -Math.cos(t.a) * 2.5 + (Math.random() - 0.5), vy: -Math.sin(t.a) * 2.5 + (Math.random() - 0.5), life: 0.35, t: 0, size: 0.06, color: Math.random() < 0.5 ? '#ffd27a' : '#ff8a3d', drag: 2, grow: 0, kind: 'dot' });
+            if (this.chance(0.35)) this.parts.push({ x: bx, y: by, vx: 0, vy: 0, life: 0.5, t: 0, size: 0.16, color: 'rgba(120,120,120,.35)', drag: 0, grow: 0.7, kind: 'dot' }); }
+        }
         if (t.T && t.T.owl) this.drawOwlWings(c, t, alpha);
         if (t.onWater) this.drawRaft(c, t);
         this.drawTank(c, t, alpha);
@@ -3026,6 +3036,13 @@
       }
     }
     c.restore(); c.restore();
+  };
+  // Feuerwerk an einer Stelle des Feldes (Siegesfeier nach einem Boss): Funkenkranz, Licht, kleiner Nachbrenner
+  Renderer.prototype.fireworkAt = function (x, y, col) {
+    const R = Math.random; col = col || LAMP_COLS[Math.floor(R() * LAMP_COLS.length)];
+    for (let i = 0; i < 54; i++) { const a = R() * TAU, sp = 2.2 + R() * 2.6; this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 + R() * 0.7, t: 0, size: 0.055, color: i % 4 ? col : '#ffffff', drag: 1.6, grow: 0, kind: 'dot' }); }
+    for (let i = 0; i < 14; i++) { const a = R() * TAU, sp = 0.6 + R() * 1.2; this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.5 + R() * 0.5, t: 0, size: 0.04, color: '#fff3c0', drag: 0.8, grow: 0, kind: 'dot' }); }
+    this.addLight(x, y, 5, col, 1.2, 0.8);
   };
   Renderer.prototype.drawDark = function (c, dt) {
     const th = this.theme, ts = this.ts, G = this.game, fw = Math.round(W * ts), fh = Math.round(H * ts);

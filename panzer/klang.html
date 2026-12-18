@@ -7,7 +7,7 @@
 <script>
 // Neuester Stand: Der Browser hält diese Seite bis zu 10 Minuten im Zwischenspeicher. Liegt online schon eine neuere Fassung, wird sie einmal frisch geholt.
 (function () {
-  var V = '20261217x';
+  var V = '20261217y';
   try { fetch('../version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     t = t.trim(); if (!/^\w{6,20}$/.test(t) || t === V || sessionStorage.getItem('sa_upd') === t) return;
     sessionStorage.setItem('sa_upd', t);
@@ -59,6 +59,9 @@
   <h2>Neu: Nachhall und Mausfreunde-Musik</h2>
   <p class="lead">Alles, was knallt (Explosionen, Raketen, Mörser, Boss-Kanone), hallt jetzt im Freien nach: zwei, drei Echos vom Waldrand, nach etwa zwei Sekunden ist es verklungen. Zum Vergleichen kannst du den Nachhall hier aus- und einschalten und unten dieselben Klänge noch einmal anhören.</p>
   <div class="rest"><button id="tail"></button> <button id="hvgo">▶ Mausfreunde-Musik (7 Sekunden)</button> <button id="hvlong">▶ lang (14 Sekunden)</button> <button id="hvstop">■ Stopp</button></div>
+  <h2>Neu: Bossmusik und Sieg über einen Boss</h2>
+  <p class="lead">Die Bossmusik ist lauter und gehetzter (treibende tiefe Streicher, mehr Schlagwerk). Hat der Boss nur noch ein Drittel seiner Leben, zieht sie noch einmal an. Fällt der Boss, läuft erst die Spannung (Zeitlupe und Rückblick), dann die Fanfare zur Feier.</p>
+  <div class="rest"><button id="bmgo">▶ Bossmusik</button> <button id="bmrage">▶ Bossmusik, letztes Drittel</button> <button id="bmwin">▶ Boss besiegt (Spannung + Fanfare, 14 Sekunden)</button> <button id="bmstop">■ Stopp</button></div>
   <h2>Neu: Motoren je Panzertyp</h2>
   <p class="lead">Jeder Panzertyp hat jetzt seinen eigenen Motor. ▶ spielt vier Sekunden: Standgas, Gas geben, ausrollen. Mit den Nummern rechts legst du fest, welcher im Spiel läuft. Deine Auswahl ist fest eingebaut (Kleiner Viertakter, Diesel nagelnd, V8 blubbernd). Neu dazugekommen sind je vier aufgenommene Motoren („Aufnahme 1–4“).</p>
   <div id="motors"></div>
@@ -75,9 +78,9 @@
   <h2>Notizen</h2>
   <textarea id="notes" placeholder="Was soll anders klingen? z. B. „Panzerschuss: wuchtiger, tiefer“"></textarea>
 </main>
-<script src="samples.js?v=20261217x"></script>
-<script src="sfx.js?v=20261217x"></script>
-<script src="audio.js?v=20261217x"></script>
+<script src="samples.js?v=20261217y"></script>
+<script src="sfx.js?v=20261217y"></script>
+<script src="audio.js?v=20261217y"></script>
 <script>
 (() => {
   const A = window.TankAudio, SFX = A.sfxSlots, $ = (id) => document.getElementById(id);
@@ -134,6 +137,9 @@
   const tailBtn = () => { $('tail').textContent = 'Nachhall im Freien: ' + (A.tail ? 'AN' : 'AUS'); $('tail').classList.toggle('on', A.tail); };
   $('tail').onclick = () => { A.setTail(!A.tail); tailBtn(); say(A.tail ? 'Nachhall an.' : 'Nachhall aus (nur auf diesem Gerät).'); }; tailBtn();
   let hvT = 0; const hvPlay = (secs) => { clearTimeout(hvT); A.play('ultimate'); A.heaven(true); setTimeout(() => A.play('ultgo'), 1500); hvT = setTimeout(() => A.heaven(false), secs * 1000); };
+  let bmT = 0; const bmOff = () => { clearTimeout(bmT); A.stopMusic(); A.triumph('off'); };
+  $('bmgo').onclick = () => { bmOff(); A.music('boss'); }; $('bmrage').onclick = () => { bmOff(); A.music('boss'); bmT = setTimeout(() => A.rage(true), 1500); };
+  $('bmwin').onclick = () => { bmOff(); A.triumph('rise', 7); bmT = setTimeout(() => A.triumph('party'), 7000); }; $('bmstop').onclick = bmOff;
   $('hvgo').onclick = () => hvPlay(7); $('hvlong').onclick = () => hvPlay(14); $('hvstop').onclick = () => { clearTimeout(hvT); A.heaven(false); };
   $('reset').onclick = () => { Object.keys(A.sfxPick).forEach((k) => A.setPick(k, '')); Object.keys(A.gunPick).forEach((k) => A.setGunPick(k, null)); Object.keys(A.motorPick).forEach((k) => A.setMotorPick(k, null)); draw(); say('Alles wieder wie im Spiel.'); };
   $('notes').value = localStorage.getItem('bp_klang_notes') || '';

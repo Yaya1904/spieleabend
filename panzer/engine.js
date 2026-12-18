@@ -31,6 +31,7 @@
   const MUD_SLOW = 0.55, CAMO_NEAR = 2.3, REVEAL_T = 1.4, PUMP_OPEN = 7;
   // Nacht: Taschenlampen-Kegel, Laternen, Uhu-Sturzflug
   const ULT_KILL = 9; // Mausfreunde-Leiste: Füllung pro Abschuss
+  const BOOST_T = 2.6, BOOST_K = 1.75; // Ausweich-Boost (L3): eine Ladung pro Raum, kurz viel schneller
   const EMP_CD = 20, EMP_CD_SWITCH = 4; // Sekunden bis zur nächsten EMP-Granate; nach einem reinen Schaltertreffer
   const ULT_HALF = 2.2, ULT_DEPTH = 7, ULT_SPEED = 6.2, ULT_HOLD = 1.5, ULT_BACK = 3.2; // Bahn: halbe Breite, Länge des Mäusezugs, Tempo, Pause beim Auslösen, Anlauf hinter dem Panzer
   // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
@@ -145,7 +146,7 @@
       this.events = [];
       this.nid = 1;
       this.players = (this.opts.players || [{ name: 'P1' }]).map((p, i) => ({
-        name: p.name, idx: i, hat: p.hat || null, paint: p.paint || null, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), guards: Math.max(0, Math.min(GUARD_MAX, p.guards | 0)), charging: false, charge: 0,
+        name: p.name, idx: i, hat: p.hat || null, paint: p.paint || null, color: p.color || PLAYER_COLORS[i % 2], missiles: Math.max(0, Math.min(MISSILE_MAX, p.missiles | 0)), guards: Math.max(0, Math.min(GUARD_MAX, p.guards | 0)), charging: false, charge: 0, boosts: 1, boostT: 0,
         input: { mx: 0, my: 0 }, aim: -Math.PI / 2,
         stats: fillStats(p.stats), mods: modsFor(p.perks, p.loadout || this.opts.loadout), lo: p.loadout || this.opts.loadout || null, buffs: {}, down: null, reviveP: 0, abilities: p.abilities || [], empCd: 0, drill: false, cheese: 0, spec: (p.loadout && p.loadout.spec) || 0,
       }));
@@ -401,6 +402,15 @@
       if (!on && p.charging) { p.charging = false; p.charge = 0; this.events.push({ e: 'chargeoff', p: i }); }
     }
     // Abwehrschild auslösen (Item aus dem Inventar)
+    // Ausweich-Boost: ein paar Sekunden deutlich schneller, eine Ladung pro Raum (Mäuse zu Fuß haben keinen)
+    boost(i) {
+      const p = this.players[i]; if (!p || this.state !== 'play' || this.mice) return false;
+      const t = p.tank; if (!t || !t.alive || p.boostT > 0) return false;
+      if (!p.boosts) { this.events.push({ e: 'noboost', p: i }); return false; }
+      p.boosts--; p.boostT = BOOST_T;
+      this.events.push({ e: 'boost', p: i, x: t.x, y: t.y });
+      return true;
+    }
     activateGuard(i) {
       const p = this.players[i]; if (!p || this.state !== 'play') return false;
       const t = p.tank; if (!t || !t.alive || t.guardT > 0) return false;
@@ -710,10 +720,13 @@
       }
       t.alive = false;
       this.wrecks.push({ x: t.x, y: t.y, a: t.a, color: t.color, team: t.team, type: t.type });
-      this.events.push({ e: 'boom', x: t.x, y: t.y, color: t.color, team: t.team, p: t.pIdx, boss: !!(t.T && t.T.boss) });
+      const bev = { e: 'boom', x: t.x, y: t.y, color: t.color, team: t.team, p: t.pIdx, boss: !!(t.T && t.T.boss), name: t.T && t.T.name };
+      if (bev.boss && t.team === 'e' && this.opts.finale && !this.tanks.some((o) => o.alive && o.T && o.T.boss)) this.hold = true; // Siegesfeier: Tür und Sieg warten, bis der Host hold löst
+      this.events.push(bev);
       if (t.T && t.T.pilot) this.events.push({ e: 'eject', x: t.x, y: t.y, pilot: t.T.pilot }); // Pilot schwebt am Fallschirm davon
       if (t.T && t.T.pumps) for (const o of this.tanks) if (o.alive && o.T && o.T.pumpe) { o.alive = false; this.events.push({ e: 'boom', x: o.x, y: o.y, color: o.color, team: 'e' }); }
       const kp = by != null ? this.ownerP.get(by) : undefined; // Schütze, auch wenn sein Panzer schon zerstört ist
+      bev.kp = kp; bev.via = via;
       const killer = kp !== undefined ? { team: 'p', pIdx: kp } : by && this.tanks.find((o) => o.id === by);
       if (t.team === 'e') {
         if (killer && killer.team === 'p') {
@@ -841,7 +854,7 @@
           if (t.revealT > 0) t.revealT -= dt;
           t.camo = !this.mice && this.grass.size > 0 && this.grass.has(Math.floor(t.y) * W + Math.floor(t.x)) && !(t.revealT > 0);
           t.onWater = this.raft && !t.heli && this.cell(Math.floor(t.x), Math.floor(t.y)) === '~';
-          this.drive(t, p.input.mx, p.input.my, t.speed * (p.charging ? 0.45 : 1), dt);
+          this.drive(t, p.input.mx, p.input.my, t.speed * (p.charging ? 0.45 : 1) * (p.boostT > 0 ? BOOST_K : 1), dt);
           if (t.onWater && (this.current[0] || this.current[1])) { t.x += this.current[0] * dt; t.y += this.current[1] * dt; this.collideWalls(t); t.drift = 1; } else t.drift = 0; // Strömung
           // Turm dreht weich zur (unterstützten) Zielrichtung
           const tgt = this.assistAim(t, p.aim), d = adiff(tgt, t.ta), mx = AIM_MAX * dt;
@@ -934,11 +947,11 @@
       let won = false;
       if (this.mode === 'goal') won = live.length > 0 && live.every((t) => this.inCells(t, this.goal)) && !this.players.some((p) => p.respawnT > 0);
       else if (this.mode === 'exit') {
-        if (!enemies && this.solvedAll && !this.doorsOpen && !this.doom) this.openDoors();
+        if (!enemies && this.solvedAll && !this.doorsOpen && !this.doom && !this.hold) this.openDoors();
         won = this.doorsOpen && live.some((t) => this.grid[Math.floor(t.y) * W + Math.floor(t.x)] === 'O');
       } else won = !enemies;
       if (this.caught) { this.state = 'lost'; return; }
-      if (won) { this.state = 'won'; this.events.push({ e: 'won' }); }
+      if (won && !this.hold) { this.state = 'won'; this.events.push({ e: 'won' }); } // hold: Die Siegesfeier nach einem Boss läuft noch, Tür und Sieg warten
       else if (!players) { this.state = 'lost'; this.events.push({ e: 'lost' }); }
     }
     updateBullets(dt) {
@@ -1091,6 +1104,7 @@
     updateDrills(dt) {
       for (const p of this.players) {
         if (p.empCd > 0) p.empCd = Math.max(0, p.empCd - dt);
+        if (p.boostT > 0) p.boostT = Math.max(0, p.boostT - dt);
         const t = p.tank;
         if (!p.drill) continue;
         if (!t || !t.alive) { p.drill = false; continue; }
@@ -1882,6 +1896,13 @@
       }
       t.bounces = ob; t.bSpeed = os;
     }
+    // Der Boss ist gefallen: Seine übrigen Helfer geben auf und verpuffen – einer pro Aufruf, so wird es eine Kette.
+    routOne() {
+      const t = this.tanks.find((o) => o.alive && o.team === 'e'); if (!t) return false;
+      t.alive = false; this.wrecks.push({ x: t.x, y: t.y, a: t.a, color: t.color, team: t.team, type: t.type });
+      this.events.push({ e: 'boom', x: t.x, y: t.y, color: t.color, team: 'e', rout: true });
+      return true;
+    }
     // Für die Handys / HUD
     summary() {
       return {
@@ -1899,6 +1920,7 @@
           bees: p.tank && p.tank.alive && p.tank.beeT > 0 ? Math.ceil(p.tank.beeT) : 0,
           missiles: p.missiles, charge: p.charging ? Math.round(p.charge * 100) : 0,
           emp: p.abilities.includes('emp') ? Math.ceil(p.empCd) : null, drill: p.abilities.includes('drill') ? p.drill : null,
+          boosts: p.boosts, boost: p.boostT > 0 ? Math.ceil(p.boostT) : 0,
           guards: p.guards, guard: p.tank && p.tank.alive && p.tank.guardT > 0 ? Math.ceil(p.tank.guardT) : 0,
           buffs: Object.keys(p.buffs).filter((k) => p.buffs[k] > 0).map((k) => [k, Math.ceil(p.buffs[k])]),
         })),
@@ -1906,7 +1928,7 @@
     }
   }
 
-  const API = { DOOM, OWL_HIT, BEAM_LEN, BEAM_ARC, GLOW_R, LANTERN_R, Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
+  const API = { BOOST_T, DOOM, OWL_HIT, BEAM_LEN, BEAM_ARC, GLOW_R, LANTERN_R, Game, TYPES, PICKUPS, PERKS, newStats, modsFor, REVIVE_R, LETTER, DIFF, TANK_R, SHELL_R, BULLET_R, MINE_R, MINE_BLAST, MINE_FUSE, BARREL, P_MAXB, P_MINES, PLAYER_COLORS, COLOR_CHOICES, MISSILE_BLAST, MISSILE_CHARGE, MISSILE_MAX, GUARD_TIME, GUARD_R, GUARD_MAX, COMBO_WIN, MEGA_R, BARREL_BLAST, adiff };
   Object.defineProperty(API, 'W', { get: () => W, enumerable: true });
   Object.defineProperty(API, 'H', { get: () => H, enumerable: true });
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
