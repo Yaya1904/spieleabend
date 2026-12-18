@@ -47,7 +47,8 @@ window.MQ = (() => {
   }
 
   // ---------- Spielmodi und Einstellungen (gemeinsam für TV und Handy) ----------
-  const DECADES = [1970, 1980, 1990, 2000, 2010, 2020];
+  const DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020]; // 1960 = „50/60er“ (alles vor 1970)
+  const decadeOf = (y) => Math.max(1960, Math.floor(y / 10) * 10);
   const MODES = [
     { id: 'classic', icon: '🎯', name: 'Klassisch', desc: 'Buzzern, Kategorie per Licht, Song auf den eigenen Zeitstrahl. Mit Klau- und Mitsing-Joker.' },
     { id: 'party', icon: '🎉', name: 'Party', desc: 'Alle tippen gleichzeitig das Jahr. Wer am nächsten liegt, bekommt die Karte. Ideal für große Runden.' },
@@ -58,7 +59,7 @@ window.MQ = (() => {
       { key: 'target', label: 'Karten zum Sieg', opts: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']], on: [String(st.target)] },
       { key: 'start', label: 'Song startet', opts: [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']], on: [st.start] },
       { key: 'lang', label: 'Songs', opts: [['all', 'alle'], ['de', 'deutsch'], ['int', 'international']], on: [st.lang] },
-      { key: 'decade', label: 'Jahrzehnte', multi: true, opts: DECADES.map((d) => [String(d), String(d).slice(2) + 'er']), on: (st.decades || []).map(String) },
+      { key: 'decade', label: 'Jahrzehnte', multi: true, opts: DECADES.map((d) => [String(d), d === 1960 ? '50/60er' : String(d).slice(2) + 'er']), on: (st.decades || []).map(String) },
     ];
     if (st.mode === 'party') rows.push({ key: 'partyTime', label: 'Zeit zum Tippen', opts: [['20', '20 s'], ['30', '30 s'], ['45', '45 s']], on: [String(st.partyTime)] });
     else {
@@ -180,5 +181,5 @@ window.MQ = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, DECADES, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
+  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, DECADES, decadeOf, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
 })();
