@@ -656,5 +656,7 @@
   }
   const BLOBS = []; function blobGeo(k) { return BLOBS[k] || (BLOBS[k] = blob(1, 3, 0.16, 2 + k * 5)); }
 
-  C3.makeOrte = (scene) => { const o = { berg: makeBerg(scene), sumpf: makeSumpf(scene), nacht: makeNacht(scene), fluss: makeFluss(scene), burg: makeBurg(scene) }; Object.values(o).forEach((x) => { x.g.visible = false; }); return o; };
+  // einzeln, damit die Regie die Orte in Abschnitten bauen kann (Reihenfolge bleibt gleich, also auch der Zufall)
+  C3.orte = { berg: makeBerg, sumpf: makeSumpf, nacht: makeNacht, fluss: makeFluss, burg: makeBurg };
+  C3.makeOrte = (scene) => { const o = {}; for (const k in C3.orte) { o[k] = C3.orte[k](scene); o[k].g.visible = false; } return o; };
 })();
