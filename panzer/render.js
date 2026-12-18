@@ -392,10 +392,12 @@
       for (const [x, y] of cells) c.fillRect(x * ts - ts * 0.1, y * ts - ts * 0.1, ts * 1.2, ts * 1.2);
       c.restore();
       // Tiefe (weich gezeichnet über eine kleine Hilfsfläche)
-      const sc = 4, aux = document.createElement('canvas'); aux.width = Math.ceil(W * sc); aux.height = Math.ceil(H * sc);
-      const a = aux.getContext('2d');
-      for (const [x, y] of cells) { const d = Math.min(3, dist.get(y * W + x)); a.fillStyle = shade(th.hole, 0.02 - d * 0.16); a.fillRect(x * sc, y * sc, sc, sc); }
-      const big = document.createElement('canvas'); big.width = W * sc * 4; big.height = H * sc * 4; const bg = big.getContext('2d'); bg.imageSmoothingEnabled = true; bg.drawImage(aux, 0, 0, big.width, big.height);
+      // Ein Bildpunkt je Feld, dann in zwei Schritten weich vergrößert: So verläuft die Tiefe fließend statt in Kästchen.
+      const aux = document.createElement('canvas'); aux.width = W; aux.height = H;
+      const a = aux.getContext('2d'); a.fillStyle = shade(th.hole, 0.02); a.fillRect(0, 0, W, H);
+      for (const [x, y] of cells) { const d = Math.min(3, dist.get(y * W + x)); a.fillStyle = shade(th.hole, 0.02 - d * 0.16); a.fillRect(x, y, 1, 1); }
+      const mid = document.createElement('canvas'); mid.width = W * 3; mid.height = H * 3; const mg = mid.getContext('2d'); mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high'; mg.drawImage(aux, 0, 0, mid.width, mid.height);
+      const big = document.createElement('canvas'); big.width = W * 12; big.height = H * 12; const bg = big.getContext('2d'); bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = 'high'; bg.drawImage(mid, 0, 0, big.width, big.height);
       c.save(); mask(); c.clip();
       c.fillStyle = th.hole; c.fillRect(0, 0, W * ts, H * ts);
       c.imageSmoothingEnabled = true; c.drawImage(big, 0, 0, W * ts, H * ts);
