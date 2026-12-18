@@ -38,6 +38,7 @@
   const ULT_HALF = 2.2, ULT_DEPTH = 7, ULT_SPEED = 6.2, ULT_HOLD = 1.5, ULT_BACK = 3.2; // Bahn: halbe Breite, Länge des Mäusezugs, Tempo, Pause beim Auslösen, Anlauf hinter dem Panzer
   // Burgberg: Jäger Grimm fängt Mama Reh mit Netzen, freigeschossen rammt sie ihn
   const NET_HP = 3, DEER_RAM = 4.5, DEER_SPD = 5.2, NET_R = 1.05;
+  const OIL_R = 1.2, OIL_T = 6, OIL_ARM = 0.6, OIL_BURN = 0.55; // Ölbrand des Barons: Radius, Dauer, Zündzeit, so lange hält ein Panzer es darin aus
   const RAFT_SLOW = 0.8, BUOY_R = 0.3, BUOY_BLAST = 1.5, BOAT_STUN = 4.5;
   const BEAM_LEN = 6.4, BEAM_ARC = 0.44, GLOW_R = 1.8, LANTERN_R = 3.6, OWL_HIT = 1.05, OWL_REST = 3.4;
   // Extras (versteckt in Kartons oder von Gegnern fallen gelassen)
@@ -160,7 +161,7 @@
       const rows = level.map;
       this.grid = [];
       this.tanks = []; this.bullets = []; this.missiles = []; this.mines = []; this.wrecks = []; this.pickups = []; this.cheeses = []; this.blasts = []; this.hidden = new Map(); this.whp = new Map();
-      this.time = 0; this.state = 'play'; this.endT = 0; this.barrelQ = []; this.shells = []; this.clusterQ = [];
+      this.time = 0; this.state = 'play'; this.endT = 0; this.barrelQ = []; this.shells = []; this.clusterQ = []; this.pools = []; this.helps = []; this.helpN = 0; this.helpers = (level.helpers || []).slice();
       this.ownerP = new Map(); this.otherKills = 0; this.players.forEach((p) => { p.lk = 0; }); // wem gehört welcher Panzer (auch nach Zerstörung) -> Abschüsse zählen richtig
       this.spawns = [];
       // Kartengröße aus der Mission
@@ -768,6 +769,7 @@
           if (sm) for (let k = 0; k < sm.length; k++) {
             if ((t.sumDone || 0) > k || t.hp > t.maxHp * (1 - (k + 1) / (sm.length + 1))) continue;
             t.sumDone = k + 1;
+            if (t.T.baron) this.baronPhase(t, k + 2);
             sm[k].forEach((ty, j) => { const a = j * TAU / sm[k].length, n = this.addEnemy(ty, clamp(t.x + Math.cos(a) * 1.6, 1, W - 1), clamp(t.y + Math.sin(a) * 1.6, 1, H - 1)); n.cd = 1.2; if (!n.T.fly) this.collideWalls(n); this.enemyCount++; });
             this.events.push({ e: 'summon', x: t.x, y: t.y });
           }
@@ -976,6 +978,7 @@
         if (t.T.fly) this.aiFly(t, dt); else if (t.T.guard) this.aiGuard(t, dt); else if (t.T.swim) this.aiSwim(t, dt); else if (t.T.shade) this.aiShade(t, dt); else if (t.T.owl) this.aiOwl(t, dt); else if (t.T.boat) this.aiBoat(t, dt); else { if (t.T.hunter) this.aiHunter(t, dt); this.ai(t, dt); }
       }
       this.updateShells(dt);
+      this.updatePools(dt);
       for (const q of this.clusterQ) { q.t -= dt; if (q.t <= 0) { this.events.push({ e: 'blast', x: q.x, y: q.y, r: 1.15, small: true }); this.areaBlast(q.x, q.y, 1.15, q.owner, 'missile'); } }
       this.clusterQ = this.clusterQ.filter((q) => q.t > 0);
       this.updatePuzzles(dt);
@@ -1109,6 +1112,45 @@
       this.shells.push({ id: this.nid++, x0, y0, x, y, t: 0, T: flight, owner, kind: kind || 'bomb', r: r || SHELL_R, team: o ? o.team : 'e' });
       this.events.push({ e: kind === 'emp' ? 'empthrow' : 'lob', x: x0, y: y0, drop: flight < 1, mortar: kind === 'mortar', T: flight });
     }
+    // Baron Krawall, Endkampf in drei Runden: ab Runde 2 hinterlassen seine Bomben brennende Ölpfützen,
+    // in Runde 3 wird er schneller und seine Wut zersprengt die Felsen. Befreite Tiere bringen dazu Hilfe.
+    baronPhase(t, n) {
+      t.phase = n; this.events.push({ e: 'bossphase', n, x: t.x, y: t.y });
+      if (n >= 2) t.oil = true;
+      if (n >= 3 && !t.rageOn) {
+        t.rageOn = true; t.speed *= 1.3;
+        for (let i = 0; i < this.grid.length; i++) if (this.grid[i] === 'R') { this.grid[i] = '.'; this.whp.delete(i); this.events.push({ e: 'rockbreak', x: (i % W) + 0.5, y: Math.floor(i / W) + 0.5, rock: true }); }
+      }
+      const hs = this.helpers, take = n >= 3 ? hs.length : Math.ceil(hs.length / 2);
+      const picks = ['guard', 'missile', 'rapid', 'life', 'turbo', 'guard'];
+      const alive = this.players.map((p) => p.tank).filter((q) => q && q.alive);
+      for (let k = 0; k < take && alive.length; k++) {
+        const kind = hs.shift(), pl = alive[k % alive.length];
+        let x = pl.x, y = pl.y;
+        for (let n2 = 0; n2 < 14; n2++) {
+          const a = this.r(0, TAU), d = this.r(1.4, 2.4), cx = pl.x + Math.cos(a) * d, cy = pl.y + Math.sin(a) * d;
+          if (this.cell(Math.floor(cx), Math.floor(cy)) !== '.' || this.pools.some((q) => Math.hypot(q.x - cx, q.y - cy) < q.r + 0.4) || this.helps.some((h) => Math.hypot(h.x - cx, h.y - cy) < 1)) continue;
+          x = cx; y = cy; break;
+        }
+        const T = 1.5 + k * 0.6, pick = picks[this.helpN++ % picks.length];
+        this.helps.push({ kind, x, y, t: 0, T, pick, done: false });
+        this.events.push({ e: 'helper', kind, x, y, T, pick });
+      }
+    }
+    updatePools(dt) {
+      for (const h of this.helps) { h.t += dt; if (!h.done && h.t >= h.T) { h.done = true; this.dropPickup(h.pick, h.x, h.y, 25); } }
+      if (this.helps.length) this.helps = this.helps.filter((h) => h.t < h.T + 3);
+      if (!this.pools.length) return;
+      for (const q of this.pools) q.t += dt;
+      this.pools = this.pools.filter((q) => q.t < q.life);
+      for (const p of this.players) {
+        const t = p.tank; if (!t || !t.alive || flying(t)) continue;
+        const hot = this.pools.some((q) => q.t > OIL_ARM && q.t < q.life - 0.4 && Math.hypot(t.x - q.x, t.y - q.y) < q.r * 0.8);
+        if (!hot) { t.burnT = Math.max(0, (t.burnT || 0) - dt * 2); continue; }
+        t.burnT = (t.burnT || 0) + dt;
+        if (t.burnT > OIL_BURN) { t.burnT = 0; this.kill(t, null, 'fire'); }
+      }
+    }
     updateShells(dt) {
       for (const s of this.shells) { s.t += dt; if (s.t >= s.T && !s.gone) { s.gone = true; this.explodeShell(s); } }
       this.shells = this.shells.filter((s) => !s.gone);
@@ -1132,6 +1174,7 @@
       }
       if (s.kind === 'net') { const d = this.deer; if (d && d.st !== 'happy' && Math.hypot(d.x - x, d.y - y) < NET_R) { d.st = 'net'; d.net = NET_HP; d.t = 0; this.events.push({ e: 'netted', x: d.x, y: d.y }); } else this.events.push({ e: 'netmiss', x, y }); return; }
       this.events.push({ e: 'shellboom', x, y, r, big: s.kind === 'mortar' });
+      if (s.kind === 'oil') { this.pools.push({ id: this.nid++, x, y, r: OIL_R, t: 0, life: OIL_T }); this.events.push({ e: 'oilfire', x, y, r: OIL_R }); }
       for (const t of this.tanks) if (t.alive && !flying(t) && Math.hypot(t.x - x, t.y - y) < r + t.r * 0.4 && (t.team === 'p' || s.team === 'p')) this.kill(t, s.owner, 'shell');
       const rr = Math.ceil(r);
       for (let ty = Math.floor(y) - rr; ty <= Math.floor(y) + rr; ty++) for (let tx = Math.floor(x) - rr; tx <= Math.floor(x) + rr; tx++) {
@@ -1818,9 +1861,9 @@
         const ready = T.lob ? t.cd <= 0 : ai.lobT <= 0;
         if (ready && pl && Math.hypot(pl.x - t.x, pl.y - t.y) < 13 && !this.shells.some((s) => s.owner === t.id)) {
           const d = Math.hypot(pl.x - t.x, pl.y - t.y), fl = 1.25 + d * 0.035, sp = 0.6 * (1 - 0.4 * this.stageRamp);
-          this.lob(t.id, t.x, t.y, pl.x + pl.vx * fl * 0.7 + this.r(-sp, sp), pl.y + pl.vy * fl * 0.7 + this.r(-sp, sp), fl, 'bomb', T.boss ? 1.25 : SHELL_R);
+          this.lob(t.id, t.x, t.y, pl.x + pl.vx * fl * 0.7 + this.r(-sp, sp), pl.y + pl.vy * fl * 0.7 + this.r(-sp, sp), fl, t.oil ? 'oil' : 'bomb', T.boss ? 1.25 : SHELL_R);
           t.recoil = 1.3;
-          if (T.lob) t.cd = this.r(T.cd[0], T.cd[1]) * D.cd; else ai.lobT = this.r(T.lobEvery[0], T.lobEvery[1]) * D.cd;
+          if (T.lob) t.cd = this.r(T.cd[0], T.cd[1]) * D.cd; else ai.lobT = this.r(T.lobEvery[0], T.lobEvery[1]) * D.cd * (t.rageOn ? 0.65 : 1);
         }
         if (T.lob) return;
       }
@@ -1971,7 +2014,7 @@
     summary() {
       return {
         enemies: this.tanks.filter((t) => t.team === 'e' && t.alive).length,
-        boss: (() => { const b = this.tanks.find((t) => t.alive && t.T && t.T.boss); return b ? { name: b.T.name, hp: b.hp, max: b.maxHp } : null; })(),
+        boss: (() => { const b = this.tanks.find((t) => t.alive && t.T && t.T.boss); return b ? { name: b.T.name, hp: b.hp, max: b.maxHp, rounds: b.T.baron ? 3 : 0, round: b.phase || 1 } : null; })(),
         fire: this.blaze && this.blaze.on, total: this.enemyCount, mode: this.mode, doorsOpen: this.doorsOpen, solved: this.solvedAll,
         players: this.players.map((p) => ({
           alive: !!(p.tank && p.tank.alive),

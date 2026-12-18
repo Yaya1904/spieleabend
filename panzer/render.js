@@ -195,7 +195,7 @@
       syncWH();
       this.game = game; this.theme = THEMES[theme] || THEMES.sand; this.themeName = theme;
       this.doomT = undefined; this.doomLine = -1; this.doomDragT = 0; this.doomFox = 0; this.doomReady = false; this.doomHook = false;
-      this.parts = []; this.freed = []; this.cageShake = 0; this.cageCall = 3; this.stamps = new Map(); this.wx = []; this.wxPools = {}; this.wxTypes = String((game.level && game.level.weather) || this.theme.weather || '').split('+').filter(Boolean); this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
+      this.parts = []; this.freed = []; this.helpAn = []; this.poolSm = new Map(); this.cageShake = 0; this.cageCall = 3; this.stamps = new Map(); this.wx = []; this.wxPools = {}; this.wxTypes = String((game.level && game.level.weather) || this.theme.weather || '').split('+').filter(Boolean); this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
       this.buildStatic(false); this.buildLamps();
       const L = game.level || {};
       this.cameo = L.cameo ? { t: 0, idle: 0, go: false, dur: L.cameo.dur || 5.4, x0: L.cameo.from[0], y0: L.cameo.from[1], x1: L.cameo.to[0], y1: L.cameo.to[1] } : null;
@@ -354,7 +354,7 @@
       }
       // Kontaktschatten (Umgebungsverdeckung) rund um alle Klötze
       c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = ts * 0.45; c.fillStyle = 'rgba(0,0,0,.5)';
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('#bwxETYVRz'.includes(G.cell(x, y))) c.fillRect(x * ts + ts * 0.08, y * ts + ts * 0.08, ts * 0.84, ts * 0.84);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('#ETYV'.includes(G.cell(x, y))) c.fillRect(x * ts + ts * 0.08, y * ts + ts * 0.08, ts * 0.84, ts * 0.84); // Zerstörbares bekommt seinen Kontaktschatten in buildBlocks, damit nach dem Zerbrechen kein dunkles Feld bleibt
       c.restore();
       this.drawWater(c);
       // Abziehbilder (Spuren, Brandflecken)
@@ -676,6 +676,10 @@
       c.clearRect(0, 0, b.width, b.height);
       c.translate(0, ts);
       const h = ts * 0.22; // Höhe der Seitenfläche
+      // Kontaktschatten unter allem Zerstörbaren (Kisten, Zäune, Fässer, Felsen, Sandsäcke): verschwindet mit dem Klotz
+      c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = ts * 0.45; c.fillStyle = 'rgba(0,0,0,.5)';
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('bwxRz'.includes(G.cell(x, y))) c.fillRect(x * ts + ts * 0.08, y * ts + ts * 0.08, ts * 0.84, ts * 0.84);
+      c.restore();
       // weiche Schatten zuerst (werden von den Klötzen verdeckt, nur der Rand bleibt sichtbar)
       c.save();
       c.shadowColor = 'rgba(20,12,4,.5)'; c.shadowBlur = ts * 0.55; c.shadowOffsetX = ts * 0.32; c.shadowOffsetY = ts * 0.4; // Sonne von links oben
@@ -1322,7 +1326,20 @@
             break;
           case 'rockbreak':
             this.burst(ev.x, ev.y, 22, { colors: ['#8d8478', '#c2b8a8', '#5e574f'], speed: 3.5, life: 0.9, size: 0.13, kind: 'chunk' });
-            this.buildBlocks();
+            if (this.bbAt !== this.time) { this.bbAt = this.time; this.buildBlocks(); } // mehrere Felsen im selben Bild: nur einmal neu aufbauen
+            break;
+          case 'oilfire':
+            this.burst(ev.x, ev.y, 10, { colors: ['#17131a', '#2a2330', '#3a3140'], speed: 4, life: 0.5, size: 0.1, drag: 3 });
+            this.addLight(ev.x, ev.y, 3, '#ff9a3c', 0.6);
+            break;
+          case 'helper':
+            this.helpAn.push({ kind: ev.kind, x: ev.x, y: ev.y, T: ev.T, t: 0 });
+            break;
+          case 'bossphase':
+            this.parts.push({ x: ev.x, y: ev.y, vx: 0, vy: 0, life: 0.7, t: 0, size: ev.n >= 3 ? 5 : 3.2, kind: 'ring', color: ev.n >= 3 ? '#ff5a4d' : '#c9a6ff', drag: 0, grow: 0 });
+            this.burst(ev.x, ev.y, ev.n >= 3 ? 40 : 24, { colors: ev.n >= 3 ? ['#ff5a4d', '#ffb347', '#fff2a0'] : ['#3a3140', '#6b4fa0', '#17131a'], speed: 6, life: 0.8, size: 0.16, drag: 2 });
+            this.parts.push({ x: ev.x, y: ev.y - 1.5, vx: 0, vy: -0.25, life: 2.6, t: 0, size: 0.5, kind: 'text', txt: ev.n >= 3 ? 'ICH MACH EUCH PLATT!' : 'Jetzt wird’s dreckig!', color: ev.n >= 3 ? '#ff8f7a' : '#e2d0ff', drag: 0.5, grow: 0 });
+            this.shake = Math.max(this.shake, ev.n >= 3 ? 0.6 : 0.35); if (ev.n >= 3) this.bolt = 1;
             break;
           case 'shield':
             this.burst(ev.x, ev.y, 18, { colors: ['#bff4ff', '#6fd6ff', '#ffffff'], speed: 3, life: 0.5, size: 0.08 });
@@ -2775,6 +2792,7 @@
         c.beginPath(); c.arc(e[0] * ts, e[1] * ts, ts * 0.12, 0, TAU); c.stroke();
         c.restore();
       }
+      this.drawPools(c, G, dt);
       for (const m of G.mines) this.drawMine(c, m, this.time);
       // Wracks, die wiederbelebt werden können
       for (const p of G.players) {
@@ -2958,6 +2976,7 @@
       for (const m of G.missiles || []) this.drawMissile(c, m); // Raketen fliegen über die Klötze
       this.drawBees(c, G, dt);
       this.drawCage(c, G, dt);
+      this.drawHelpers(c, G, dt);
       this.drawAmbient(c);
       this.drawWeather(c, dt);
       if (th.dark) this.drawDark(c, dt);
@@ -3149,6 +3168,65 @@
     }
     c.restore();
     this.freed = this.freed.filter((f) => !f.done && f.t < 9);
+  };
+  // Ölbrand des Barons (Endkampf ab Runde 2): dunkle Lache, erst ein Warnring, dann Flammen
+  Renderer.prototype.drawPools = function (c, G, dt) {
+    const ps = G.pools; if (!ps || !ps.length) return;
+    const ts = this.ts, tm = this.time || 0;
+    for (const q of ps) {
+      const x = q.x * ts, y = q.y * ts, R = q.r * ts, k = Math.min(1, Math.max(0, (q.t - 0.25) / 0.4)), out = Math.min(1, (q.life - q.t) / 0.8), seed = q.id * 7.13;
+      c.save(); c.globalAlpha = 0.88 * Math.min(1, q.t / 0.25) * (0.3 + 0.7 * out);
+      c.fillStyle = '#17131a'; c.beginPath();
+      for (let i = 0; i <= 16; i++) { const a = i / 16 * TAU, rr = R * (0.84 + 0.14 * Math.sin(seed + i * 2.4) + 0.06 * Math.sin(seed * 2 + i * 5.1)), px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.92; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+      c.closePath(); c.fill();
+      c.globalAlpha *= 0.45; c.strokeStyle = '#7d63b5'; c.lineWidth = ts * 0.03; c.beginPath(); c.ellipse(x - R * 0.2, y - R * 0.15, R * 0.4, R * 0.2, 0.4, 0, TAU); c.stroke();
+      c.restore();
+      if (k <= 0) { // Zündmoment: Warnring, noch ungefährlich
+        c.save(); c.globalAlpha = 0.85; c.strokeStyle = '#ffb347'; c.lineWidth = ts * 0.05; c.setLineDash([ts * 0.18, ts * 0.12]); c.lineDashOffset = -tm * ts; c.beginPath(); c.arc(x, y, R * 0.85, 0, TAU); c.stroke(); c.restore();
+        continue;
+      }
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const n = 10, pw = k * out;
+      for (let i = 0; i < n; i++) {
+        const a = seed + i * 2.399, d = R * 0.66 * Math.sqrt((i + 0.5) / n), fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d * 0.9;
+        const fl = 0.72 + 0.28 * Math.sin(tm * (9 + (i % 3) * 2) + i * 1.7), h = ts * (0.5 + 0.14 * (i % 3)) * fl * pw, w = ts * 0.17 * (0.8 + 0.2 * fl);
+        const g = c.createLinearGradient(fx, fy, fx, fy - h);
+        g.addColorStop(0, 'rgba(255,214,100,.9)'); g.addColorStop(0.45, 'rgba(255,122,40,.62)'); g.addColorStop(1, 'rgba(255,60,20,0)');
+        const tip = fx + Math.sin(tm * 7 + i) * w * 0.6;
+        c.fillStyle = g; c.beginPath(); c.moveTo(fx - w * 0.55, fy); c.bezierCurveTo(fx - w * 1.5, fy - h * 0.35, fx - w * 0.3, fy - h * 0.6, tip, fy - h); c.bezierCurveTo(fx + w * 0.3, fy - h * 0.6, fx + w * 1.5, fy - h * 0.35, fx + w * 0.55, fy); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,244,190,' + (0.55 * pw).toFixed(3) + ')'; c.beginPath(); c.ellipse(fx, fy - h * 0.2, w * 0.42, h * 0.24, 0, 0, TAU); c.fill();
+      }
+      const gg = c.createRadialGradient(x, y, 0, x, y, R * 1.3); gg.addColorStop(0, 'rgba(255,150,50,' + (0.24 * pw).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(255,90,30,0)');
+      c.fillStyle = gg; c.beginPath(); c.arc(x, y, R * 1.3, 0, TAU); c.fill();
+      c.restore();
+      this.frameLight(q.x, q.y, q.r * 2.4, '#ff9a3c', 0.7 * pw);
+      const sm = (this.poolSm.get(q.id) || 0) - dt;
+      if (sm <= 0 && dt > 0) { this.poolSm.set(q.id, 0.3); this.parts.push({ x: q.x + (Math.random() - 0.5) * q.r, y: q.y + (Math.random() - 0.5) * q.r * 0.6 - 0.5, vx: (Math.random() - 0.5) * 0.4, vy: -1.6, life: 1.1, t: 0, size: 0.16, kind: 'dot', color: 'rgba(60,54,66,.2)', drag: 0.3, grow: 0.5, z: 0 }); }
+      else this.poolSm.set(q.id, sm);
+    }
+  };
+  // Befreite Tiere bringen im Endkampf ein Päckchen: hüpfen vom linken Rand herein, legen es ab, winken und hüpfen wieder hinaus
+  Renderer.prototype.drawHelpers = function (c, G, dt) {
+    const AN = window.TANK_ANIMALS; if (!AN || !this.helpAn || !this.helpAn.length) return;
+    const ts = this.ts, tm = this.time || 0, sx = -0.8, stay = 1.2;
+    c.save(); c.beginPath(); c.rect(0, 0, W * ts, H * ts); c.clip();
+    for (const h of this.helpAn) {
+      h.t += dt;
+      const tx = h.x - 0.6; let x, a = 0, hop, carry = false;
+      if (h.t < h.T) { const k = h.t / h.T, e = k * k * (3 - 2 * k); x = sx + (tx - sx) * e; hop = Math.abs(Math.sin(h.t * 7.5)) * 0.9; carry = true; }
+      else if (h.t < h.T + stay) {
+        x = tx; hop = Math.abs(Math.sin((h.t - h.T) * Math.PI / 0.4)) * 0.6;
+        if (!h.said) { h.said = 1; this.parts.push({ x: tx, y: h.y - 1.0, vx: 0, vy: -0.3, life: 1.7, t: 0, size: 0.4, kind: 'text', txt: 'Für euch!', color: '#ffffff', drag: 0.5, grow: 0 }); this.parts.push({ x: tx, y: h.y - 0.45, vx: 0.15, vy: -0.9, life: 1.1, t: 0, size: 0.34, kind: 'text', txt: '♥', color: '#ff8fb0', drag: 0.4, grow: 0 }); }
+      } else { const d = (h.t - h.T - stay) * 8; x = tx - d; a = Math.PI; hop = Math.abs(Math.sin(d * 1.2)) * 0.9; if (x < -0.9) h.done = true; }
+      const al = Math.min(1, Math.max(0, (x + 0.8) / 1.0));
+      AN.draw(c, h.kind, x * ts, h.y * ts, ts * 0.74, a, tm, { hop, alpha: al });
+      if (carry) { // das Päckchen vor der Nase
+        const px = (x + 0.5) * ts, py = (h.y - 0.12 - hop * 0.14) * ts, s = ts * 0.24;
+        c.save(); c.globalAlpha = al; c.fillStyle = '#b5894e'; c.fillRect(px - s / 2, py - s / 2, s, s); c.fillStyle = '#e5484d'; c.fillRect(px - s * 0.09, py - s / 2, s * 0.18, s); c.fillRect(px - s / 2, py - s * 0.09, s, s * 0.18); c.restore();
+      }
+    }
+    c.restore();
+    this.helpAn = this.helpAn.filter((h) => !h.done && h.t < 14);
   };
   Renderer.prototype.drawBolt = function (c, dt, lo, hi) {
     const ts = this.ts;
