@@ -195,7 +195,7 @@
       syncWH();
       this.game = game; this.theme = THEMES[theme] || THEMES.sand; this.themeName = theme;
       this.doomT = undefined; this.doomLine = -1; this.doomDragT = 0; this.doomFox = 0; this.doomReady = false; this.doomHook = false;
-      this.parts = []; this.stamps = new Map(); this.wx = []; this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
+      this.parts = []; this.stamps = new Map(); this.wx = []; this.wxPools = {}; this.wxTypes = String((game.level && game.level.weather) || this.theme.weather || '').split('+').filter(Boolean); this.wxT = 0; this.bolt = 0; this.boltT = 6 + Math.random() * 6; this.lights = [];
       this.buildStatic(false); this.buildLamps();
       const L = game.level || {};
       this.cameo = L.cameo ? { t: 0, idle: 0, go: false, dur: L.cameo.dur || 5.4, x0: L.cameo.from[0], y0: L.cameo.from[1], x1: L.cameo.to[0], y1: L.cameo.to[1] } : null;
@@ -1013,6 +1013,13 @@
         this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: (o.life || 0.6) * (0.6 + Math.random() * 0.8), t: 0, size: (o.size || 0.15) * (0.6 + Math.random() * 0.8), color: o.colors ? o.colors[(Math.random() * o.colors.length) | 0] : o.color, drag: o.drag ?? 3, grow: o.grow || 0, kind: o.kind || 'dot', z: o.z || 0 });
       }
     }
+    // Farben der Splitter, die ein Schuss aus den Hindernissen dieses Raums schlägt (Rinde und Laub, Stein, Holz)
+    chipCols() {
+      const th = this.theme, st = th.blockStyle || 'wood';
+      if (st === 'tree') return ['#6b4a2a', '#8a6238', '#5fae4d', '#3f8a3a'];
+      if (st === 'rock' || st === 'stone') return [th.blocks[0], th.blocks[1], '#d6d2cc', '#5a5550'];
+      return [th.blocks[0], th.blocks[1 % th.blocks.length], '#e2bf86'];
+    }
     stampScorch(x, y, r, color) {
       const c = this.decal.getContext('2d'), ts = this.ts;
       const g = c.createRadialGradient(x * ts, y * ts, 0, x * ts, y * ts, r * ts);
@@ -1049,9 +1056,11 @@
           case 'mghit': this.burst(ev.x, ev.y, 4, { colors: ['#fff6c2', '#ffd36b', '#ffffff'], speed: 2.6, life: 0.18, size: 0.05 }); break;
           case 'bounce':
             this.burst(ev.x, ev.y, 6, { colors: ['#fff6c2', '#ffd36b'], speed: 3, life: 0.25, size: 0.06 });
+            this.burst(ev.x, ev.y, 4, { colors: this.chipCols(), speed: 2.6, life: 0.55, size: 0.055, kind: 'chunk' }); // Splitter aus dem getroffenen Hindernis
             break;
           case 'fizzle': case 'clash':
             this.burst(ev.x, ev.y, 10, { colors: ['#ffffff', '#ffd36b', '#bbbbbb'], speed: 2.4, life: 0.35, size: 0.08 });
+            if (ev.wall) this.burst(ev.x, ev.y, 7, { colors: this.chipCols(), speed: 3, life: 0.65, size: 0.06, kind: 'chunk' });
             break;
           case 'boom':
             this.burst(ev.x, ev.y, 26, { colors: ['#ffef9a', '#ffb347', '#ff6b3d', '#e0e0e0'], speed: 3.6, life: 0.7, size: 0.2, grow: 0.6 });
@@ -1158,6 +1167,7 @@
             break;
           case 'hurt':
             this.burst(ev.x, ev.y, ev.boss ? 16 : 10, { colors: ['#ffffff', '#ffd36b', '#ff9a4d'], speed: 3, life: 0.4, size: 0.1 });
+            this.burst(ev.x, ev.y, ev.boss ? 12 : 7, { colors: ['#8d949c', '#5d646c', '#c3c9cf', '#3a3f45'], speed: 4.2, life: 0.8, size: 0.07, kind: 'chunk' }); // Blechsplitter
             this.shake = Math.max(this.shake, ev.boss ? 0.12 : 0.06);
             break;
           case 'bees': { // das Nest platzt: Honig spritzt, die Schwärme fliegen los
@@ -2956,7 +2966,7 @@
         p.x += p.vx * dt; p.y += p.vy * dt; const dr = Math.max(0, 1 - p.drag * dt); p.vx *= dr; p.vy *= dr;
         c.globalAlpha = 1 - k;
         if (p.kind === 'ring') {
-          c.strokeStyle = p.color; c.lineWidth = ts * 0.15 * (1 - k);
+          c.strokeStyle = p.color; c.lineWidth = ts * (p.lw || 0.15) * (1 - k);
           c.beginPath(); c.arc(p.x * ts, p.y * ts, p.size * ts * (0.3 + k * 0.8), 0, TAU); c.stroke();
         } else if (p.kind === 'para') { // Pilot schwebt am Fallschirm davon und schimpft
           c.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
@@ -3034,16 +3044,36 @@
       c.restore();
     }
   };
+  // Wetter des Raums: Der Raum kann das Wetter seines Themas überschreiben und mehrere Schichten mischen ('mist+drizzle')
   Renderer.prototype.drawWeather = function (c, dt) {
-    const th = this.theme, ts = this.ts, type = th.weather, wx = this.wx; if (!type) return;
+    const types = this.wxTypes || (this.theme.weather ? [this.theme.weather] : []);
+    this.wxT += dt;
+    for (const type of types) this.drawWeatherOne(c, dt, type, this.wxPools[type] || (this.wxPools[type] = []));
+  };
+  // Welche Geräuschkulisse zum Wetter gehört (der Host schaltet sie ein und aus)
+  Renderer.prototype.wxSound = function () {
+    const t = this.wxTypes || [];
+    return t.includes('storm') ? 'storm' : t.includes('blizzard') ? 'blizzard' : t.includes('rain') ? 'rain' : t.includes('drizzle') ? 'drizzle' : t.includes('snow') ? 'wind' : null;
+  };
+  Renderer.prototype.drawBolt = function (c, dt, lo, hi) {
+    const ts = this.ts;
+    this.boltT -= dt;
+    if (this.boltT <= 0) { this.bolt = 1; this.thunder = true; this.boltT = lo + Math.random() * (hi - lo); }
+    if (this.bolt > 0) {
+      this.bolt = Math.max(0, this.bolt - dt * 2.2);
+      const fl = this.bolt > 0.75 || (this.bolt > 0.4 && this.bolt < 0.55) ? 1 : 0.35;
+      c.globalAlpha = this.bolt * 0.45 * fl; c.fillStyle = '#eef4ff'; c.fillRect(-ts, -ts, (W + 2) * ts, (H + 2) * ts);
+    }
+  };
+  Renderer.prototype.drawWeatherOne = function (c, dt, type, wx) {
+    const th = this.theme, ts = this.ts; if (!type) return;
     const R = Math.random;
     c.save(); c.beginPath(); c.rect(0, 0, W * ts, H * ts); c.clip();
-    const want = { dust: 45, motes: 34, chalk: 26, drizzle: 70, storm: 230, snow: 150, mine: 40, fireworks: 0, leaves: 26, fireflies: 34, embers: 40 }[type] || 0;
+    const want = { dust: 45, motes: 34, chalk: 26, drizzle: 70, rain: 150, storm: 230, snow: 150, blizzard: 280, ash: 70, mine: 40, fireworks: 0, leaves: 26, fireflies: 34, embers: 40, mist: 34 }[type] || 0;
     while (wx.length < want) {
       const p = { x: R() * (W + 2) - 1, y: R() * (H + 2) - 1, s: R(), ph: R() * TAU, t: R() * 0.5 };
       wx.push(p);
     }
-    this.wxT += dt;
     c.save();
     if (type === 'dust' || type === 'mine' || type === 'motes' || type === 'chalk') {
       const gust = type === 'dust' ? Math.max(0, Math.sin(this.time * 0.35)) ** 8 : 0;
@@ -3059,6 +3089,26 @@
         if (type === 'chalk' && Math.abs(p.x - W / 2) > 1 + p.y * 0.38) continue; // Kreidestaub nur im Beamerlicht
         c.fillRect(p.x * ts, p.y * ts, sz, sz);
       }
+    } else if (type === 'blizzard') { // Schneesturm: Flocken jagen in Böen quer durchs Bild, dazu weißer Schleier
+      const gust = 0.5 + 0.5 * Math.sin(this.time * 0.45) * Math.sin(this.time * 0.17 + 1), vx = 3.2 + 4.2 * gust, vy = 1.5 + 0.6 * gust;
+      c.strokeStyle = '#ffffff'; c.lineCap = 'round';
+      for (const p of wx) {
+        const sp = 0.6 + p.s * 0.8;
+        p.x += dt * vx * sp; p.y += dt * (vy * sp + Math.sin(this.time * 1.3 + p.ph) * 0.5);
+        if (p.x > W + 1) { p.x = -1 - R(); p.y = R() * (H + 2) - 1; } if (p.y > H + 1) p.y = -1;
+        c.lineWidth = (0.03 + p.s * 0.05) * ts;
+        c.globalAlpha = 0.16 + p.s * 0.14; c.strokeStyle = '#5f7694'; c.beginPath(); c.moveTo(p.x * ts + ts * 0.05, p.y * ts + ts * 0.09); c.lineTo((p.x - vx * 0.035 * sp) * ts + ts * 0.05, (p.y - vy * 0.035 * sp) * ts + ts * 0.09); c.stroke(); // Schatten, damit man die Flocken auch auf Schnee sieht
+        c.globalAlpha = 0.45 + p.s * 0.5; c.strokeStyle = '#ffffff'; c.beginPath(); c.moveTo(p.x * ts, p.y * ts); c.lineTo((p.x - vx * 0.035 * sp) * ts, (p.y - vy * 0.035 * sp) * ts); c.stroke();
+      }
+      c.globalAlpha = 0.1 + 0.08 * gust; c.fillStyle = '#7f93ad'; c.fillRect(0, 0, W * ts, H * ts); // grauer Sturmschleier
+    } else if (type === 'ash') { // Ascheflocken eines Brandes: grau, taumelnd, langsam
+      for (const p of wx) {
+        p.y += dt * (0.35 + p.s * 0.5); p.x += dt * (0.5 + Math.sin(this.time * 0.9 + p.ph) * 0.6);
+        if (p.y > H + 1) { p.y = -1; p.x = R() * (W + 2) - 1; } if (p.x > W + 1) p.x = -1;
+        c.save(); c.translate(p.x * ts, p.y * ts); c.rotate(this.time * (0.6 + p.s) + p.ph);
+        c.globalAlpha = 0.3 + p.s * 0.4; c.fillStyle = p.s > 0.7 ? '#d8d2cc' : p.s > 0.3 ? '#8c8680' : '#4a4642';
+        c.fillRect(-ts * 0.03, -ts * 0.018, ts * (0.04 + p.s * 0.04), ts * (0.02 + p.s * 0.025)); c.restore();
+      }
     } else if (type === 'snow') {
       for (const p of wx) {
         p.y += dt * (0.5 + p.s * 0.8); p.x += dt * (0.25 + Math.sin(this.time * 0.8 + p.ph) * 0.35);
@@ -3066,15 +3116,18 @@
         c.globalAlpha = 0.55 + p.s * 0.4; c.fillStyle = '#ffffff';
         c.beginPath(); c.arc(p.x * ts, p.y * ts, (0.025 + p.s * 0.05) * ts, 0, TAU); c.fill();
       }
-    } else if (type === 'drizzle' || type === 'storm') {
-      const storm = type === 'storm', vx = storm ? 4.5 + Math.sin(this.time * 0.4) * 1.5 : 1, vy = storm ? 13 : 9, len = storm ? 0.055 : 0.035;
+    } else if (type === 'flash') { // trockenes Gewitter: nur Wetterleuchten
+      this.drawBolt(c, dt, 6, 14);
+    } else if (type === 'drizzle' || type === 'rain' || type === 'storm') {
+      const storm = type === 'storm', vx = storm ? 4.5 + Math.sin(this.time * 0.4) * 1.5 : type === 'rain' ? 2 : 1, vy = storm ? 13 : type === 'rain' ? 11 : 9, len = storm ? 0.055 : type === 'rain' ? 0.045 : 0.035;
+      c.fillStyle = 'rgba(24,36,62,' + (storm ? 0.24 : type === 'rain' ? 0.15 : 0.07) + ')'; c.fillRect(0, 0, W * ts, H * ts); // verhangener Himmel: das Bild wird dunkler und kühler
       c.strokeStyle = storm ? 'rgba(210,225,240,.5)' : 'rgba(220,235,255,.38)'; c.lineWidth = Math.max(1, ts * 0.025); c.lineCap = 'round';
       c.beginPath();
       for (const p of wx) {
         p.t += dt;
         const life = 0.25 + p.s * 0.35;
         if (p.t >= life) { // Tropfen landet: kleiner Spritzring
-          if (R() < (storm ? 0.35 : 0.5)) this.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, t: 0, size: 0.16, kind: 'ring', color: 'rgba(230,240,255,.5)', drag: 0, grow: 0 });
+          if (R() < (storm ? 0.35 : 0.5)) this.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, t: 0, size: 0.2, lw: 0.04, kind: 'ring', color: 'rgba(230,240,255,.45)', drag: 0, grow: 0 });
           p.x = R() * (W + 4) - (storm ? 3 : 1); p.y = R() * (H + 1) - 0.5; p.t = 0;
         }
         const k = p.t / life, x = p.x - vx * (life - p.t) * 0.12, y = p.y - vy * (life - p.t) * 0.12;
@@ -3082,15 +3135,7 @@
         c.moveTo(x * ts, y * ts); c.lineTo((x - vx * len) * ts, (y - vy * len) * ts);
       }
       c.stroke();
-      if (storm) { // Blitze
-        this.boltT -= dt;
-        if (this.boltT <= 0) { this.bolt = 1; this.thunder = true; this.boltT = 7 + R() * 9; }
-        if (this.bolt > 0) {
-          this.bolt = Math.max(0, this.bolt - dt * 2.2);
-          const fl = this.bolt > 0.75 || (this.bolt > 0.4 && this.bolt < 0.55) ? 1 : 0.35;
-          c.globalAlpha = this.bolt * 0.45 * fl; c.fillStyle = '#eef4ff'; c.fillRect(-ts, -ts, (W + 2) * ts, (H + 2) * ts);
-        }
-      }
+      if (storm) this.drawBolt(c, dt, 7, 16); // Blitze
     } else if (type === 'leaves') { // Blätter segeln durchs Bild
       for (const p of wx) {
         p.x += dt * (0.35 + p.s * 0.4 + Math.sin(this.time * 0.6 + p.ph) * 0.3); p.y += dt * (0.3 + p.s * 0.3);

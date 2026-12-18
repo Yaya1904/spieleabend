@@ -1245,6 +1245,31 @@ window.TankAudio = (() => {
   // ---------- Umgebung der Szenen: Wind, Blätter, Wasser, Regen, Grillen, Vögel – statt Musik ----------
   // Alles entsteht aus gefiltertem Rauschen und kurzen Tönen; jede Umgebung mischt ein paar Schichten.
   let sc = null, bedNoise = null;
+  // ---------- Wetter im Spiel: leiser Regen, Sturm oder Wind unter dem Kampf (gleiche Bauart wie die Szenen-Umgebung) ----------
+  let wxb = null;
+  function wxBed(kind) {
+    if (!ctx) return;
+    if ((wxb && wxb.kind === kind) || (!wxb && !kind)) return;
+    if (wxb) { const o = wxb; o.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35); setTimeout(() => { o.stop.forEach((x) => { try { x.stop(); } catch (e) {} }); try { o.g.disconnect(); } catch (e) {} }, 2200); wxb = null; }
+    if (!kind) return;
+    if (!bedNoise) { bedNoise = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 7), ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = bedNoise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } }
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(sfxBus); g.gain.setTargetAtTime(1, ctx.currentTime, 0.9);
+    const stop = [], t0 = ctx.currentTime;
+    const lfo = (hz, amt, param) => { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = hz; lg.gain.value = amt; l.connect(lg); lg.connect(param); l.start(t0); stop.push(l); };
+    const layer = (type, freq, q, vol, sw, fw) => {
+      const src = ctx.createBufferSource(); src.buffer = bedNoise; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const v = ctx.createGain(); v.gain.value = vol; src.connect(f); f.connect(v); v.connect(g); src.start(t0, Math.random() * 6); stop.push(src);
+      if (sw) lfo(sw[0], vol * sw[1], v.gain);
+      if (fw) lfo(fw[0], fw[1], f.frequency);
+    };
+    if (kind === 'drizzle') { layer('highpass', 4200, 0.3, 0.016, [0.21, 0.2]); layer('bandpass', 1700, 0.5, 0.014, [0.13, 0.3]); }
+    else if (kind === 'rain') { layer('highpass', 3800, 0.3, 0.028, [0.21, 0.2]); layer('bandpass', 1500, 0.5, 0.026, [0.13, 0.3]); layer('lowpass', 300, 0.4, 0.03, [0.07, 0.3]); }
+    else if (kind === 'storm') { layer('highpass', 3200, 0.3, 0.042, [0.19, 0.25]); layer('bandpass', 1100, 0.5, 0.045, [0.13, 0.3]); layer('bandpass', 420, 2.5, 0.09, [0.08, 0.6], [0.05, 160]); layer('lowpass', 160, 0.4, 0.08, [0.06, 0.4]); }
+    else if (kind === 'blizzard') { layer('bandpass', 520, 3.2, 0.17, [0.09, 0.55], [0.06, 230]); layer('bandpass', 1100, 5, 0.05, [0.13, 0.8], [0.045, 420]); layer('lowpass', 180, 0.4, 0.09, [0.07, 0.4]); }
+    else if (kind === 'wind') { layer('bandpass', 480, 2.4, 0.06, [0.07, 0.6], [0.05, 180]); }
+    wxb = { kind, g, stop };
+  }
   function scene(kind) {
     if (!ctx) return;
     if (sc && sc.kind === kind) return;
@@ -1571,6 +1596,7 @@ window.TankAudio = (() => {
     toneNote(nn, wrong) { try { toneNote(nn, wrong); } catch (e) {} },
     blip(voice, ch, k) { try { blip(voice, ch, k); } catch (e) {} },
     ambient(on, quick) { try { if (!ctx) init(); ambient(on, quick); } catch (e) {} },
+    wx(kind) { try { wxBed(kind || null); } catch (e) {} },
     scene(kind) { try { if (!ctx) init(); scene(kind || null); } catch (e) { console.warn(e); } },
     loop(name, level) { try { if (!ctx) return; loop(name, level); } catch (e) { console.warn(e); } },
     loopsOff() { try { if (ctx) loopsOff(); } catch (e) {} },
