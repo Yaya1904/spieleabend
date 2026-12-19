@@ -2803,15 +2803,19 @@
         if (al && al.missile) { this.drawMissileAim(c, al); continue; }
         if (al && al.mortar) { this.drawMortarAim(c, al); continue; }
         if (!al || al.pts.length < 2) continue;
-        c.save();
-        c.strokeStyle = al.color; c.globalAlpha = al.strong ? 0.75 : 0.32; c.lineWidth = ts * 0.06; c.lineCap = 'round';
-        c.setLineDash([ts * 0.02, ts * 0.2]); c.lineDashOffset = -this.time * ts * 1.2;
-        c.beginPath(); c.moveTo(al.pts[0][0] * ts, al.pts[0][1] * ts);
-        for (let i = 1; i < al.pts.length; i++) c.lineTo(al.pts[i][0] * ts, al.pts[i][1] * ts);
-        c.stroke();
+        // Punkte mit dunklem Rand: so bleibt die Linie auch auf Schnee oder hellem Boden (und bei weißen Panzern) gut sichtbar
+        c.save(); c.lineCap = 'round';
+        const path = () => { c.beginPath(); c.moveTo(al.pts[0][0] * ts, al.pts[0][1] * ts); for (let i = 1; i < al.pts.length; i++) c.lineTo(al.pts[i][0] * ts, al.pts[i][1] * ts); };
+        const a0 = al.strong ? 1 : 0.8;
+        c.setLineDash([ts * 0.02, ts * 0.22]); c.lineDashOffset = -this.time * ts * 1.2;
+        c.globalAlpha = 0.8 * a0; c.strokeStyle = 'rgba(15,20,30,.85)'; c.lineWidth = ts * 0.16; path(); c.stroke();
+        c.globalAlpha = a0; c.strokeStyle = al.color; c.lineWidth = ts * 0.09; path(); c.stroke();
         const e = al.pts[al.pts.length - 1];
-        c.setLineDash([]); c.globalAlpha *= 0.8; c.lineWidth = ts * 0.04;
-        c.beginPath(); c.arc(e[0] * ts, e[1] * ts, ts * 0.12, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        c.globalAlpha = 0.8 * a0; c.strokeStyle = 'rgba(15,20,30,.85)'; c.lineWidth = ts * 0.1;
+        c.beginPath(); c.arc(e[0] * ts, e[1] * ts, ts * 0.15, 0, TAU); c.stroke();
+        c.globalAlpha = 0.9 * a0; c.strokeStyle = al.color; c.lineWidth = ts * 0.05;
+        c.beginPath(); c.arc(e[0] * ts, e[1] * ts, ts * 0.15, 0, TAU); c.stroke();
         c.restore();
       }
       this.drawPools(c, G, dt);

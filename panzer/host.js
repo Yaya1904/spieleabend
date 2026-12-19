@@ -53,7 +53,10 @@
   const loadStory = () => { try { return JSON.parse(localStorage.getItem('bp_story') || 'null'); } catch (e) { return null; } };
   const worldOf = (lv) => Math.floor(lv / 5);
   const checkpointOf = (lv) => worldOf(lv) * 5;
-  const storyCheckpoint = (r) => ST.CHECKPOINTS.filter((c) => c <= r).pop() || 0;
+  // Liegt ein Rastplatz in einem Bossraum, gilt nach dem Sieg der Raum danach als Rastplatz – sonst müsste man nach einem Game Over den Boss noch einmal schlagen
+  const bossRoom = (r) => !!(ST.ROOMS[r] && (ST.ROOMS[r].boss || ST.ROOMS[r].midboss));
+  const isCheckpoint = (r) => ST.CHECKPOINTS.includes(r) || (r > 0 && ST.CHECKPOINTS.includes(r - 1) && bossRoom(r - 1));
+  const storyCheckpoint = (r) => { for (let c = r; c > 0; c--) if (isCheckpoint(c)) return c; return 0; };
   const maxLives = () => Math.max(5, E.DIFF[S.diff].lives);
   const storyLives = () => ({ leicht: 5, normal: 4, schwer: 3 })[S.diff] || 4;
   const hearts = (n, max) => '<span class="heart">' + '♥'.repeat(Math.max(0, n)) + '</span><span class="heart off">' + '♥'.repeat(Math.max(0, (max || maxLives()) - n)) + '</span>';
@@ -464,7 +467,7 @@
     const R = Object.keys(hide).length ? Object.assign({}, R0, hide) : R0;
     beginLevel(R, R.theme, Math.round(r * 39 / (ST.ROOMS.length - 1)), lo, abil, R.boss || R.midboss ? 'boss' : SONG_FOR[R.theme] || 'rug', quiet);
     if (quiet) return;
-    if (ST.CHECKPOINTS.includes(r) && (!S.cp || S.cp.room < r)) { S.cp = cpSnap(r); S.cpNew = r > 0; } else S.cpNew = false;
+    if (isCheckpoint(r) && (!S.cp || S.cp.room < r)) { S.cp = cpSnap(r); S.cpNew = r > 0; } else S.cpNew = false;
     S.camp = null; if (ST.CAMPS.includes(r) && !(S.camps || (S.camps = [])).includes(r)) openCamp(r);
     saveStory();
     if (S.camp) renderAll();
@@ -944,7 +947,9 @@
     S.phase = 'over'; game = null; A.play('gameover');
     if (S.mode === 'story') {
       const cp = S.cp && S.cp.wallet ? S.cp : null;
+      const died = S.room;
       S.room = cp ? cp.room : storyCheckpoint(S.room); S.lives = storyLives();
+      if (bossRoom(S.room) && S.room < died) S.room++; // alter Spielstand: Rastplatz im schon besiegten Bossraum -> gleich dahinter weiter
       if (cp) { // zurück auf den Stand vom Rastplatz
         S.cpLoss = S.players.map((p, i) => ({ up: Math.max(0, shopCount(p.shop) - shopCount(cp.shop[i])), w: p.wallet || 0 }));
         S.players.forEach((p, i) => { p.wallet = 0; p.shop = Object.assign({}, cp.shop[i] || {}); }); // Käse ist weg, Ausbauten wie am Rastplatz
