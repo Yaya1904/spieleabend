@@ -27,7 +27,6 @@ window.AI = (() => {
   }
   const withUnit = (n, unit) => (unit && unit !== 'Jahr' ? `${fmt(n, unit)} ${unit}` : fmt(n, unit));
   const money = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
-  const thumb = (id, q = 'hqdefault') => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
 
   // Bildschirm wach halten
   async function keepAwake() {
@@ -94,7 +93,6 @@ window.AI = (() => {
         for (let i = 0; i < 14; i++) chip(0.5 + i * 0.04, 0.6);
       },
       bull() { [72, 76, 79, 84, 88, 91].forEach((m, i) => tone(n(m), 0.6, { type: 'sine', vol: 0.16, at: i * 0.06, verb: 0.7 })); },
-      spy() { [79, 83, 86, 91].forEach((m, i) => tone(n(m), 0.3, { type: 'sine', vol: 0.09, at: i * 0.05, verb: 0.6 })); noise(0.3, { vol: 0.08, f: 7000, q: 0.5, type: 'highpass' }); },
       bad() { tone(n(64), 0.3, { type: 'triangle', vol: 0.18 }); tone(n(59), 0.5, { type: 'triangle', vol: 0.18, at: 0.2, slide: -40 }); },
       end() {
         [60, 64, 67, 72, 67, 72, 76, 79].forEach((m, i) => { tone(n(m), 0.5, { type: 'triangle', vol: 0.18, at: i * 0.14, verb: 0.5 }); tone(n(m - 12), 0.5, { vol: 0.1, at: i * 0.14 }); });
@@ -186,5 +184,5 @@ window.AI = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { PREFIX, NAME, COLORS, randomCode, uid, shuffle, pick, esc, fmt, withUnit, money, thumb, keepAwake, Sfx, peerOpts };
+  return { PREFIX, NAME, COLORS, randomCode, uid, shuffle, pick, esc, fmt, withUnit, money, keepAwake, Sfx, peerOpts };
 })();

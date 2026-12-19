@@ -114,7 +114,7 @@
       <details class="howto-box glass"><summary>🃏 So wird gespielt</summary>
         <ol><li><b>Heimlich schätzen:</b> Antwort als Zahl eintippen.</li><li><b>Pokern:</b> 4 Setzrunden – schieben, mitgehen, erhöhen, aussteigen.</li>
         <li><b>Hinweise:</b> Vor Runde 2, 3 und 4 kommt eine Hinweiskarte.</li><li><b>Showdown:</b> Am nächsten dran gewinnt den Pott, exakt = Bonus.</li>
-        <li><b>🕵️ Geheimtipp:</b> 3× pro Spiel, nur in Setzrunde 1–2.</li></ol></details>
+</ol></details>
       <div class="glass settings">
         <div class="set-row col"><span class="set-lbl">Spiellänge</span>${seg('len', st.len, [['kurz', 'Kurz<small>10 Fragen</small>'], ['mittel', 'Mittel<small>20 Fragen</small>'], ['lang', 'Lang<small>30 Fragen</small>'], ['marathon', 'Marathon<small>40 Fragen</small>']], 'g2')}</div>
         <div class="set-row col"><span class="set-lbl">Startgeld</span>${seg('start', st.start, [[500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']])}</div>
@@ -161,13 +161,6 @@
     return `<div class="hints">${q.hints.map((h, k) => `<div class="hint ${k === q.hints.length - 1 && S.phase !== 'result' ? 'new' : ''}"><b>${k + 1}${['♠', '♥', '♦'][k]}</b><span>${esc(h)}</span></div>`).join('')}</div>`;
   }
   const STREET = ['Setzrunde 1 von 4', 'Setzrunde 2 von 4', 'Setzrunde 3 von 4', 'Letzte Setzrunde'];
-  // Geheimtipp: nur der Käufer sieht ihn
-  function tipHtml() {
-    const q = S.q;
-    if (q.tip) return `<div class="spytip pop"><span>🕵️</span><div><small>Dein Geheimtipp</small><b>zwischen ${esc(withUnit(q.tip[0], q.unit))} und ${esc(withUnit(q.tip[1], q.unit))}</b></div></div>`;
-    if (q.canTip) return `<button class="tipbtn" data-a="tip">🕵️ Geheimtipp kaufen · ${money(q.tipPrice)} <small>noch ${q.tipsLeft}× im Spiel</small></button>`;
-    return '';
-  }
   function betHtml() {
     const q = S.q, my = q.my;
     const tip = `<div class="tip">Dein Tipp: <b>${esc(withUnit(q.myAns, q.unit))}</b></div>`;
@@ -175,12 +168,12 @@
     if (me.out) return headHtml() + `<div class="center grow"><div class="big-ic">☕</div><h2>Du setzt diese Frage aus</h2><p class="muted">Ab der nächsten Frage bist du wieder dabei.</p></div>` + hintsHtml();
     if (me.folded) return headHtml() + tip + `<div class="center grow"><div class="big-ic">🙈</div><h2>Du bist ausgestiegen</h2><p class="muted">Schau zu, wie die anderen pokern.</p></div>` + hintsHtml() + swHtml();
     if (!my) {
-      return headHtml() + tip + tipHtml() + `<div class="center grow"><p class="kicker">${STREET[q.street]}</p><h2>${nm(q.toAct)} ist dran …</h2>${q.log.length ? `<p class="muted">${esc(q.log[q.log.length - 1])}</p>` : ''}</div>` + hintsHtml() + swHtml();
+      return headHtml() + tip + `<div class="center grow"><p class="kicker">${STREET[q.street]}</p><h2>${nm(q.toAct)} ist dran …</h2>${q.log.length ? `<p class="muted">${esc(q.log[q.log.length - 1])}</p>` : ''}</div>` + hintsHtml() + swHtml();
     }
     // Ich bin dran
     if (L.raise === undefined || L.raise < my.minTo || L.raise > my.maxTo) L.raise = my.minTo;
     const step = Math.max(10, q.ante);
-    let h = headHtml() + tip + tipHtml() + `<div class="turn-box glass"><p class="kicker">${STREET[q.street]} · Du bist dran!</p>
+    let h = headHtml() + tip + `<div class="turn-box glass"><p class="kicker">${STREET[q.street]} · Du bist dran!</p>
       ${q.bet ? `<p class="muted small">Aktueller Einsatz ${money(q.bet)} · du hast ${money(my.contrib)} gesetzt</p>` : ''}
       <div class="acts">${my.canCheck ? '<button class="btn secondary" data-a="check">Schieben ✋</button>' : `<button class="btn bad" data-a="fold">Aussteigen</button><button class="btn good" data-a="call">${my.toCall >= my.stack ? 'All-in mitgehen' : 'Mitgehen'} ${money(my.toCall)}</button>`}</div>`;
     if (my.canRaise) {
