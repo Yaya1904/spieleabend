@@ -1,6 +1,6 @@
 // Pi mal Daumen – TV-Ansicht (iPad per AirPlay auf dem Fernseher). Bedient wird alles über die Handys.
 (() => {
-  const { COLORS, Sfx, esc, fmt, withUnit, money, thumb, shuffle, pick } = AI;
+  const { COLORS, Sfx, esc, fmt, withUnit, money, shuffle, pick } = AI;
   const $ = (id) => document.getElementById(id);
   const SAVE_KEY = 'ai_game';
   const THEMEN = window.AI_THEMEN, FRAGEN = window.AI_FRAGEN;
@@ -14,8 +14,7 @@
 
   // ---------- Zustand ----------
   const defaultSettings = () => ({ len: 'mittel', start: 1000, cats: Object.fromEntries(THEMEN.map((t) => [t.id, true])) });
-  const freshStats = () => ({ won: 0, biggest: 0, bull: 0, bluff: 0, early: 0, folds: 0, allins: 0, shows: 0, closest: 0, tips: 0 });
-  const TIPS = 3; // Geheimtipps pro Spieler und Spiel
+  const freshStats = () => ({ won: 0, biggest: 0, bull: 0, bluff: 0, early: 0, folds: 0, allins: 0, shows: 0, closest: 0 });
   function loadSettings() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem('ai_settings') || 'null'); } catch (e) {}
@@ -115,7 +114,7 @@
     const q = G.q;
     if (!q) return false;
     const now = G.phase === 'ask'; // beim Tippen darf man noch einsteigen
-    q.ans.push(null); q.paid.push(0); q.folded.push(!now); q.contrib.push(0); q.inv.push(0); q.tips.push(null); q.out.push(!now);
+    q.ans.push(null); q.paid.push(0); q.folded.push(!now); q.contrib.push(0); q.inv.push(0); q.out.push(!now);
     return now;
   }
   const playerIdx = (pid) => G.players.findIndex((p) => p.pid === pid);
@@ -132,7 +131,7 @@
         if (G.phase === 'end') return send(conn, { t: 'reject', msg: 'Das Spiel ist gerade vorbei. Steig in der nächsten Runde ein.' });
         const used = G.players.map((p) => p.color);
         const late = G.phase !== 'lobby';
-        G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').trim().slice(0, 16) || 'Spieler', color: COLORS.find((c) => !used.includes(c)) || COLORS[0], stack: late ? G.settings.start : 0, debt: 0, tipsLeft: TIPS, stats: freshStats() });
+        G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').trim().slice(0, 16) || 'Spieler', color: COLORS.find((c) => !used.includes(c)) || COLORS[0], stack: late ? G.settings.start : 0, debt: 0, stats: freshStats() });
         if (late) { const now = joinLate(); logNote(`👋 ${G.players[G.players.length - 1].name} setzt sich an den Tisch${now ? ' und spielt gleich mit.' : ' und spielt ab der nächsten Frage mit.'}`); }
         Sfx.play('join');
       } else if (m.name && G.phase === 'lobby') G.players[i].name = String(m.name).slice(0, 16);
@@ -158,7 +157,6 @@
       case 'skipP': if (G.phase === 'ask') sitOut(+m.i); return;
       case 'act': if (G.phase === 'bet' && q.toAct === me) playerAct(me, m.a, m.to); return;
       case 'sw': return stopwatch(m.cmd);
-      case 'tip': return buyTip(me);
       case 'truth': if (G.phase === 'truth') setTruth(+m.v, me); return;
       case 'noTruth': if (G.phase === 'truth' && q.foldWin !== null) resolve(); return;
       case 'fix': if (G.phase === 'result' && q.act && q.snap) { G.players = JSON.parse(q.snap); q.pot = q.res.pot; q.truth = null; q.res = null; q.snap = null; G.phase = 'truth'; refresh(); } return;
@@ -182,20 +180,16 @@
     const wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][(new Date().getDay() + 6) % 7];
     return String(s).replace(/\{P\}s\b/g, () => (/[sßxz]$/i.test(who) ? who + '’' : who + 's')).replace(/\{P\}/g, who).replace(/\{GESTERN\}/g, wd);
   }
-  const hasYT = () => window.KB_CH && window.KB_V;
   function buildDeck() {
     const cats = G.settings.cats;
-    const know = THEMEN.filter((t) => !t.mach && t.id !== 'youtube' && cats[t.id]).map((t) => t.id);
+    const know = THEMEN.filter((t) => !t.mach && cats[t.id]).map((t) => t.id);
     const mach = THEMEN.filter((t) => t.mach && cats[t.id]).map((t) => t.id);
-    const yt = cats.youtube && hasYT();
     const total = LENGTHS[G.settings.len] || 15;
     const slots = [];
     for (let k = 0; k < total; k++) {
-      if (yt && k % 7 === 3 && know.length + mach.length) slots.push('youtube');
-      else if (mach.length && know.length && k % 3 === 2) slots.push('mach');
-      else if (know.length) slots.push('know');
-      else if (mach.length) slots.push('mach');
-      else slots.push('youtube');
+      if (mach.length && know.length && k % 3 === 2) slots.push('mach');
+      else if (mach.length && !know.length) slots.push('mach');
+      else slots.push('know');
     }
     G.deck = slots; G.total = total;
     // jede 6. Frage High-Roller, die letzte ist die Finalfrage
@@ -203,9 +197,8 @@
   }
   // nächste Frage für einen Platz im Stapel auswählen (Themen abwechseln)
   function chooseFor(slot, avoidId) {
-    if (slot === 'youtube') return genYT();
     const cats = G.settings.cats;
-    const ids = THEMEN.filter((t) => cats[t.id] && t.id !== 'youtube' && (slot === 'mach' ? t.mach : !t.mach)).map((t) => t.id);
+    const ids = THEMEN.filter((t) => cats[t.id] && (slot === 'mach' ? t.mach : !t.mach)).map((t) => t.id);
     const counts = {}; G.used.forEach((k) => { const f = FRAGEN.find((x) => 'q:' + x.id === k); if (f) counts[f.c] = (counts[f.c] || 0) + 1; });
     const last = G.q && G.q.c;
     const order = shuffle(ids.slice()).sort((a, b) => (counts[a] || 0) - (counts[b] || 0) + (a === last ? 1 : 0) - (b === last ? 1 : 0));
@@ -214,27 +207,9 @@
       if (list.length) return { f: pick(list) };
     }
     const any = fresh(FRAGEN.filter((f) => ids.includes(f.c) && f.id !== avoidId), (f) => 'q:' + f.id);
-    return any.length ? { f: pick(any) } : genYT();
-  }
-  function genYT() {
-    if (!hasYT()) return { f: pick(FRAGEN.filter((f) => !f.act)) };
-    const CH = window.KB_CH;
-    const V = window.KB_V.map(([id, ch, t, v, y, d, flag]) => ({ id, ch, t, v, y, flag: !!flag })).filter((v) => !v.flag && CH[v.ch] && (CH[v.ch].nv || 0) >= 4);
-    const byCh = {}; V.forEach((v) => (byCh[v.ch] = byCh[v.ch] || []).push(v));
-    const median = (a) => { const s = a.map((x) => x.v).sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
-    const top = (k) => byCh[k].slice().sort((a, b) => b.v - a.v)[0];
-    const name = (k) => CH[k].n;
-    const big = (n) => AI.fmt(n >= 1e6 ? Math.round(n / 1e5) * 1e5 : n >= 1e4 ? Math.round(n / 1e3) * 1e3 : n);
-    if (Math.random() < 0.6) {
-      const pool = fresh(V.filter((v) => v.v >= 300000 && v.y >= 2021), (v) => 'yv:' + v.id);
-      const v = pick(pool);
-      return { key: 'yv:' + v.id, q: { c: 'youtube', prompt: `Wie viele Aufrufe hat dieses Video von ${name(v.ch)}?`, sub: `„${v.t}“`, img: v.id, unit: 'Aufrufe', truth: v.v,
-        hints: [`Hochgeladen ${v.y}.`, `Der Kanal hat ${big(CH[v.ch].s)} Abonnenten.`, `Ein typisches Video des Kanals hat rund ${big(median(byCh[v.ch]))} Aufrufe.`], info: `${AI.fmt(v.v)} Aufrufe (Stand Dez. 2026).` } };
-    }
-    const ks = fresh(Object.keys(byCh).filter((k) => CH[k].s >= 100000 && CH[k].j && CH[k].vc), (k) => 'ys:' + k);
-    const k = pick(ks), tv = top(k);
-    return { key: 'ys:' + k, q: { c: 'youtube', prompt: `Wie viele Abonnenten hat ${name(k)}?`, sub: 'Kanal auf YouTube', img: tv.id, unit: 'Abos', truth: CH[k].s,
-      hints: [`Den Kanal gibt es seit ${CH[k].j}.`, `Auf dem Kanal sind ${AI.fmt(CH[k].vc)} Videos.`, `Das meistgesehene Video hat ${big(tv.v)} Aufrufe.`], info: `${AI.fmt(CH[k].s)} Abonnenten (Stand Dez. 2026).` } };
+    if (any.length) return { f: pick(any) };
+    // alles schon gespielt: irgendeine Wissensfrage
+    return { f: pick(FRAGEN.filter((f) => !f.act && f.id !== avoidId)) };
   }
   function makeQ(choice) {
     let base, key;
@@ -245,9 +220,9 @@
         act: f.act ? { how: fill(f.act.how, who), need: f.act.need || '', sw: !!f.act.sw } : null };
     } else { key = choice.key; base = { id: key, act: null, ...choice.q }; }
     const n = N(), special = (G.special && G.special[G.qi]) || null;
-    return { ...base, key, special, ans: Array(n).fill(null), ante: anteFor(G.qi) * (special ? SPECIAL[special].mult : 1), pot: 0, tipPot: 0, paid: Array(n).fill(0), inv: Array(n).fill(0),
+    return { ...base, key, special, ans: Array(n).fill(null), ante: anteFor(G.qi) * (special ? SPECIAL[special].mult : 1), pot: 0, paid: Array(n).fill(0), inv: Array(n).fill(0),
       folded: Array(n).fill(false), out: Array(n).fill(false), contrib: Array(n).fill(0),
-      street: 0, shown: 0, bet: 0, minRaise: 0, toAct: null, acted: [], log: [], tips: Array(n).fill(null), foldWin: null, sw: { start: 0, stop: 0 }, res: null, snap: null, truthBy: null, at: Date.now() };
+      street: 0, shown: 0, bet: 0, minRaise: 0, toAct: null, acted: [], log: [], foldWin: null, sw: { start: 0, stop: 0 }, res: null, snap: null, truthBy: null, at: Date.now() };
   }
   // Grundeinsatz steigt im Lauf des Abends
   function anteFor(qi) {
@@ -258,7 +233,7 @@
 
   // ---------- Ablauf ----------
   function startGame() {
-    G.players.forEach((p) => { p.stack = G.settings.start; p.debt = 0; p.tipsLeft = TIPS; p.stats = freshStats(); });
+    G.players.forEach((p) => { p.stack = G.settings.start; p.debt = 0; p.stats = freshStats(); });
     G.used = []; G.qi = 0; G.btn = Math.floor(Math.random() * N());
     buildDeck();
     Sfx.play('chips');
@@ -383,32 +358,6 @@
     if (q.shown >= 3) schedule(3500, 'showdown'); else schedule(3800, 'runStep');
     refresh();
   }
-  // ---------- Geheimtipp ----------
-  // Nur in den ersten beiden Setzrunden, einmal pro Frage, drei pro Spiel. Der Preis geht in den Pott.
-  // Die Antwort ist da schon festgelegt – der Tipp hilft beim Setzen, nicht beim Antworten.
-  const tipPrice = (q) => q.ante * 3;
-  function canTip(i) {
-    const q = G.q, p = P(i);
-    return !!q && G.phase === 'bet' && q.street <= 1 && q.truth !== null && !q.act && !q.folded[i] && !q.tips[i] && (p.tipsLeft || 0) > 0 && p.stack > tipPrice(q);
-  }
-  function tipRange(v, unit) {
-    const r = () => 0.12 + Math.random() * 0.28;
-    if (unit === 'Jahr') { const a = 2 + Math.floor(Math.random() * 7), b = 2 + Math.floor(Math.random() * 7); return [v - a, v + b]; }
-    if (v <= 12 && Number.isInteger(v)) { const a = 1 + Math.floor(Math.random() * 3), b = 1 + Math.floor(Math.random() * 3); return [Math.max(0, v - a), v + b]; }
-    const step = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))) - 1);
-    const lo = Math.floor(v * (1 - r()) / step) * step, hi = Math.ceil(v * (1 + r()) / step) * step;
-    const clean = (x) => Number(x.toPrecision(6));
-    return [clean(Math.max(0, lo)), clean(hi)];
-  }
-  function buyTip(i) {
-    if (!canTip(i)) return;
-    const q = G.q, p = P(i), price = tipPrice(q);
-    p.stack -= price; q.pot += price; q.tipPot += price; q.paid[i] += price; p.tipsLeft--; p.stats.tips++;
-    q.tips[i] = tipRange(q.truth, q.unit);
-    logAct(`${p.name} kauft einen Geheimtipp 🕵️`);
-    Sfx.play('spy');
-    refresh();
-  }
   function showdown() {
     const q = G.q;
     q.toAct = null; q.shown = 3;
@@ -454,7 +403,6 @@
       prev = L;
     }
     if (!pots.length) pots.push({ amt: 0, elig: al });
-    pots[0].amt += q.tipPot; // Geheimtipp-Geld liegt im Hauptpott
     return pots;
   }
   function resolve() {
@@ -533,15 +481,15 @@
     const v = {
       t: 'state', phase: G.phase, me: i, qi: G.qi, total: G.total, note: G.note,
       players: G.players.map((p, k) => ({ name: p.name, color: p.color, stack: p.stack, debt: p.debt, online: online.has(p.pid),
-        folded: q ? !!q.folded[k] : false, out: q ? !!q.out[k] : false, contrib: q ? q.contrib[k] || 0 : 0, answered: q ? q.ans[k] !== null : false, tipped: q ? !!q.tips[k] : false })),
+        folded: q ? !!q.folded[k] : false, out: q ? !!q.out[k] : false, contrib: q ? q.contrib[k] || 0 : 0, answered: q ? q.ans[k] !== null : false })),
     };
     if (G.phase === 'lobby') { v.settings = G.settings; v.themen = THEMEN.map((t) => ({ ...t, n: FRAGEN.filter((f) => f.c === t.id).length })); v.lens = LENGTHS; v.maxp = MAXP; return v; }
     if (G.phase === 'end') { v.stats = statRows(); return v; }
     if (!q) return v;
     const th = themaOf(q.c);
     v.q = { key: q.key, special: q.special ? { id: q.special, ...SPECIAL[q.special] } : null, out: !!q.out[i], prompt: q.prompt, sub: q.sub || '', unit: q.unit, theme: th.icon + ' ' + th.name, mach: !!q.act, act: q.act, hints: q.hints.slice(0, q.shown), shown: q.shown,
-      street: q.street, pot: q.pot, ante: q.ante, bet: q.bet, toAct: q.toAct, myAns: q.ans[i], log: q.log.slice(-2), img: q.img || null,
-      sw: q.sw, now: Date.now(), tip: q.tips[i], canTip: canTip(i), tipPrice: tipPrice(q), tipsLeft: P(i).tipsLeft || 0, tipAvail: q.truth !== null && !q.act };
+      street: q.street, pot: q.pot, ante: q.ante, bet: q.bet, toAct: q.toAct, myAns: q.ans[i], log: q.log.slice(-2),
+      sw: q.sw, now: Date.now() };
     if (G.phase === 'bet' && q.toAct === i) {
       const p = P(i), cap = maxFor(i), toCall = q.bet - q.contrib[i];
       v.q.my = { toCall: Math.min(toCall, p.stack), canCheck: toCall <= 0, canRaise: p.stack > toCall && cap > q.bet, minTo: Math.min(cap, q.bet + q.minRaise), maxTo: cap, allTo: p.stack + q.contrib[i], contrib: q.contrib[i], stack: p.stack };
@@ -648,7 +596,7 @@
     const unit = q.unit === 'Jahr' ? 'Antwort: eine Jahreszahl' : q.unit ? `Antwort in ${esc(q.unit)}` : 'Antwort: eine Zahl';
     const sp = q.special ? SPECIAL[q.special] : null;
     return `${sp ? `<div class="ribbon ${q.special}">${sp.icon} ${sp.name} <small>${sp.txt}</small></div>` : ''}<div class="pl-top"><span class="theme">${th.icon} ${esc(th.name)}</span>${q.act ? '<span class="mach">Mach-Frage</span>' : ''}<span class="unit">${unit}</span></div>
-      <div class="qbody">${q.img ? `<img class="qimg" src="${thumb(q.img)}" alt="">` : ''}<div class="qtxt"><h1 class="qtext">${esc(q.prompt)}</h1>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}
+      <div class="qbody"><div class="qtxt"><h1 class="qtext">${esc(q.prompt)}</h1>${q.sub ? `<p class="qsub">${esc(q.sub)}</p>` : ''}
       ${q.act && q.act.need ? `<p class="need">🧰 Ihr braucht: ${esc(q.act.need)}</p>` : ''}</div></div>`;
   }
   // Chips als kleine Türme: je größer der Pott, desto mehr Türme
@@ -739,7 +687,7 @@
   function renderSeats() {
     const q = G.q;
     if (G.phase === 'end') { $('seats').innerHTML = ''; keys.seats = ''; return; }
-    const sk = JSON.stringify([G.phase, G.btn, G.players.map((p) => [p.name, p.color, p.stack, p.debt, online.has(p.pid)]), q && [q.key, q.toAct, q.ans.map((a) => a !== null), q.folded, q.out, q.contrib, q.tips.map(Boolean), q.res && q.res.gain]]);
+    const sk = JSON.stringify([G.phase, G.btn, G.players.map((p) => [p.name, p.color, p.stack, p.debt, online.has(p.pid)]), q && [q.key, q.toAct, q.ans.map((a) => a !== null), q.folded, q.out, q.contrib, q.res && q.res.gain]]);
     if (keys.seats === sk) return;
     keys.seats = sk;
     $('seats').classList.toggle('many', N() > 4);
@@ -755,8 +703,7 @@
       }
       const bet = q && q.contrib[i] && ['bet', 'runout'].includes(G.phase) ? `<div class="seatbet ${lastBet[i] === q.contrib[i] ? 'still' : ''}">${chipTowers(q.contrib[i], 2)}<span>${money(q.contrib[i])}</span></div>` : '';
       const turn = q && G.phase === 'bet' && q.toAct === i;
-      const spy = q && q.tips[i] && G.phase !== 'result' ? '<span class="spyb" title="Geheimtipp">🕵️</span>' : '';
-      return `<div class="seat ${turn ? 'turn' : ''} ${q && q.folded[i] ? 'folded' : ''}" style="--c:${p.color}">${bet}${spy}
+      return `<div class="seat ${turn ? 'turn' : ''} ${q && q.folded[i] ? 'folded' : ''}" style="--c:${p.color}">${bet}
         <div class="av">${esc(p.name[0] || '?')}<span class="dot ${online.has(p.pid) ? 'on' : 'off'}"></span></div>
         <div class="s-info"><div class="s-name">${esc(p.name)}${G.btn === i ? '<span class="dealer" title="Fängt an">D</span>' : ''}</div>
         <div class="s-stack">${money(p.stack)}</div>${p.debt ? `<div class="s-debt">Kredit −${money(p.debt)}</div>` : ''}</div>${badge}</div>`;
@@ -766,14 +713,14 @@
   function endHtml() {
     const rows = statRows();
     const fmtM = (n) => (n ? money(n) : '–');
-    const AW = [['📏', 'Schätz-Profi', 'closest'], ['🎯', 'Scharfschütze', 'bull'], ['😏', 'Pokerface', 'bluff'], ['🔥', 'Draufgänger', 'allins'], ['🕵️', 'Detektiv', 'tips']];
+    const AW = [['📏', 'Schätz-Profi', 'closest'], ['🎯', 'Scharfschütze', 'bull'], ['😏', 'Pokerface', 'bluff'], ['🔥', 'Draufgänger', 'allins']];
     const awards = AW.map(([ic, t, k]) => { const best = Math.max(...rows.map((r) => r[k])); const w = rows.filter((r) => r[k] === best); return best > 0 && w.length === 1 ? `<span class="award" style="--c:${w[0].color}">${ic} ${t}: <b>${esc(w[0].name)}</b></span>` : ''; }).join('');
     return `<section class="end ${rows.length > 3 ? 'many' : ''}"><div class="trophy">🏆</div><h1>${esc(rows[0].name)} räumt ab!</h1>
       ${awards ? `<div class="awards">${awards}</div>` : ''}
       <div class="end-cards">${rows.map((r, k) => `<div class="ecard ${k === 0 ? 'first' : ''}" style="--c:${r.color}"><div class="ec-head"><span class="rank">${k + 1}.</span><b>${esc(r.name)}</b><span class="net">${money(r.net)}</span></div>
         <div class="ec-grid">${(rows.length > 3
-          ? [['Konto', money(r.stack)], ['Kredit', r.debt ? '−' + money(r.debt) : '–'], ['Pötte', r.won], ['Größter', fmtM(r.biggest)], ['Am nächsten', r.closest + '×'], ['Volltreffer', r.bull], ['Bluffs', r.bluff], ['Zu früh raus', r.early], ['All-ins', r.allins], ['Geheimtipps', r.tips]]
-          : [['Kontostand', money(r.stack)], ['Kredite', r.debt ? '−' + money(r.debt) : '–'], ['Pötte gewonnen', r.won], ['Größter Pott', fmtM(r.biggest)], ['Am nächsten dran', r.closest + '×'], ['Volltreffer 🎯', r.bull], ['Erfolgreiche Bluffs 😏', r.bluff], ['Zu früh ausgestiegen', r.early], ['All-ins', r.allins], ['Geheimtipps 🕵️', r.tips]]
+          ? [['Konto', money(r.stack)], ['Kredit', r.debt ? '−' + money(r.debt) : '–'], ['Pötte', r.won], ['Größter', fmtM(r.biggest)], ['Am nächsten', r.closest + '×'], ['Volltreffer', r.bull], ['Bluffs', r.bluff], ['Zu früh raus', r.early], ['All-ins', r.allins]]
+          : [['Kontostand', money(r.stack)], ['Kredite', r.debt ? '−' + money(r.debt) : '–'], ['Pötte gewonnen', r.won], ['Größter Pott', fmtM(r.biggest)], ['Am nächsten dran', r.closest + '×'], ['Volltreffer 🎯', r.bull], ['Erfolgreiche Bluffs 😏', r.bluff], ['Zu früh ausgestiegen', r.early], ['All-ins', r.allins]]
         ).map(([l, v]) => `<span>${l}</span><b>${v}</b>`).join('')}</div></div>`).join('')}</div>
       <p class="muted">Nochmal? Am Handy auf „Nochmal spielen“.</p></section>`;
   }
@@ -817,6 +764,6 @@
     refresh();
   }
   // Für automatische Tests
-  window.__ai = { get G() { return G; }, refresh, act: (i, a, to) => playerAct(i, a, to), answer, setTruth, next: nextQuestion, end: endGame, tip: buyTip, canTip, swap: swapQuestion, maxFor };
+  window.__ai = { get G() { return G; }, refresh, act: (i, a, to) => playerAct(i, a, to), answer, setTruth, next: nextQuestion, end: endGame, swap: swapQuestion, maxFor };
   boot();
 })();

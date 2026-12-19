@@ -112,13 +112,6 @@ h2 { margin: .2em 0; }
 h2 { font-family: var(--serif); color: var(--gold3); font-weight: 600; }
 .lp { background: rgba(255,255,255,.04); border: 1px solid rgba(233,196,106,.15); border-left: 5px solid var(--c); }
 .tbtn.on { background: rgba(233,196,106,.12); color: var(--gold3); border-color: rgba(233,196,106,.4); }
-/* Geheimtipp */
-.tipbtn { width: 100%; padding: 11px 12px; border-radius: 14px; background: linear-gradient(180deg, #2a1830, #170c1b); border: 1px dashed rgba(249,168,212,.55); color: #fbcfe8; font-weight: 700; font-size: .95em; }
-.tipbtn small { display: block; font-weight: 500; opacity: .75; font-size: .78em; }
-.spytip { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(180deg, #3b1a40, #1c0c20); border: 1px solid rgba(249,168,212,.6); box-shadow: 0 0 24px rgba(236,72,153,.25); }
-.spytip span { font-size: 1.8em; }
-.spytip small { display: block; color: #f9a8d4; text-transform: uppercase; letter-spacing: .15em; font-size: .7em; font-weight: 700; }
-.spytip b { color: #fff; font-size: 1.1em; }
 /* Lobby (Handy) */
 .lob { display: flex; flex-direction: column; gap: 12px; }
 .lob-me { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; border-left: 5px solid var(--c);
