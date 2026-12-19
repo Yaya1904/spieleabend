@@ -23,9 +23,10 @@
     if (!PARTY_TIMES.includes(st.partyTime)) st.partyTime = 30;
     if (![5, 10, 15, 20].includes(st.target)) st.target = 10;
     st.steal = st.steal !== false; st.sing = st.sing !== false;
+    if (!MQ.LISTS.some((l) => l.id === st.list)) st.list = 'paar';
     return st;
   }
-  const defaultSettings = () => ({ sv: 4, mode: 'classic', target: 10, start: 'rand', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, demo: false });
+  const defaultSettings = () => ({ sv: 4, mode: 'classic', target: 10, start: 'rand', list: 'paar', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, demo: false });
   const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, lost: 0, fastest: null, sj: 0, guesses: 0, exact: 0, near: 0, diff: 0 });
   // Team-Duell: zwei feste Teams
   const DUEL = [{ name: 'Team Pink', color: COLORS[0] }, { name: 'Team Türkis', color: COLORS[1] }];
@@ -179,6 +180,9 @@
       case 'peek': if (canJudge()) { if (!c.peeked.includes(me)) c.peeked.push(me); refresh(); } return;
       case 'orig': if (canJudge()) toggleOriginal(me); return;
       case 'judge': if (canJudge()) judge(!!m.ok, me); return;
+      // Zu zweit: „Falsch – ich klaue!“ in einem Schritt (bei jeder Kategorie, solange die Lösung nicht angesehen wurde)
+      case 'judgesteal': if (canJudge() && !solo() && G.players.length === 2 && G.settings.steal && G.players[me].joker && !c.peeked.includes(me) && !c.stealers.includes(me)) { judge(false, me); if (G.phase === 'stealOffer' && canStealNow(me)) steal(me); } return;
+      case 'mine': if (G.phase === 'answer' && c.victim === me && c.stealers.includes(c.answerer) && c.answerer !== me) objection(); return;
       case 'steal': if (G.phase === 'stealOffer' && canStealNow(me)) steal(me); return;
       case 'nosteal': if (G.phase === 'stealOffer' && canStealNow(me)) { c.declined.push(me); if (!c.offerTo.some(canStealNow)) reveal(); else refresh(); } return;
       case 'undo': if (G.phase === 'stealOffer' && c.judgedBy === me) undoWrong(); return;
@@ -196,6 +200,7 @@
     const st = G.settings;
     if (key === 'target' && [5, 10, 15, 20].includes(+val)) st.target = +val;
     else if (key === 'start' && ['0', '30', 'rand'].includes(val)) st.start = val;
+    else if (key === 'list' && MQ.LISTS.some((l) => l.id === val)) st.list = val;
     else if (key === 'lang' && ['all', 'de', 'int'].includes(val)) st.lang = val;
     else if (key === 'decade' && DECADES.includes(+val)) st.decades = st.decades.includes(+val) ? st.decades.filter((x) => x !== +val) : [...st.decades, +val].sort();
     else if (key === 'cat' && CAT_IDS.includes(val)) {
@@ -237,7 +242,8 @@
     if (G.phase === 'listen') { v.status = c.status; v.err = c.err || ''; }
     if (G.phase === 'answer' && (i !== c.answerer || solo())) {
       const peeked = c.peeked.includes(i) || solo();
-      v.judge = { peeked, answer: peeked ? MQ.catAnswer(c.cat, s) : null, orig: !!c.orig, singAlong: c.singAlong != null, canSteal: G.settings.steal && G.players[i].joker && !c.stealers.includes(i) && !solo() };
+      v.judge = { peeked, answer: peeked ? MQ.catAnswer(c.cat, s) : null, orig: !!c.orig, singAlong: c.singAlong != null, canSteal: G.settings.steal && G.players[i].joker && !c.stealers.includes(i) && !solo(),
+        victim: c.victim === i && c.stealers.includes(c.answerer) };
     }
     if (G.phase === 'place' && i === c.answerer) { v.timeline = sortedCards(i).map((x) => ({ y: x.y, t: x.t, a: x.a })); v.sel = c.sel; }
     if ((G.phase === 'reveal' || G.phase === 'won') && s) v.reveal = { t: s.t, a: s.a, y: s.y, img: c.img || '', text: resultText(false) };
@@ -264,7 +270,7 @@
   function pool() {
     const st = G.settings;
     const T = window.MQ_TRACKS || {}, baked = Object.keys(T).length > 0 && !isDemo();
-    return MQ.songs.filter((s) => (!baked || T[s.id]) && st.decades.includes(MQ.decadeOf(s.y)) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
+    return MQ.songs.filter((s) => (!baked || T[s.id]) && (st.list !== 'familie' || s.fam) && st.decades.includes(MQ.decadeOf(s.y)) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
   }
   // Gespielte Songs merken (über alle Partien hinweg), damit sich nichts wiederholt,
   // bis die aktuelle Auswahl einmal komplett durch ist.
@@ -310,8 +316,8 @@
     if (!sid) { banner('Keine Songs mehr übrig.'); return; }
     G.round++;
     G.cur = { sid, uri: '', img: '', status: 'loading', err: '', pos0: 0, t0: Date.now(), posAtBuzz: null,
-      buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0, orig: false,
-      answerOk: null, sel: null, placeOk: null, giveup: false, lost: null, singAlong: null, buzzName: '',
+      buzzer: null, answerer: null, cat: null, stealers: [], victim: null, peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0, orig: false,
+      answerOk: null, sel: null, placeOk: null, giveup: false, lost: null, objected: null, singAlong: null, buzzName: '',
       guesses: {}, guessUntil: 0, party: null };
     G.phase = mode() === 'party' ? 'guess' : 'listen';
     Sfx.stopBg();
@@ -469,11 +475,23 @@
   }
   function steal(i) {
     const c = G.cur;
-    c.stealers.push(i); c.answerer = i; c.offerTo = []; c.judgedBy = null; c.offerUntil = 0; c.answerOk = null;
+    c.victim = c.answerer; c.stealers.push(i); c.answerer = i; c.offerTo = []; c.judgedBy = null; c.offerUntil = 0; c.answerOk = null;
     G.players[i].stats.steals++;
     G.phase = 'answer';
     Sfx.play('land');
     refresh();
+  }
+  // Beklaute/r sagt: „Meine Antwort war doch richtig“ -> Klau zählt als daneben, eigene Antwort als richtig
+  function objection() {
+    const c = G.cur, v = c.victim, thief = c.answerer, pv = G.players[v], pt = G.players[thief];
+    if (c.orig || c.singAlong != null) { c.orig = false; musicHold(); }
+    c.singAlong = null;
+    pt.joker = false; pt.stats.wrong++;
+    pv.stats.wrong = Math.max(0, pv.stats.wrong - 1); pv.stats.right++;
+    if (c.stealers.includes(v)) { pv.stats.stealOk++; pv.joker = true; }
+    if (c.lost && c.lost.p === v) { pv.cards.push(c.lost.sid); pv.stats.lost = Math.max(0, (pv.stats.lost || 0) - 1); c.lost = null; }
+    c.answerer = v; c.victim = null; c.objected = thief; c.answerOk = true; c.sel = null;
+    Sfx.play('good'); G.phase = 'place'; Sfx.startBg(); refresh();
   }
   function sortedCards(i) {
     return G.players[i].cards.map(song).filter(Boolean).sort((a, b) => a.y - b.y);
@@ -512,8 +530,9 @@
     }
     if (c.giveup || c.answerer === null) return 'Keiner wusste es';
     const thief = c.stealers.length && c.stealers[c.stealers.length - 1] === c.answerer;
-    if (c.placeOk) return `${thief ? 'Geklaut! ' : ''}${nm(c.answerer)} ordnet richtig ein und bekommt die Karte` + lostText(nm);
-    if (c.placeOk === false) return `${nm(c.answerer)} hat falsch eingeordnet – Karte weg` + lostText(nm);
+    const obj = c.objected != null ? `Klau daneben – ${nm(c.objected)} verliert den Klau-Joker · ` : '';
+    if (c.placeOk) return `${obj}${thief ? 'Geklaut! ' : ''}${nm(c.answerer)} ordnet richtig ein und bekommt die Karte` + lostText(nm);
+    if (c.placeOk === false) return `${obj}${nm(c.answerer)} hat falsch eingeordnet – Karte weg` + lostText(nm);
     if (thief) return `Klau daneben – ${nm(c.answerer)} verliert den Klau-Joker` + lostText(nm);
     return `${nm(c.answerer)} lag leider falsch` + lostText(nm);
   }
@@ -860,7 +879,7 @@
       }
     } catch (e) {}
     if (G.phase === 'listen' || G.phase === 'spin') {
-      G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0 });
+      G.phase = 'listen'; Object.assign(G.cur, { buzzer: null, answerer: null, cat: null, stealers: [], victim: null, peeked: [], offerTo: [], declined: [], judgedBy: null, offerUntil: 0 });
       refresh(); startMusic();
     } else if (G.phase === 'lobby') { refresh(); Sfx.startBg(); }
     else refresh();

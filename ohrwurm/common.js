@@ -11,8 +11,8 @@ window.MQ = (() => {
   const COLORS = ['#ff3d8b', '#22d3ee', '#fbbf24', '#a3e635', '#a78bfa', '#fb923c', '#60a5fa', '#e5e7eb'];
   const MAX_PLAYERS = 8;
 
-  const songs = (window.SONGS || []).map(([t, a, y, k, lang]) => ({
-    id: (t + '|' + a).toLowerCase(), t, a, y, k, de: lang === 'de',
+  const songs = (window.SONGS || []).map(([t, a, y, k, lang, only]) => ({
+    id: (t + '|' + a).toLowerCase(), t, a, y, k, de: lang === 'de', fam: only !== 'p',
   }));
   const byId = new Map(songs.map((s) => [s.id, s]));
 
@@ -54,11 +54,17 @@ window.MQ = (() => {
     { id: 'party', icon: '🎉', name: 'Party', desc: 'Alle tippen gleichzeitig das Jahr. Wer am nächsten liegt, bekommt die Karte. Ideal für große Runden.' },
     { id: 'duel', icon: '⚔️', name: 'Team-Duell', desc: 'Zwei Teams, ein Zeitstrahl pro Team. Jedes Handy kann für sein Team buzzern.' },
   ];
+  // Zwei Songauswahlen: Pärchen = alles (mit Rap/Deutschrap), Familie = Pop, Hits und Klassiker
+  const LISTS = [
+    { id: 'paar', name: 'Pärchen · mit Rap' },
+    { id: 'familie', name: 'Familie · Pop & Klassiker' },
+  ];
   function settingRows(st) {
     const rows = [
       { key: 'target', label: 'Karten zum Sieg', opts: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']], on: [String(st.target)] },
       { key: 'start', label: 'Song startet', opts: [['rand', 'Mitte (Refrain)'], ['30', 'ab 0:30'], ['0', 'Anfang']], on: [st.start] },
-      { key: 'lang', label: 'Songs', opts: [['all', 'alle'], ['de', 'deutsch'], ['int', 'international']], on: [st.lang] },
+      { key: 'list', label: 'Songauswahl', opts: LISTS.map((l) => [l.id, l.name]), on: [st.list] },
+      { key: 'lang', label: 'Sprache', opts: [['all', 'alle'], ['de', 'deutsch'], ['int', 'international']], on: [st.lang] },
       { key: 'decade', label: 'Jahrzehnte', multi: true, opts: DECADES.map((d) => [String(d), d === 1960 ? '50/60er' : String(d).slice(2) + 'er']), on: (st.decades || []).map(String) },
     ];
     if (st.mode === 'party') rows.push({ key: 'partyTime', label: 'Zeit zum Tippen', opts: [['20', '20 s'], ['30', '30 s'], ['45', '45 s']], on: [String(st.partyTime)] });
@@ -181,5 +187,5 @@ window.MQ = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { peerOpts, PREFIX, CATS, COLORS, MAX_PLAYERS, DECADES, decadeOf, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
+  return { peerOpts, PREFIX, LISTS, CATS, COLORS, MAX_PLAYERS, DECADES, decadeOf, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
 })();

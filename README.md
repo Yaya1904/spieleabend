@@ -5,6 +5,10 @@ Kleine Spiele-Plattform für den Fernseher: Das iPad zeigt das Spielfeld (per Ai
 ## Ohrwurm – das Musik-Duell
 Song läuft → buzzern → ein Licht wählt die Kategorie (Titel, Interpret, Solo oder Band, Weitersingen) → die anderen bewerten per Handy → bei richtiger Antwort den Song auf dem eigenen Zeitstrahl einordnen. Wer zuerst die eingestellte Kartenzahl hat, gewinnt.
 
+Zwei Songauswahlen im Menü: **Pärchen** (alles, mit Rap und Deutschrap) und **Familie** (Pop, große Hits und Klassiker, nur die bekanntesten Rap-Songs).
+
+Klau-Joker: Wer bewertet, kann zu zweit bei jeder Kategorie direkt „Falsch – ich klaue!“ drücken, solange die Lösung noch nicht angesehen wurde. War die beklaute Antwort doch richtig, tippt die beklaute Person „Meine Antwort war doch richtig“: Dann zählt ihre Antwort und der Klau-Joker ist weg.
+
 ### Einrichtung (einmalig)
 Die Spotify-App „Spieleabend“ ist schon angelegt, ihre Client-ID steht im Code. In der Lobby auf dem iPad einmal **Mit Spotify verbinden** tippen und erlauben.
 
@@ -18,7 +22,7 @@ Die Spotify-App „Spieleabend“ ist schon angelegt, ihre Client-ID steht im Co
 Im Code stehen keine Passwörter oder Schlüssel. Der Spotify-Login läuft per PKCE direkt zwischen iPad und Spotify; der Zugang wird nur im Browser des iPads gespeichert. Handys verbinden sich direkt (WebRTC) mit dem iPad, die Spielerdaten liegen nur im iPad-Browser.
 
 ### Technik
-Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch).
+Reines HTML/JS ohne Build. Verbindung: PeerJS (WebRTC), Musik: Spotify Web API (Connect). Songliste: `ohrwurm/songs.js` (Titel, Interpret, Originaljahr, Solo/Band, deutsch, "p" = nur Pärchen-Auswahl).
 
 ## Pi mal Daumen – das Quiz-Poker
 Zu jeder Frage tippt jeder heimlich eine Zahl ins Handy. Dann wird gepokert: vier Setzrunden (schieben, mitgehen, erhöhen, aussteigen, All-in), vor jeder neuen Runde deckt der Fernseher einen Hinweis auf. Wer am Ende am nächsten an der Lösung liegt, gewinnt den Pott; ein exakter Treffer bringt Bonus von der Bank. Wer den Grundeinsatz nicht mehr zahlen kann, bekommt 500 € Kredit, der am Ende abgezogen wird. Der Grundeinsatz steigt im Lauf des Abends; jede 6. Frage ist eine **High-Roller-Frage** (doppelt), die letzte die **Finalfrage** (dreifach). Wer All-in mit weniger Geld geht, spielt nur um den Hauptpott – der Rest wird als **Nebentopf** unter den anderen ausgespielt. **Geheimtipp:** 3× pro Spiel, nur in Setzrunde 1–2, kostet den dreifachen Grundeinsatz (geht in den Pott) und zeigt nur dem Käufer einen Bereich, in dem die Lösung liegt.
