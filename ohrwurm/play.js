@@ -177,6 +177,7 @@
             ${!thief && me.count > 1 ? '<p class="muted small">⚠️ Falsch = deine neueste Karte ist weg</p>' : ''}</div>`;
         } else {
           const j = s.judge;
+          const quickSteal = !isMe && j.canSteal && !j.peeked && s.players.length === 2;
           const sol = j.peeked
             ? `<div class="solution glass"><div class="muted small">Lösung</div><div class="sol">${esc(j.answer)}</div></div>`
             : `<button class="btn secondary wide" data-a="peek">👁 Lösung zeigen${j.canSteal ? ' <small>(dann kein Klauen)</small>' : ''}</button>`;
@@ -187,9 +188,11 @@
             ${cat.id === 'sing' && !j.singAlong ? `<button class="btn secondary" data-a="orig">${j.orig ? '⏸ Original stoppen' : '▶ Original zum Vergleich'}${j.peeked || !j.canSteal ? '' : ' <small>(dann kein Klauen)</small>'}</button>` : ''}
             <p>${isMe ? 'Lagst du richtig?' : 'Hat ' + nm(s.answerer) + ' das richtig gemacht?'}</p>
             <div class="judge"><button class="btn bad" data-a="no">✗ Falsch</button><button class="btn good" data-a="ok">✓ Richtig</button></div>
+            ${quickSteal ? '<button class="btn wide steal-now" data-a="judgesteal">🃏 Falsch – ich klaue!<small>Du weißt es besser? Dann antworte direkt selbst</small></button>' : ''}
+            ${j.victim ? '<button class="btn small secondary" data-a="mine">↩ Meine Antwort war doch richtig</button>' : ''}
             ${j.canSteal && !j.peeked ? (s.players.length > 2
               ? '<p class="muted small">Tipp: Lass jemand anderen bewerten – wer die Lösung nicht sieht und nicht bewertet, darf bei „Falsch“ mit 🃏 klauen.</p>'
-              : '<p class="muted small">Tipp: Bei „Falsch“ darfst du danach mit deinem 🃏 klauen.</p>') : ''}</div>`;
+              : '<p class="muted small">Tipp: Wenn du sicher bist, dass es falsch ist, schau die Lösung nicht an – sonst ist Klauen weg.</p>') : ''}</div>`;
         }
         break;
       }
@@ -275,6 +278,8 @@
       case 'buzz': send({ t: 'buzz' }); document.querySelector('.buzzer')?.classList.add('pressed'); break;
       case 'ok': send({ t: 'judge', ok: true }); break;
       case 'no': send({ t: 'judge', ok: false }); break;
+      case 'judgesteal': send({ t: 'judgesteal' }); break;
+      case 'mine': send({ t: 'mine' }); break;
       case 'place': if (S.sel !== null && S.sel !== undefined) send({ t: 'place', g: S.sel }); break;
       case 'guess': send({ t: 'guess', y: guessY }); break;
       case 'skip': case 'end': menuOpen = false; confirmEnd = false; send({ t: a }); break;
