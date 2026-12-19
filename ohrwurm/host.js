@@ -14,7 +14,9 @@
     const old = !st || !st.sv || st.sv < 2;
     st = { ...defaultSettings(), ...st };
     if (old) st.start = 'rand';
-    st.sv = 3;
+    // Neu ab sv 4: Jahrzehnt „50/60er“ – bei gespeicherten Einstellungen mit 70ern automatisch dazunehmen
+    if ((st.sv || 0) < 4 && Array.isArray(st.decades) && st.decades.includes(1970) && !st.decades.includes(1960)) st.decades = [1960, ...st.decades];
+    st.sv = 4;
     st.decades = (st.decades || []).filter((d) => DECADES.includes(d)); if (!st.decades.length) st.decades = DECADES.slice();
     st.cats = (st.cats || []).filter((c) => CAT_IDS.includes(c)); if (!st.cats.length) st.cats = CAT_IDS.slice();
     if (!MODES.includes(st.mode)) st.mode = 'classic';
@@ -23,7 +25,7 @@
     st.steal = st.steal !== false; st.sing = st.sing !== false;
     return st;
   }
-  const defaultSettings = () => ({ sv: 3, mode: 'classic', target: 10, start: 'rand', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, demo: false });
+  const defaultSettings = () => ({ sv: 4, mode: 'classic', target: 10, start: 'rand', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, demo: false });
   const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, lost: 0, fastest: null, sj: 0, guesses: 0, exact: 0, near: 0, diff: 0 });
   // Team-Duell: zwei feste Teams
   const DUEL = [{ name: 'Team Pink', color: COLORS[0] }, { name: 'Team Türkis', color: COLORS[1] }];
@@ -262,7 +264,7 @@
   function pool() {
     const st = G.settings;
     const T = window.MQ_TRACKS || {}, baked = Object.keys(T).length > 0 && !isDemo();
-    return MQ.songs.filter((s) => (!baked || T[s.id]) && st.decades.includes(Math.floor(s.y / 10) * 10) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
+    return MQ.songs.filter((s) => (!baked || T[s.id]) && st.decades.includes(MQ.decadeOf(s.y)) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
   }
   // Gespielte Songs merken (über alle Partien hinweg), damit sich nichts wiederholt,
   // bis die aktuelle Auswahl einmal komplett durch ist.

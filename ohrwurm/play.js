@@ -144,7 +144,7 @@
           <div class="year-row"><button class="btn secondary yr-btn" data-y="-1">−</button>
             <input type="range" id="yearRange" min="${g.min}" max="${g.max}" value="${guessY}">
             <button class="btn secondary yr-btn" data-y="1">＋</button></div>
-          <div class="chips decs">${MQ.DECADES.map((d) => `<button class="chip" data-dec="${d}">${String(d).slice(2)}er</button>`).join('')}</div>
+          <div class="chips decs">${MQ.DECADES.map((d) => `<button class="chip" data-dec="${d}">${d === 1960 ? "60er" : String(d).slice(2) + "er"}</button>`).join('')}</div>
           <button class="btn wide" data-a="guess" ${ready ? '' : 'disabled'}>Tipp abgeben</button>
           ${clock}<p class="muted small gcount">${done}/${s.players.length} haben getippt</p></div>`;
         break;
