@@ -522,16 +522,38 @@
     // Bodenplatten, offene Tür, Zielflagge
     drawFloorFx(c) {
       const ts = this.ts, G = this.game, t = this.time;
+      // Erst Wiese/Beet (auch plattgewalzt), dann die Platten obendrauf – sonst bleiben gefundene Platten unsichtbar
+      if (G.cover && G.cover.size) this.drawCovers(c, G);
+      const solved = G.puzzles && G.puzzles.some((q) => q.kind === 'plates' && q.solved);
       for (const i of G.plates || []) {
+        const cv = G.cover && G.cover.get(i);
+        if (cv && !cv.gone) continue; // noch versteckt
         const x = i % W, y = (i / W) | 0, on = G.tanks.some((k) => k.alive && k.team === 'p' && Math.floor(k.x) === x && Math.floor(k.y) === y);
-        const solved = G.puzzles && G.puzzles.some((q) => q.kind === 'plates' && q.solved);
+        const cx = (x + 0.5) * ts, cy = (y + 0.5) * ts;
+        if (!solved) { // warmer Schimmer um die Platte, damit man sie nach dem Finden sofort sieht
+          const pulse = 0.55 + 0.25 * Math.sin(t * 2.6 + i);
+          const glow = c.createRadialGradient(cx, cy, ts * 0.2, cx, cy, ts * 0.95);
+          glow.addColorStop(0, 'rgba(255,214,77,' + (0.8 * pulse).toFixed(3) + ')'); glow.addColorStop(1, 'rgba(255,214,77,0)');
+          c.fillStyle = glow; c.fillRect(cx - ts, cy - ts, ts * 2, ts * 2);
+          this.frameLight(x + 0.5, y + 0.5, 1.5 + 0.2 * Math.sin(t * 2.6 + i), '#ffd34d', 0.85, 1.3); // in dunklen Räumen leuchtet die Platte selbst
+        }
         c.fillStyle = '#3a3d46'; rrect(c, x * ts + ts * 0.06, y * ts + ts * 0.06, ts * 0.88, ts * 0.88, ts * 0.12); c.fill();
         const g = c.createRadialGradient((x + 0.5) * ts, (y + 0.5) * ts, ts * 0.05, (x + 0.5) * ts, (y + 0.5) * ts, ts * 0.45);
-        const col = solved ? '#7ee0a0' : on ? '#ffd34d' : '#8a93a6'; g.addColorStop(0, shade(col, 0.4)); g.addColorStop(1, shade(col, -0.3));
+        const col = solved ? '#7ee0a0' : on ? '#fff07a' : '#e6b632'; // gelb, damit „die gelben Platten“ auch gelb sind
+        g.addColorStop(0, shade(col, 0.4)); g.addColorStop(1, shade(col, -0.3));
         c.fillStyle = g; rrect(c, x * ts + ts * 0.14, y * ts + ts * (on ? 0.17 : 0.12), ts * 0.72, ts * 0.72, ts * 0.1); c.fill();
         if (!on && !solved) { c.globalAlpha = 0.4 + 0.3 * Math.sin(t * 3); c.strokeStyle = '#ffd34d'; c.lineWidth = ts * 0.04; rrect(c, x * ts + ts * 0.1, y * ts + ts * 0.1, ts * 0.8, ts * 0.8, ts * 0.12); c.stroke(); c.globalAlpha = 1; }
+        if (!solved) { // Lichtstreifen, der schräg über die Platte wandert
+          const k = ((t * 0.45 + i * 0.37) % 1.6) - 0.3;
+          if (k > -0.2 && k < 1.2) {
+            c.save(); rrect(c, x * ts + ts * 0.14, y * ts + ts * 0.12, ts * 0.72, ts * 0.77, ts * 0.1); c.clip();
+            const sx = x * ts + k * ts, sh = c.createLinearGradient(sx - ts * 0.25, 0, sx + ts * 0.25, 0);
+            sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,240,.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+            c.fillStyle = sh; c.beginPath(); c.moveTo(sx - ts * 0.25, y * ts); c.lineTo(sx + ts * 0.05, y * ts); c.lineTo(sx + ts * 0.25 - ts * 0.3, (y + 1) * ts); c.lineTo(sx - ts * 0.55, (y + 1) * ts); c.closePath(); c.fill();
+            c.restore();
+          }
+        }
       }
-      if (G.cover && G.cover.size) this.drawCovers(c, G);
       if (G.doorsOpen) for (const i of G.doors) { // offene Tür: Durchgang mit leuchtenden Pfeilen nach außen
         const x = i % W, y = (i / W) | 0, dx = x === 0 ? -1 : x === W - 1 ? 1 : 0, dy = y === 0 ? -1 : y === H - 1 ? 1 : 0;
         const g = c.createLinearGradient((x + 0.5 - dx * 0.5) * ts, (y + 0.5 - dy * 0.5) * ts, (x + 0.5 + dx * 0.5) * ts, (y + 0.5 + dy * 0.5) * ts);
