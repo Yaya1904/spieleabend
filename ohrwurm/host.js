@@ -24,12 +24,14 @@
     if (![5, 10, 15, 20].includes(st.target)) st.target = 10;
     st.steal = st.steal !== false; st.sing = st.sing !== false;
     if (!MQ.LISTS.some((l) => l.id === st.list)) st.list = 'paar';
+    if (![2, 3].includes(st.teams)) st.teams = 2;
     return st;
   }
-  const defaultSettings = () => ({ sv: 4, mode: 'classic', target: 10, start: 'rand', list: 'paar', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, demo: false });
+  const defaultSettings = () => ({ sv: 4, mode: 'classic', target: 10, start: 'rand', list: 'paar', lang: 'all', decades: DECADES.slice(), cats: CAT_IDS.slice(), steal: true, sing: true, partyTime: 30, teams: 2, demo: false });
   const freshStats = () => ({ buzz: 0, right: 0, wrong: 0, placeOk: 0, placeBad: 0, steals: 0, stealOk: 0, lost: 0, fastest: null, sj: 0, guesses: 0, exact: 0, near: 0, diff: 0 });
-  // Team-Duell: zwei feste Teams
-  const DUEL = [{ name: 'Team Pink', color: COLORS[0] }, { name: 'Team Türkis', color: COLORS[1] }];
+  // Team-Duell: zwei oder drei feste Teams
+  const DUEL = [{ name: 'Team Pink', color: COLORS[0] }, { name: 'Team Türkis', color: COLORS[1] }, { name: 'Team Gelb', color: COLORS[2] }];
+  const nTeams = () => (G.settings.teams === 3 ? 3 : 2);
   const mode = () => G.settings.mode;
   let G = null;
   G = newGame();
@@ -112,8 +114,8 @@
   const people = () => G.players.flatMap((p) => members(p).filter(Boolean).map((pid) => ({ pid, name: memberName(p, pid) })));
   function regroup(list) {
     if (mode() === 'duel') {
-      G.players = DUEL.map((t) => newPlayer(t.name, t.color));
-      list.forEach((x, k) => addMember(G.players[k % 2], x.pid, x.name));
+      G.players = DUEL.slice(0, nTeams()).map((t) => newPlayer(t.name, t.color));
+      list.forEach((x, k) => addMember(G.players[k % G.players.length], x.pid, x.name));
     } else {
       G.players = [];
       list.forEach((x) => {
@@ -133,7 +135,8 @@
         if (mode() === 'duel') {
           if (!G.players.length) regroup([]);
           if (i < 0) {
-            const k = members(G.players[0]).filter(Boolean).length <= members(G.players[1]).filter(Boolean).length ? 0 : 1;
+            const size = (p) => members(p).filter(Boolean).length;
+            const k = G.players.reduce((b, p, j) => (size(p) < size(G.players[b]) ? j : b), 0); // ins kleinste Team
             addMember(G.players[k], m.pid, nm); Sfx.play('join');
           } else G.players[i].names = { ...(G.players[i].names || {}), [m.pid]: nm };
         } else {
@@ -173,7 +176,7 @@
       case 'start': if (G.phase === 'lobby') startGame(); return;
       case 'set': if (G.phase === 'lobby') setSetting(m.key, m.val); return;
       case 'leave': if (G.phase === 'lobby') { removeMember(me, pid); online.delete(pid); refresh(); } return;
-      case 'team': if (G.phase === 'lobby' && mode() === 'duel') { const nm = memberName(G.players[me], pid); removeMember(me, pid); addMember(G.players[1 - me], pid, nm); refresh(); } return;
+      case 'team': if (G.phase === 'lobby' && mode() === 'duel') { const nm = memberName(G.players[me], pid); removeMember(me, pid); addMember(G.players[(me + 1) % G.players.length], pid, nm); refresh(); } return;
       case 'singjoker': if (G.phase === 'answer' && me === c.answerer && c.cat === 'sing' && G.settings.sing && G.players[me].sj && !c.singAlong) singAlong(me); return;
       case 'guess': if (G.phase === 'guess') guess(me, m.y | 0); return;
       case 'buzz': return buzz(me, pid);
@@ -209,6 +212,10 @@
     }
     else if (key === 'steal' || key === 'sing') st[key] = val === true || val === 'on';
     else if (key === 'partyTime' && PARTY_TIMES.includes(+val)) st.partyTime = +val;
+    else if (key === 'teams' && [2, 3].includes(+val)) {
+      if (st.teams === +val) return;
+      const list = people(); st.teams = +val; if (mode() === 'duel') regroup(list);
+    }
     else if (key === 'mode' && MODES.includes(val)) {
       if (st.mode === val) return;
       const list = people(); st.mode = val; regroup(list);
@@ -270,7 +277,7 @@
   function pool() {
     const st = G.settings;
     const T = window.MQ_TRACKS || {}, baked = Object.keys(T).length > 0 && !isDemo();
-    return MQ.songs.filter((s) => (!baked || T[s.id]) && (st.list !== 'familie' || s.fam) && st.decades.includes(MQ.decadeOf(s.y)) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
+    return MQ.songs.filter((s) => (!baked || T[s.id]) && MQ.inList(s, st.list) && st.decades.includes(MQ.decadeOf(s.y)) && (st.lang === 'all' || (st.lang === 'de' ? s.de : !s.de)));
   }
   // Gespielte Songs merken (über alle Partien hinweg), damit sich nichts wiederholt,
   // bis die aktuelle Auswahl einmal komplett durch ist.
@@ -295,7 +302,7 @@
   }
   function startGame() {
     if (!G.players.length) return;
-    if (mode() === 'duel' && G.players.some((p) => !members(p).filter(Boolean).length)) return banner('Team-Duell: Beide Teams brauchen mindestens ein Handy.');
+    if (mode() === 'duel' && G.players.some((p) => !members(p).filter(Boolean).length)) return banner('Team-Duell: Jedes Team braucht mindestens ein Handy.');
     if (pool().length < G.players.length * 2 + 5) return banner('Zu wenige Songs für diese Auswahl – bitte mehr Jahrzehnte wählen.');
     G.players.forEach((p) => { p.cards = []; });
     G.deck = freshDeck();
@@ -630,6 +637,7 @@
     const pl = $('lobbyPlayers');
     pl.classList.toggle('many', !duel && ps.length > 4);
     pl.classList.toggle('duel', duel);
+    pl.classList.toggle('three', duel && ps.length === 3);
     if (duel) {
       pl.innerHTML = ps.map((p) => `<div class="team-col" style="--c:${p.color}"><div class="team-name">${esc(p.name)}</div>
         ${members(p).filter(Boolean).map((x) => `<div class="lp pop"><span class="dot ${online.has(x) ? 'on' : 'off'}"></span><b>${esc(memberName(p, x))}</b></div>`).join('') || '<p class="muted small">Noch niemand</p>'}</div>`).join('');
@@ -646,9 +654,9 @@
     document.querySelectorAll('#lobby [data-set]').forEach((b) => b.onclick = () => { Sfx.init(); setSetting(b.dataset.set, b.dataset.v); });
     { const p2 = pool(); $('songCount').textContent = p2.length + ' Songs in der Auswahl · ' + p2.filter((x) => !played.has(x.id)).length + ' noch nicht gehört'; }
     $('chkDemo').checked = !!st.demo;
-    const ready = duel ? ps.length === 2 && ps.every((p) => members(p).filter(Boolean).length) : ps.length > 0;
+    const ready = duel ? ps.length === nTeams() && ps.every((p) => members(p).filter(Boolean).length) : ps.length > 0;
     $('btnStart').disabled = !ready;
-    $('btnStart').textContent = ready ? 'Spiel starten (oder auf dem Handy)' : (duel ? 'Warte auf Spieler in beiden Teams …' : 'Warte auf Spieler …');
+    $('btnStart').textContent = ready ? 'Spiel starten (oder auf dem Handy)' : (duel ? 'Warte auf Spieler in allen Teams …' : 'Warte auf Spieler …');
     renderSpotify();
   }
   function seg(id, val) { $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === val)); }
@@ -861,7 +869,7 @@
     else if (saved && saved.v === 1) { G.players = (saved.players || []).map((p) => ({ ...p, cards: [], joker: true, stats: freshStats() })); }
     G.settings = fixSettings(G.settings);
     G.players.forEach((p) => { p.members = members(p).filter(Boolean); p.names = p.names || Object.fromEntries(p.members.map((x) => [x, p.name])); if (p.sj === undefined) p.sj = true; if (!p.stats) p.stats = freshStats(); });
-    if (G.phase === 'lobby' && mode() === 'duel' && G.players.length !== 2) regroup(people());
+    if (G.phase === 'lobby' && mode() === 'duel' && G.players.length !== nTeams()) regroup(people());
     if (G.cur) Object.assign(G.cur, { offerTo: G.cur.offerTo || (G.cur.offer != null ? [G.cur.offer] : []), declined: G.cur.declined || [], judgedBy: G.cur.judgedBy ?? G.cur.offer ?? null, offerUntil: 0 });
     if (G.cur && G.cur.cat === 'kind') G.cur.cat = 'both'; // alte Kategorie aus gespeicherten Spielen
     if (G.phase !== 'lobby') $('btnEnter').textContent = 'Spiel fortsetzen';

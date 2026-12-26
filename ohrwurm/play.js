@@ -107,7 +107,7 @@
           <div class="teams">${s.players.map((p) => `<div class="team-box" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.who.map((w) => `<span>${esc(w)}</span>`).join('') || '<span class="muted">noch leer</span>'}</div>`).join('')}</div>`
           : `${me.team > 1 ? `<p class="muted small">Ihr seid ein Team mit ${me.team} Handys – jedes Handy kann buzzern.</p>` : ''}
           <div class="list ${s.players.length > 4 ? 'many' : ''}">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}${p.team > 1 ? ` <small class="muted">${p.team} 📱</small>` : ''}</div>`).join('')}</div>`;
-        const ready = duel ? s.players.length === 2 && s.players.every((p) => p.team > 0) : s.players.length > 0;
+        const ready = duel ? s.players.length === (st.teams === 3 ? 3 : 2) && s.players.every((p) => p.team > 0) : s.players.length > 0;
         h = `<div class="center lobby-ph"><h2>Hi ${duel ? esc(name) : nm(s.me)}!</h2>
           <div class="sec-title">Spielmodus</div>
           <div class="modes-ph">${MQ.modesHtml(s.mode)}</div>
@@ -117,7 +117,7 @@
             <div class="muted small">${s.pool} Songs${s.fresh != null ? ' (' + s.fresh + ' noch nicht gehört)' : ''} · ${s.demo ? 'ohne Musik (Spotify am iPad nicht verbunden)' : 'Musik über Spotify'}</div>
           </div>
           <div class="sticky-pad"></div>
-          <button class="btn wide sticky" data-a="start" ${ready ? '' : 'disabled'}>${ready ? 'Spiel starten' : 'Beide Teams brauchen ein Handy'}</button></div>`;
+          <button class="btn wide sticky" data-a="start" ${ready ? '' : 'disabled'}>${ready ? 'Spiel starten' : 'Jedes Team braucht ein Handy'}</button></div>`;
         break;
       }
       case 'guess': {

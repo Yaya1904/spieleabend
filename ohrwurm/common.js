@@ -11,9 +11,12 @@ window.MQ = (() => {
   const COLORS = ['#ff3d8b', '#22d3ee', '#fbbf24', '#a3e635', '#a78bfa', '#fb923c', '#60a5fa', '#e5e7eb'];
   const MAX_PLAYERS = 8;
 
-  const songs = (window.SONGS || []).map(([t, a, y, k, lang, only]) => ({
-    id: (t + '|' + a).toLowerCase(), t, a, y, k, de: lang === 'de', fam: only !== 'p',
-  }));
+  // only: "" = Pärchen + Familie, "p" = nur Pärchen, "s" = nur STEBOPS. Die STEBOPS-Auswahl steht in stebops.js.
+  const STEBOPS = new Set(window.MQ_STEBOPS || []);
+  const songs = (window.SONGS || []).map(([t, a, y, k, lang, only]) => {
+    const id = (t + '|' + a).toLowerCase();
+    return { id, t, a, y, k, de: lang === 'de', pl: lang === 'pl', fam: !only, paar: only !== 's', steb: STEBOPS.has(id) };
+  });
   const byId = new Map(songs.map((s) => [s.id, s]));
 
   function randomCode() {
@@ -52,13 +55,16 @@ window.MQ = (() => {
   const MODES = [
     { id: 'classic', icon: '🎯', name: 'Klassisch', desc: 'Buzzern, Kategorie per Licht, Song auf den eigenen Zeitstrahl. Mit Klau- und Mitsing-Joker.' },
     { id: 'party', icon: '🎉', name: 'Party', desc: 'Alle tippen gleichzeitig das Jahr. Wer am nächsten liegt, bekommt die Karte. Ideal für große Runden.' },
-    { id: 'duel', icon: '⚔️', name: 'Team-Duell', desc: 'Zwei Teams, ein Zeitstrahl pro Team. Jedes Handy kann für sein Team buzzern.' },
+    { id: 'duel', icon: '⚔️', name: 'Team-Duell', desc: 'Zwei oder drei Teams, ein Zeitstrahl pro Team. Jedes Handy kann für sein Team buzzern.' },
   ];
-  // Zwei Songauswahlen: Pärchen = alles (mit Rap/Deutschrap), Familie = Pop, Hits und Klassiker
+  // Songauswahlen: Pärchen = alles (mit Rap/Deutschrap), Familie = Pop, Hits und Klassiker,
+  // STEBOPS = sehr bekannte Lieder für eine gemischte Runde (Rock, Punk, US-Rap, Pop, polnische Klassiker)
   const LISTS = [
     { id: 'paar', name: 'Pärchen · mit Rap' },
     { id: 'familie', name: 'Familie · Pop & Klassiker' },
+    { id: 'stebops', name: 'STEBOPS' },
   ];
+  const inList = (s, list) => (list === 'stebops' ? s.steb : list === 'familie' ? s.fam : s.paar);
   function settingRows(st) {
     const rows = [
       { key: 'target', label: 'Karten zum Sieg', opts: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20']], on: [String(st.target)] },
@@ -67,6 +73,7 @@ window.MQ = (() => {
       { key: 'lang', label: 'Sprache', opts: [['all', 'alle'], ['de', 'deutsch'], ['int', 'international']], on: [st.lang] },
       { key: 'decade', label: 'Jahrzehnte', multi: true, opts: DECADES.map((d) => [String(d), d === 1960 ? '50/60er' : String(d).slice(2) + 'er']), on: (st.decades || []).map(String) },
     ];
+    if (st.mode === 'duel') rows.splice(1, 0, { key: 'teams', label: 'Teams', opts: [['2', '2 Teams'], ['3', '3 Teams']], on: [String(st.teams || 2)] });
     if (st.mode === 'party') rows.push({ key: 'partyTime', label: 'Zeit zum Tippen', opts: [['20', '20 s'], ['30', '30 s'], ['45', '45 s']], on: [String(st.partyTime)] });
     else {
       rows.push({ key: 'cat', label: 'Kategorien', multi: true, opts: CATS.map((c) => [c.id, c.icon + ' ' + c.name]), on: st.cats || [] });
@@ -187,5 +194,5 @@ window.MQ = (() => {
     return h ? { host: h, port: +(localStorage.getItem('mq_peer_port') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 };
   }
 
-  return { peerOpts, PREFIX, LISTS, CATS, COLORS, MAX_PLAYERS, DECADES, decadeOf, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
+  return { peerOpts, PREFIX, LISTS, inList, CATS, COLORS, MAX_PLAYERS, DECADES, decadeOf, MODES, settingRows, settingsHtml, modesHtml, songs, byId, randomCode, uid, shuffle, esc, catAnswer, kindText, keepAwake, Sfx };
 })();
