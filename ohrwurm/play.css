@@ -108,6 +108,8 @@ h2 { margin: .2em 0; }
 .settings .seg button { padding: 6px 10px; font-size: .85em; }
 .my-team { width: 100%; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-color: var(--c); }
 .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.teams.three { grid-template-columns: 1fr 1fr 1fr; }
+.teams.three .team-box { min-width: 0; overflow-wrap: anywhere; }
 .team-box { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 14px; text-align: left; background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); font-size: .9em; }
 .team-box b { color: var(--c); }
 .sticky-pad { height: 10px; }
