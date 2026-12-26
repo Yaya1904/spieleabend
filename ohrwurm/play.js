@@ -104,7 +104,7 @@
         const st = s.settings, duel = s.mode === 'duel';
         const teamBox = duel ? `<div class="glass my-team" style="--c:${me.color}"><div>Du spielst für <b style="color:${me.color}">${esc(me.name)}</b></div>
             <button class="btn small secondary" data-a="team">⇄ Team wechseln</button></div>
-          <div class="teams">${s.players.map((p) => `<div class="team-box" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.who.map((w) => `<span>${esc(w)}</span>`).join('') || '<span class="muted">noch leer</span>'}</div>`).join('')}</div>`
+          <div class="teams ${s.players.length === 3 ? 'three' : ''}">${s.players.map((p) => `<div class="team-box" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.who.map((w) => `<span>${esc(w)}</span>`).join('') || '<span class="muted">noch leer</span>'}</div>`).join('')}</div>`
           : `${me.team > 1 ? `<p class="muted small">Ihr seid ein Team mit ${me.team} Handys – jedes Handy kann buzzern.</p>` : ''}
           <div class="list ${s.players.length > 4 ? 'many' : ''}">${s.players.map((p) => `<div class="lp" style="--c:${p.color}">${esc(p.name)}${p.team > 1 ? ` <small class="muted">${p.team} 📱</small>` : ''}</div>`).join('')}</div>`;
         const ready = duel ? s.players.length === (st.teams === 3 ? 3 : 2) && s.players.every((p) => p.team > 0) : s.players.length > 0;
