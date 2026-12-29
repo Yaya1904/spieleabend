@@ -180,6 +180,9 @@ h2 { font-family: var(--serif); font-size: 1.5em; font-weight: 600; color: var(-
 .band-tl .mo { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(245,200,107,.15); }
 .band-tl .mo.odd { background: rgba(255,255,255,.03); }
 .band-tl .mo span { position: absolute; left: 0; right: 0; bottom: -1.3em; text-align: center; font-size: .7em; color: #7d79a8; }
+.band-tl .bd-t { position: absolute; bottom: 130%; transform: translateX(-.6em); white-space: nowrap; font-size: .72em; color: #e9e6ff; background: rgba(11,15,46,.85); border: 1px solid rgba(245,200,107,.35); padding: .15em .6em; border-radius: .5em; }
+.band-tl .bd-t.l { transform: translateX(calc(-100% + .6em)); }
+.sc-p small { font-size: .62em; opacity: .75; }
 .band-tl .bd { position: absolute; top: 50%; width: .7em; height: .7em; border-radius: 50%; transform: translate(-50%, -50%); background: var(--cc, var(--gold)); box-shadow: 0 0 .6em var(--cc, var(--gold)); }
 
 /* Ende */

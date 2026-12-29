@@ -6,22 +6,29 @@
   const THEMEN = window.RB_THEMEN;
   const EVENTS = window.RB_EVENTS.map((e, k) => ({ ...e, id: e.d + '#' + k, n: doy(e.d) }));
   const themaOf = (id) => THEMEN.find((t) => t.id === id) || { name: 'Unser Jahr', icon: '💞' };
-  const LENGTHS = { kurz: 12, mittel: 20, lang: 30 };
-  const MAXP = 6, OWN_MAX = 5, OWN_RANGE = 7, JOKERS = 2;
+  const LENGTHS = { kurz: 10, mittel: 15, lang: 20 };
+  const PER = { kurz: 1, mittel: 2, lang: 3 }; // Einzelfragen je Person
+  const MAXP = 6, OWN_MAX = 8, OWN_RANGE = 7, JOKERS = 2;
   const TYPES = {
     date: { name: 'Wann war das?', icon: '📅', how: 'Tippt das Datum ins Handy. Wer am nächsten dran ist, holt die Punkte.' },
-    own: { name: 'Unser Jahr', icon: '💞', how: 'Ein Moment von euch! Wer ihn auf 7 Tage genau trifft, punktet – sonst punktet, wer ihn eingetragen hat.' },
+    own: { name: 'Einzelfrage', icon: '💞', how: 'Eine Frage von euch! Wer sie auf 7 Tage genau trifft, punktet – sonst punktet, wer sie gestellt hat.' },
     first: { name: 'Was war zuerst?', icon: '⚡', how: 'Zwei Ereignisse – tippt das, das früher im Jahr war.' },
     order: { name: 'Bringt sie in Reihenfolge', icon: '🔢', how: 'Vier Ereignisse – tippt sie in der richtigen Reihenfolge an.' },
   };
+  // Wertung „Tage zählen“: jeder Tag daneben wird addiert, am Ende gewinnt, wer die wenigsten Tage gesammelt hat
+  const HOW_TAGE = {
+    date: 'Tippt das Datum ins Handy. Jeder Tag daneben wird euch angerechnet.',
+    own: 'Eine Frage von euch! Nur wer sie nicht gestellt hat, rät – und nur diese Tage zählen.',
+  };
 
   // ---------- Zustand ----------
-  const defaultSettings = () => ({ len: 'mittel', timer: 0, own: true, cats: Object.fromEntries(THEMEN.map((t) => [t.id, true])) });
+  const defaultSettings = () => ({ mode: 'tage', len: 'kurz', timer: 0, own: true, cats: Object.fromEntries(THEMEN.map((t) => [t.id, true])) });
   const freshStats = () => ({ exact: 0, errSum: 0, errN: 0, wins: 0, jokers: 0, cat: {} });
   function loadSettings() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem('rb_settings') || 'null'); } catch (e) {}
     const d = defaultSettings();
+    if (s && !s.mode) s.len = 'kurz'; // ältere Einstellungen: neue Wertung startet mit 10 Runden
     return s ? { ...d, ...s, cats: { ...d.cats, ...(s.cats || {}) } } : d;
   }
   function newGame(keepPlayers) {
@@ -40,6 +47,7 @@
   try { OWN = JSON.parse(localStorage.getItem('rb_own') || '{}') || {}; } catch (e) {}
   const ownKey = (p) => String(p.name || '').trim().toLowerCase();
   const ownOf = (p) => OWN[ownKey(p)] || [];
+  const ownId = (p, o) => 'own:' + ownKey(p) + ':' + o.d + ':' + o.t;
   function saveOwn() { try { localStorage.setItem('rb_own', JSON.stringify(OWN)); } catch (e) {} }
 
   const online = new Map(); // pid -> {conn, seen}
@@ -49,6 +57,8 @@
   const N = () => G.players.length;
   const nm = (i) => `<b style="color:${P(i).color}">${esc(P(i).name)}</b>`;
   const isOff = (i) => !online.has(P(i).pid);
+  const TAGE = () => G.settings.mode !== 'punkte';
+  const unit = (n) => TAGE() ? (n === 1 ? 'Tag' : 'Tage') : (n === 1 ? 'Punkt' : 'Punkte');
 
   let bannerT = null;
   function banner(msg, kind = 'err', ms = 6000) {
@@ -95,28 +105,32 @@
     const n = LENGTHS[G.settings.len] || 20, plan = [];
     const step = Math.ceil(n / 4);
     const specials = ['first', 'order'];
-    for (let i = 0; i < n; i++) plan.push({ type: (i % 4 === 3 && i < n - 1) ? specials[Math.floor(i / 4) % 2] : 'date', val: i === n - 1 ? 5 : 1 + Math.floor(i / step) });
-    // eigene Momente gleichmäßig verteilen (nur wenn jemand anderes raten kann)
+    for (let i = 0; i < n; i++) {
+      if (TAGE()) plan.push({ type: 'date', val: 1 }); // nur Datumsrunden, denn nur die ergeben Tage
+      else plan.push({ type: (i % 4 === 3 && i < n - 1) ? specials[Math.floor(i / 4) % 2] : 'date', val: i === n - 1 ? 5 : 1 + Math.floor(i / step) });
+    }
+    // Einzelfragen: jede Person stellt gleich viele (10 Runden: je 1, 15: je 2, 20: je 3), gleichmäßig verteilt.
+    // Gestellt werden sie live: Wer fragt, trägt im Spiel das Datum ein (Text freiwillig), die anderen raten.
     if (G.settings.own && N() >= 2) {
-      const mine = shuffle(G.players.flatMap((p, i) => ownOf(p).map((o) => ({ ...o, by: i }))));
-      const max = Math.min(mine.length, Math.floor(n / 3));
-      const slots = plan.map((x, i) => i).filter((i) => plan[i].type === 'date' && i > 0 && i < n - 1);
-      for (let k = 0; k < max && slots.length; k++) {
-        const at = slots[Math.min(slots.length - 1, Math.round((k + 0.5) * slots.length / max))];
-        slots.splice(slots.indexOf(at), 1);
-        plan[at].type = 'own'; plan[at].own = mine[k];
-      }
+      const per = PER[G.settings.len] || 1, mine = [];
+      let prev = -1;
+      for (let j = 0; j < per; j++) { const ord = shuffle(G.players.map((p, i) => i)); if (ord[0] === prev) ord.push(ord.shift()); ord.forEach((i) => mine.push(i)); prev = ord[ord.length - 1]; }
+      const slots = plan.map((x, i) => i).filter((i) => plan[i].type === 'date' && i > 0 && (TAGE() || i < n - 1));
+      const m = Math.min(mine.length, slots.length);
+      for (let k = 0; k < m; k++) { const at = slots[Math.min(slots.length - 1, Math.floor((k + 0.5) * slots.length / m))]; plan[at].type = 'own'; plan[at].by = mine[k]; }
     }
     return plan;
   }
   function makeRound() {
     const pl = G.plan[G.ri], r = { type: pl.type, val: pl.val, final: G.ri === G.plan.length - 1, picks: {}, locked: {}, joker: {}, out: {}, deadline: null, res: null, at: Date.now() };
     if (pl.type === 'date') r.ev = takeDate();
-    else if (pl.type === 'own') r.ev = { id: 'own', t: pl.own.t, n: doy(pl.own.d), c: 'own', by: pl.own.by, f: `Eingetragen von ${P(pl.own.by) ? P(pl.own.by).name : '?'}.` };
+    else if (pl.type === 'own' && P(pl.by)) r.ev = { id: 'own', t: '', n: null, c: 'own', by: pl.by, f: '' };
+    else if (pl.type === 'own') { r.type = 'date'; r.ev = takeDate(); }
     else if (pl.type === 'first') r.evs = takeFirst();
     else r.evs = takeOrder();
     return r;
   }
+  const evCard = (r) => r.type === 'own' ? { c: 'own', t: r.ev.t || `Einzelfrage von ${P(r.ev.by) ? P(r.ev.by).name : '?'}` } : r.ev;
   // Wer muss in dieser Runde tippen?
   const guessers = (r = G.r) => G.players.map((p, i) => i).filter((i) => !(r.type === 'own' && r.ev.by === i) && !r.out[i]);
 
@@ -159,7 +173,12 @@
         if (G.players.length >= MAXP) return send(conn, { t: 'reject', msg: `Es spielen schon ${MAXP} Leute mit.` });
         const used = G.players.map((p) => p.color);
         G.players.push({ pid: m.pid, name: String(m.name || 'Spieler').trim().slice(0, 16) || 'Spieler', color: COLORS.find((c) => !used.includes(c)) || COLORS[0], score: 0, jokers: JOKERS, stats: freshStats() });
-        if (G.phase !== 'lobby') G.note = `👋 ${G.players[G.players.length - 1].name} spielt ab jetzt mit.`;
+        if (G.phase !== 'lobby') {
+          const np = G.players[G.players.length - 1];
+          // Wer später dazukommt, startet bei „Tage zählen“ mit dem höchsten Stand (sonst wäre er im Vorteil)
+          if (TAGE()) np.score = Math.max(0, ...G.players.slice(0, -1).map((p) => p.score));
+          G.note = `👋 ${np.name} spielt ab jetzt mit.`;
+        }
         Sfx.play('join');
       } else if (m.name && G.phase === 'lobby') G.players[i].name = String(m.name).trim().slice(0, 16) || G.players[i].name;
       online.set(m.pid, { conn, seen: Date.now() });
@@ -174,7 +193,7 @@
     const r = G.r;
     switch (m.t) {
       case 'ping': return;
-      case 'set': if (G.phase === 'lobby' && ['len', 'timer', 'own'].includes(m.key)) { G.settings[m.key] = m.val; refresh(); } return;
+      case 'set': if (G.phase === 'lobby' && ['mode', 'len', 'timer', 'own'].includes(m.key)) { G.settings[m.key] = m.val; refresh(); } return;
       case 'cat': if (G.phase === 'lobby') { G.settings.cats[m.id] = !!m.on; if (!THEMEN.some((t) => G.settings.cats[t.id])) G.settings.cats[m.id] = true; refresh(); } return;
       case 'ownAdd': {
         const t = String(m.text || '').trim().slice(0, 90), d = String(m.d || '');
@@ -186,6 +205,14 @@
       case 'ownDel': { const list = OWN[ownKey(P(me))]; if (list && list[m.i]) { list.splice(m.i, 1); saveOwn(); refresh(false); } return; }
       case 'start': if (G.phase === 'lobby') startGame(); return;
       case 'leave': if (G.phase === 'lobby') { G.players.splice(me, 1); online.delete(pid); refresh(); } return;
+      case 'ask': {
+        if (G.phase !== 'round' || !r || r.type !== 'own' || r.ev.by !== me) return;
+        const d = Math.round(+m.d); if (!(d >= 0 && d < DAYS)) return;
+        r.ev.n = d; r.ev.t = String(m.text || '').trim().slice(0, 90); r.asked = true;
+        if (G.settings.timer && !r.deadline) r.deadline = Date.now() + G.settings.timer * 1000;
+        Sfx.play('lock'); return checkAll();
+      }
+      case 'unask': if (G.phase === 'round' && r && r.type === 'own' && r.ev.by === me) { r.asked = false; refresh(); } return;
       case 'lock': if (G.phase === 'round' && r && guessers().includes(me)) lockIn(me, m.v); return;
       case 'unlock': if (G.phase === 'round' && r && r.locked[me]) { r.locked[me] = false; refresh(); } return;
       case 'joker': if (G.phase === 'round' && r && (r.type === 'date' || r.type === 'own') && guessers().includes(me) && !r.joker[me] && P(me).jokers > 0) useJoker(me); return;
@@ -216,7 +243,7 @@
     else if (r.type === 'first') { v = +v; if (v !== 0 && v !== 1) return; }
     else { if (!Array.isArray(v) || v.length !== 4 || new Set(v).size !== 4 || v.some((x) => !(x >= 0 && x < 4))) return; v = v.map(Number); }
     r.picks[i] = v; r.locked[i] = true;
-    if (G.settings.timer && !r.deadline) r.deadline = Date.now() + G.settings.timer * 1000;
+    if (G.settings.timer && !r.deadline && !(r.type === 'own' && !r.asked)) r.deadline = Date.now() + G.settings.timer * 1000;
     Sfx.play('lock');
     checkAll();
   }
@@ -227,6 +254,7 @@
   }
   function checkAll() {
     const r = G.r, g = guessers();
+    if (r.type === 'own' && !r.asked) return refresh(); // erst wenn das richtige Datum eingetragen ist
     if (g.length && g.every((i) => r.locked[i])) return reveal();
     if (!g.length) return reveal();
     refresh();
@@ -237,7 +265,11 @@
     const r = G.r;
     let ch = false;
     G.players.forEach((p, i) => { if (!r.locked[i] && !r.out[i] && isOff(i) && Date.now() - (offSince[p.pid] || 0) > 60000) { r.out[i] = true; ch = true; } });
-    if (r.deadline && Date.now() > r.deadline) {
+    if (r.type === 'own' && !r.asked && isOff(r.ev.by) && Date.now() - (offSince[P(r.ev.by).pid] || 0) > 60000) {
+      const val = r.val, fin = r.final; r.type = 'date'; G.r = { ...r, type: 'date', ev: takeDate(), picks: {}, locked: {}, joker: {}, deadline: null, val, final: fin };
+      G.note = `📵 ${P(r.ev.by).name} ist weg – statt der Einzelfrage kommt eine normale Karte.`; return refresh();
+    }
+    if (r.deadline && Date.now() > r.deadline && !(r.type === 'own' && !r.asked)) {
       guessers().forEach((i) => { if (!r.locked[i]) { if (r.picks[i] !== undefined) r.locked[i] = true; else r.out[i] = true; } });
       return reveal();
     }
@@ -248,7 +280,22 @@
   function reveal() {
     const r = G.r, g = guessers().filter((i) => r.locked[i]), res = { at: Date.now(), pts: {}, err: {}, winners: [], exact: [], bonus: {} };
     const add = (i, n) => { res.pts[i] = (res.pts[i] || 0) + n; P(i).score += n; };
-    if (r.type === 'date' || r.type === 'own') {
+    if ((r.type === 'date' || r.type === 'own') && TAGE()) {
+      g.forEach((i) => { res.err[i] = Math.abs(r.picks[i] - r.ev.n); });
+      res.exact = g.filter((i) => res.err[i] === 0);
+      const errs = g.map((i) => res.err[i]), min = Math.min(...errs), worst = errs.length ? Math.max(...errs) : 0;
+      res.winners = g.length > 1 ? g.filter((i) => res.err[i] === min) : []; // „am nächsten dran“ nur, wenn mehrere raten
+      res.miss = []; res.avg = null;
+      G.players.forEach((p, i) => {
+        if (r.type === 'own' && r.ev.by === i) return; // wer fragt, rät nicht – jede Person stellt gleich viele Fragen
+        if (res.err[i] !== undefined) return add(i, res.err[i]);
+        res.miss.push(i); add(i, worst); // ohne Tipp zählt der weiteste Tipp der Runde
+      });
+      res.exact.forEach((i) => P(i).stats.exact++);
+      if (r.type === 'date') g.forEach((i) => { const st = P(i).stats, e = res.err[i]; st.errSum += e; st.errN++; const c = st.cat[r.ev.c] || (st.cat[r.ev.c] = [0, 0]); c[0] += e; c[1]++; });
+      G.hist.push({ id: r.ev.id, t: evCard(r).t, c: r.ev.c, n: r.ev.n, own: r.type === 'own', err: { ...res.err } });
+      if (r.type === 'date') markSeen(r.ev.id);
+    } else if (r.type === 'date' || r.type === 'own') {
       g.forEach((i) => { res.err[i] = Math.abs(r.picks[i] - r.ev.n); });
       res.exact = g.filter((i) => res.err[i] === 0);
       if (r.type === 'date') {
@@ -261,7 +308,7 @@
       }
       res.winners.forEach((i) => add(i, r.val));
       res.exact.forEach((i) => { add(i, 1); res.bonus[i] = 1; P(i).stats.exact++; });
-      G.hist.push({ id: r.ev.id, t: r.ev.t, c: r.ev.c, n: r.ev.n, own: r.type === 'own', err: { ...res.err } });
+      G.hist.push({ id: r.ev.id, t: evCard(r).t, c: r.ev.c, n: r.ev.n, own: r.type === 'own', err: { ...res.err } });
       if (r.type === 'date') markSeen(r.ev.id);
     } else if (r.type === 'first') {
       const first = r.evs[0].n <= r.evs[1].n ? 0 : 1; res.first = first;
@@ -297,17 +344,23 @@
     const v = {
       t: 'state', me: i, phase: G.phase, ri: G.ri, total: G.plan.length, now: Date.now(), note: G.note, music: Sfx.bgOn,
       players: G.players.map((p, k) => ({ name: p.name, color: p.color, score: p.score, on: !isOff(k), locked: !!(r && r.locked[k]), out: !!(r && r.out[k]) })),
-      settings: { len: s.len, timer: s.timer, own: s.own, cats: s.cats }, themen: THEMEN,
+      settings: { mode: s.mode, len: s.len, timer: s.timer, own: s.own, cats: s.cats }, themen: THEMEN, tage: TAGE(), per: PER[s.len] || 1,
       myOwn: ownOf(P(i)), ownCounts: G.players.map((p) => ownOf(p).length), jokers: P(i).jokers,
     };
     if (r && (G.phase === 'round' || G.phase === 'reveal')) {
       const q = v.r = { type: r.type, val: r.val, final: r.final, deadline: r.deadline, guess: guessers(r).includes(i), locked: !!r.locked[i], pick: r.picks[i] ?? null, joker: r.joker[i] || null };
-      if (r.type === 'date' || r.type === 'own') { q.card = pubCard(r.ev); if (r.type === 'own') { q.card = { t: r.ev.t, icon: '💞', cat: 'Unser Jahr' }; q.by = r.ev.by; } }
+      if (r.type === 'date' || r.type === 'own') {
+        q.card = pubCard(r.ev);
+        if (r.type === 'own') {
+          q.card = { t: r.ev.t || `Frage von ${P(r.ev.by).name} – hör gut zu!`, icon: '💞', cat: 'Einzelfrage' }; q.by = r.ev.by; q.asked = !!r.asked;
+          if (r.ev.by === i && r.asked) q.ask = { n: r.ev.n, t: r.ev.t };
+        }
+      }
       else q.cards = r.evs.map(pubCard);
       if (G.phase === 'reveal') {
         const res = r.res;
-        q.res = { at: res.at, pts: res.pts[i] || 0, err: res.err[i] ?? null, winners: res.winners, exact: res.exact.includes(i), authorWins: !!res.authorWins, score: res.score ? res.score[i] ?? null : null, first: res.first ?? null, ord: res.ord || null };
-        if (r.ev) { q.res.truth = r.ev.n; q.res.fact = r.ev.f || ''; }
+        q.res = { at: res.at, pts: res.pts[i] || 0, err: res.err[i] ?? null, winners: res.winners, exact: res.exact.includes(i), authorWins: !!res.authorWins, score: res.score ? res.score[i] ?? null : null, first: res.first ?? null, ord: res.ord || null, miss: (res.miss || []).includes(i), avg: res.avg ?? null };
+        if (r.ev) { q.res.truth = r.ev.n; q.res.fact = r.ev.f || ''; if (r.type === 'own') q.res.text = r.ev.t || ''; }
         else q.res.dates = r.evs.map((e) => e.n);
       }
     }
@@ -322,7 +375,7 @@
     const rows = G.players.map((p, i) => {
       const st = p.stats, cats = Object.entries(st.cat).filter(([, v]) => v[1] >= 2).map(([c, v]) => [c, v[0] / v[1]]).sort((a, b) => a[1] - b[1]);
       return { i, name: p.name, color: p.color, score: p.score, exact: st.exact, wins: st.wins, jokers: st.jokers, avg: st.errN ? Math.round(st.errSum / st.errN) : null, best: cats[0] ? themaOf(cats[0][0]).name : null };
-    }).sort((a, b) => b.score - a.score || (a.avg ?? 999) - (b.avg ?? 999));
+    }).sort((a, b) => (TAGE() ? a.score - b.score : b.score - a.score) || (a.avg ?? 999) - (b.avg ?? 999));
     const ev = G.hist.filter((h) => !h.own && h.err && Object.keys(h.err).length).map((h) => ({ t: h.t, n: h.n, avg: Object.values(h.err).reduce((a, b) => a + b, 0) / Object.keys(h.err).length }));
     ev.sort((a, b) => a.avg - b.avg);
     return { rows, best: ev[0] || null, worst: ev.length > 1 ? ev[ev.length - 1] : null };
@@ -341,23 +394,33 @@
   function renderLobby() {
     const ps = G.players;
     $('lobbyCount').textContent = ps.length ? `${ps.length} ${ps.length === 1 ? 'Person' : 'Personen'}` : '';
-    $('lobbySeats').innerHTML = ps.length ? ps.map((p, i) => `<div class="seat-l pop" style="--c:${p.color}"><span class="av">${esc(p.name[0] || '?').toUpperCase()}</span><b>${esc(p.name)}</b>${isOff(i) ? '<small class="off">offline</small>' : ''}${ownOf(p).length ? `<small class="ownc">💞 ${ownOf(p).length} ${ownOf(p).length === 1 ? 'Moment' : 'Momente'}</small>` : ''}</div>`).join('') : '<div class="muted empty">Scannt den Code mit dem Handy, um mitzuspielen.</div>';
+    $('lobbySeats').innerHTML = ps.length ? ps.map((p, i) => `<div class="seat-l pop" style="--c:${p.color}"><span class="av">${esc(p.name[0] || '?').toUpperCase()}</span><b>${esc(p.name)}</b>${isOff(i) ? '<small class="off">offline</small>' : ''}</div>`).join('') : '<div class="muted empty">Scannt den Code mit dem Handy, um mitzuspielen.</div>';
     const s = G.settings, n = LENGTHS[s.len];
+    $('rulesSteps').innerHTML = rulesHtml();
+    $('rulesExtra').classList.toggle('hidden', TAGE());
     const cats = THEMEN.filter((t) => s.cats[t.id]).map((t) => t.icon).join(' ');
-    $('lobbySettings').innerHTML = `<span class="pill">🎯 ${n} Runden · ca. ${Math.round(n * 2.2)} Min.</span><span class="pill">${cats}</span><span class="pill">⏱ ${s.timer ? s.timer + ' s' : 'ohne Zeitdruck'}</span><span class="pill">💞 ${s.own ? 'eigene Momente an' : 'eigene Momente aus'}</span>`;
+    $('lobbySettings').innerHTML = `<span class="pill">${TAGE() ? '📏 Tage zählen' : '🏅 Punkte'}</span><span class="pill">🎯 ${n} Runden · ca. ${Math.round(n * (TAGE() ? 2 : 2.2))} Min.</span><span class="pill">${cats}</span><span class="pill">⏱ ${s.timer ? s.timer + ' s' : 'ohne Zeitdruck'}</span><span class="pill">💞 ${s.own && N() >= 2 ? `je ${PER[s.len]} Einzelfrage${PER[s.len] === 1 ? '' : 'n'}` : 'ohne Einzelfragen'}</span>`;
+  }
+  function rulesHtml() {
+    const st = (ic, b, p) => `<li><span class="st-ic">${ic}</span><div><b>${b}</b><p>${p}</p></div></li>`;
+    const a = st('📰', `Ein Ereignis aus ${RB.YEAR}`, 'Der Fernseher zeigt, was passiert ist – aber nicht, wann.') + st('📅', 'Datum tippen', 'Jeder legt heimlich am Handy den Tag fest: erst den Monat, dann den Tag.');
+    if (TAGE()) return a + st('📍', 'Auf dem Zeitstrahl', 'Alle Tipps landen auf dem Jahr. Wie viele Tage ihr danebenliegt, wird euch angerechnet.') + st('📏', 'Wenigste Tage gewinnt', 'Die Tage werden über alle Runden addiert. Wer am Ende am wenigsten daneben lag, erinnert sich am besten.');
+    return a + st('📍', 'Auf dem Zeitstrahl', 'Alle Tipps landen auf dem Jahr. Wer am nächsten dran ist, holt die Punkte. Genau getroffen: Bonuspunkt.') + st('📈', 'Es wird immer mehr wert', 'Wie bei „Schlag den Star“: Die Runden zählen 1, 2, 3 und 4 Punkte, das Finale 5.');
   }
   function scoresHtml() {
     const r = G.r;
-    return G.players.map((p, i) => `<div class="sc ${r && G.phase === 'round' && r.locked[i] ? 'lk' : ''} ${isOff(i) ? 'off' : ''}" style="--c:${p.color}"><span class="sc-n">${esc(p.name)}</span><b class="sc-p" data-i="${i}">${p.score}</b>${G.phase === 'round' && r ? `<i class="sc-st">${r.type === 'own' && r.ev.by === i ? '💞' : r.out[i] ? '📵' : r.locked[i] ? '✓' : '…'}</i>` : ''}</div>`).join('');
+    return G.players.map((p, i) => `<div class="sc ${r && G.phase === 'round' && r.locked[i] ? 'lk' : ''} ${isOff(i) ? 'off' : ''}" style="--c:${p.color}"><span class="sc-n">${esc(p.name)}</span><b class="sc-p" data-i="${i}">${p.score}${TAGE() ? '<small> T.</small>' : ''}</b>${G.phase === 'round' && r ? `<i class="sc-st">${r.type === 'own' && r.ev.by === i ? '💞' : r.out[i] ? '📵' : r.locked[i] ? '✓' : '…'}</i>` : ''}</div>`).join('');
   }
   function months(withLabels = true) {
     let h = '';
     for (let m = 0; m < 12; m++) { const a = RB.monthStart(m), b = m < 11 ? RB.monthStart(m + 1) : DAYS; h += `<div class="mo ${m % 2 ? 'odd' : ''}" style="left:${(a / DAYS * 100).toFixed(3)}%;width:${((b - a) / DAYS * 100).toFixed(3)}%">${withLabels ? `<span>${MON3[m]}</span>` : ''}</div>`; }
     return h;
   }
-  // Jahresband unten: alle aufgelösten Ereignisse als Punkte
+  // Jahresband unten: nur das zuletzt aufgelöste Ereignis bleibt stehen (alle zu zeigen, wäre zu leicht)
   function bandHtml() {
-    return `<div class="band-l">Euer ${RB.YEAR}</div><div class="band-tl">${months(true)}${G.hist.map((h) => `<i class="bd c-${h.c}" style="left:${pos(h.n)}" title="${esc(h.t)}"></i>`).join('')}</div>`;
+    const h = G.phase === 'round' ? G.hist[G.hist.length - 1] : null;
+    const mk = h ? `<i class="bd c-${h.c}" style="left:${pos(h.n)}"></i><span class="bd-t ${h.n > DAYS * 0.6 ? 'l' : ''}" style="left:${pos(h.n)}">${esc(h.t.length > 48 ? h.t.slice(0, 46) + ' …' : h.t)} · ${fmtShort(h.n)}</span>` : '';
+    return `<div class="band-l">Euer ${RB.YEAR}</div><div class="band-tl">${months(true)}${mk}</div>`;
   }
   function renderGame() {
     const r = G.r;
@@ -366,9 +429,9 @@
     $('note').textContent = G.note || '';
     if (G.phase === 'end') { $('rinfo').innerHTML = '<b>Endstand</b>'; return stage('end', endHtml); }
     const T = TYPES[r.type];
-    $('rinfo').innerHTML = `<span class="ri-n">Runde ${G.ri + 1} von ${G.plan.length}</span><span class="ri-t">${T.icon} ${T.name}</span><span class="ri-v ${r.final ? 'fin' : ''}">${r.final ? '🏆 Finale · ' : ''}${r.val} ${r.val === 1 ? 'Punkt' : 'Punkte'}</span>`;
+    $('rinfo').innerHTML = `<span class="ri-n">Runde ${G.ri + 1} von ${G.plan.length}</span><span class="ri-t">${T.icon} ${T.name}</span>${TAGE() ? (r.final ? '<span class="ri-v fin">🏆 Letzte Runde</span>' : '') : `<span class="ri-v ${r.final ? 'fin' : ''}">${r.final ? '🏆 Finale · ' : ''}${r.val} ${r.val === 1 ? 'Punkt' : 'Punkte'}</span>`}`;
     if (G.phase === 'round') {
-      stage('round' + G.ri + r.type + (r.ev ? r.ev.id : r.evs.map((e) => e.id).join()), roundHtml, true);
+      stage('round' + G.ri + r.type + (r.ev ? r.ev.id + (r.type === 'own' ? (r.asked ? '|a|' : '|') + r.ev.t : '') : r.evs.map((e) => e.id).join()), roundHtml, true);
       $('timer').innerHTML = r.deadline ? `<span class="tm">⏱ ${Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000))} s</span>` : '';
       const st = $('lockState'); if (st) st.innerHTML = lockStateHtml();
     } else if (G.phase === 'reveal') {
@@ -388,26 +451,27 @@
   function lockStateHtml() {
     const r = G.r, g = guessers();
     const waiting = g.filter((i) => !r.locked[i]);
+    if (r.type === 'own' && !r.asked) return `<span class="muted">${nm(r.ev.by)} trägt das richtige Datum ein …</span>${waiting.length ? `<span class="muted"> · Noch kein Tipp: ${waiting.map(nm).join(', ')}</span>` : ''}`;
     if (!waiting.length) return '';
     return `<span class="muted">Noch nicht festgelegt: ${waiting.map(nm).join(', ')}</span>`;
   }
   function cardHtml(e, k, big) {
-    const th = e.c === 'own' ? { icon: '💞', name: 'Unser Jahr' } : themaOf(e.c);
+    const th = e.c === 'own' ? { icon: '💞', name: 'Einzelfrage' } : themaOf(e.c);
     return `<div class="ev ${big ? 'big' : ''} c-${e.c}" style="--d:${k * 120}ms">${k !== undefined && !big ? `<span class="ev-l">${'ABCD'[k]}</span>` : ''}<div class="ev-cat">${th.icon} ${esc(th.name)}</div><div class="ev-t">${esc(e.t)}</div></div>`;
   }
   function roundHtml() {
     const r = G.r, T = TYPES[r.type];
     let h = '';
     if (r.type === 'date' || r.type === 'own') {
-      h = `<div class="cardwrap">${cardHtml(r.ev, 0, true)}</div>`;
-      if (r.type === 'own') h += `<div class="ownby">Ein Moment von ${nm(r.ev.by)} – die anderen raten.</div>`;
+      h = `<div class="cardwrap">${r.type === 'own' ? cardHtml({ c: 'own', t: r.ev.t || `${P(r.ev.by).name} stellt eine Frage – laut vorlesen!` }, 0, true) : cardHtml(r.ev, 0, true)}</div>`;
+      if (r.type === 'own') h += `<div class="ownby">Einzelfrage von ${nm(r.ev.by)} – ${G.players.length === 2 ? `nur ${nm(G.players.findIndex((p, i) => i !== r.ev.by))} rät.` : 'die anderen raten.'}</div>`;
       h += `<div class="tl big">${months(true)}</div>`;
     } else if (r.type === 'first') {
       h = `<div class="duo">${cardHtml(r.evs[0], 0)}<div class="vs">oder</div>${cardHtml(r.evs[1], 1)}</div>`;
     } else {
       h = `<div class="quad">${r.evs.map((e, k) => cardHtml(e, k)).join('')}</div>`;
     }
-    return `<div class="how">${T.how}</div>${h}<div id="lockState" class="lockstate">${lockStateHtml()}</div>`;
+    return `<div class="how">${TAGE() && HOW_TAGE[r.type] ? HOW_TAGE[r.type] : T.how}</div>${h}<div id="lockState" class="lockstate">${lockStateHtml()}</div>`;
   }
   // Stecknadeln der Spieler auf dem Zeitstrahl, bei Gedränge in mehreren Reihen
   function pinsHtml(list) {
@@ -424,11 +488,25 @@
       if (!res.winners.length) return '<div class="win none">Diesmal gibt es keine Punkte.</div>';
       return `<div class="win">${res.winners.map((i) => `<span style="--c:${P(i).color}">${esc(P(i).name)} <b>+${res.pts[i]}</b></span>`).join('')}${res.authorWins ? '<small>Zu weit weg – der Punkt geht an den, der es eingetragen hat!</small>' : ''}${res.exact.length ? `<small>${r.type === 'order' ? 'Perfekte Reihenfolge' : 'Volltreffer'} – ein Bonuspunkt!</small>` : ''}</div>`;
     };
+    if ((r.type === 'date' || r.type === 'own') && TAGE()) {
+      const t = r.ev.n, pins = g.map((i) => ({ i, n: r.picks[i] })).sort((a, b) => a.n - b.n);
+      const lines = g.map((i) => { const a = Math.min(r.picks[i], t), b = Math.max(r.picks[i], t); return `<div class="gap" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)});--c:${P(i).color}"></div>`; }).join('');
+      const row = (i, a, b) => `<div class="er ${res.winners.includes(i) ? 'w' : ''}" style="--c:${P(i).color}"><b>${esc(P(i).name)}</b><span>${a}</span><em>${b}</em></div>`;
+      const errs = G.players.map((p, i) => {
+        if (res.err[i] !== undefined) return row(i, fmtDay(r.picks[i]), res.err[i] === 0 ? 'Volltreffer · +0 Tage' : `+${res.pts[i]} ${unit(res.pts[i])}`);
+        if (r.type === 'own' && r.ev.by === i) return row(i, '💞 hat gefragt', 'zählt nicht');
+        return row(i, 'kein Tipp', `+${res.pts[i] || 0} ${unit(res.pts[i] || 0)}`);
+      }).join('');
+      const best = res.winners.length && g.length > 1 ? `<div class="win">${res.winners.map((i) => `<span style="--c:${P(i).color}">🏅 ${esc(P(i).name)}</span>`).join('')}<small>${res.exact.length ? 'Volltreffer – kein einziger Tag daneben!' : res.winners.length > 1 ? 'Gleich nah dran!' : 'Am nächsten dran!'}</small>${res.miss.length ? '<small>Ohne Tipp zählt der weiteste Tipp der Runde.</small>' : ''}</div>` : res.exact.length ? '<div class="win"><small>Volltreffer – kein einziger Tag daneben!</small></div>' : '';
+      return `<div class="cardwrap small">${cardHtml(evCard(r), 0, true)}</div>
+        <div class="tl big rev">${months(true)}${pinsHtml(pins)}<div class="gaps">${lines}</div><div class="truth" style="left:${pos(t)}"><i></i><span>${fmtDay(t)}</span></div></div>
+        <div class="after"><div class="errs">${errs}</div>${best}${r.ev.f ? `<div class="fact">💡 ${esc(r.ev.f)}</div>` : ''}<div class="nextp">Weiter geht's am Handy ▶</div></div>`;
+    }
     if (r.type === 'date' || r.type === 'own') {
       const t = r.ev.n, pins = g.map((i) => ({ i, n: r.picks[i] })).sort((a, b) => a.n - b.n);
       const lines = g.map((i) => { const a = Math.min(r.picks[i], t), b = Math.max(r.picks[i], t); return `<div class="gap" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)});--c:${P(i).color}"></div>`; }).join('');
       const errs = g.map((i) => `<div class="er ${res.winners.includes(i) ? 'w' : ''}" style="--c:${P(i).color}"><b>${esc(P(i).name)}</b><span>${fmtDay(r.picks[i])}</span><em>${daysTxt(res.err[i])}</em></div>`).join('');
-      return `<div class="cardwrap small">${cardHtml(r.ev, 0, true)}</div>
+      return `<div class="cardwrap small">${cardHtml(evCard(r), 0, true)}</div>
         <div class="tl big rev">${months(true)}${pinsHtml(pins)}<div class="gaps">${lines}</div><div class="truth" style="left:${pos(t)}"><i></i><span>${fmtDay(t)}</span></div></div>
         <div class="after"><div class="errs">${errs}</div>${ptsLine()}${r.ev.f ? `<div class="fact">💡 ${esc(r.ev.f)}</div>` : ''}<div class="nextp">Weiter geht's am Handy ▶</div></div>`;
     }
@@ -465,6 +543,12 @@
   function celebrate() {
     const r = G.r, res = r.res;
     if (res.exact.length) Sfx.play('bull'); else if (res.winners.length) Sfx.play('win'); else Sfx.play('bad');
+    if (TAGE()) {
+      G.players.forEach((p, i) => { if (!res.pts[i]) return; const b = document.querySelector(`.sc-p[data-i="${i}"]`); if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } });
+      if (res.exact.length) FX.show(7, res.exact.map((i) => P(i).color));
+      else if (res.winners.length && G.players.length > 1) FX.show(2, res.winners.map((i) => P(i).color));
+      return;
+    }
     if (res.winners.length) {
       res.winners.forEach((i) => { const b = document.querySelector(`.sc-p[data-i="${i}"]`); if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } });
       FX.show(res.exact.length ? 7 : 3, res.winners.map((i) => P(i).color));
@@ -473,8 +557,8 @@
   function endHtml() {
     const s = summary(), top = s.rows[0];
     const tie = s.rows.length > 1 && s.rows[1].score === top.score;
-    const podium = s.rows.map((x, k) => `<div class="pod" style="--c:${x.color};--d:${300 + k * 200}ms"><span class="pl">${k + 1}.</span><b>${esc(x.name)}</b><span class="ps">${x.score} Punkte</span>
-      <ul><li>🎯 ${x.exact} ${x.exact === 1 ? 'Volltreffer' : 'Volltreffer'}</li><li>🏅 ${x.wins} Runden gewonnen</li>${x.avg !== null ? `<li>📏 im Schnitt ${x.avg} Tage daneben</li>` : ''}${x.best ? `<li>⭐ stark bei ${esc(x.best)}</li>` : ''}</ul></div>`).join('');
+    const podium = s.rows.map((x, k) => `<div class="pod" style="--c:${x.color};--d:${300 + k * 200}ms"><span class="pl">${k + 1}.</span><b>${esc(x.name)}</b><span class="ps">${TAGE() ? `${x.score} ${unit(x.score)} daneben` : `${x.score} Punkte`}</span>
+      <ul><li>🎯 ${x.exact} ${x.exact === 1 ? 'Volltreffer' : 'Volltreffer'}</li><li>🏅 ${x.wins} ${x.wins === 1 ? 'Runde' : 'Runden'} ${TAGE() ? 'am nächsten dran' : 'gewonnen'}</li>${x.avg !== null ? `<li>📏 im Schnitt ${x.avg} Tage daneben</li>` : ''}${x.best ? `<li>⭐ stark bei ${esc(x.best)}</li>` : ''}</ul></div>`).join('');
     const ev = [s.best ? `<div class="hl"><small>Am besten erinnert</small><b>${esc(s.best.t)}</b><span>${fmtDay(s.best.n)} · im Schnitt ${Math.round(s.best.avg)} Tage daneben</span></div>` : '', s.worst ? `<div class="hl"><small>Am meisten vergessen</small><b>${esc(s.worst.t)}</b><span>${fmtDay(s.worst.n)} · im Schnitt ${Math.round(s.worst.avg)} Tage daneben</span></div>` : ''].join('');
     return `<div class="endw"><div class="champ">${tie ? 'Unentschieden!' : `🏆 ${esc(top.name)} erinnert sich am besten an ${RB.YEAR}!`}</div><div class="pods">${podium}</div><div class="hls">${ev}</div><div class="nextp">Am Handy: nochmal spielen oder zurück zur Lobby</div><div class="newyear">Frohes neues Jahr! 🎆</div></div>`;
   }
