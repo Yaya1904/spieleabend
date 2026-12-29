@@ -10,6 +10,7 @@
   let L = { key: '' }; // lokale Auswahl zur aktuellen Runde
   let sheet = null; // 'menu' | 'own'
   let O = { m: null, day: null, text: '' }; // neuer eigener Moment
+  let A = { m: null, day: null, text: '', closed: false }; // Einzelfrage: richtiges Datum
 
   $('inpCode').value = code; $('inpName').value = name;
   function banner(msg, ms = 5000) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); setTimeout(() => b.classList.add('hidden'), ms); }
@@ -90,7 +91,12 @@
     if (!S) return;
     const s = S, me = s.players[s.me];
     document.body.style.setProperty('--me', me.color);
-    if (s.r && `${s.ri}|${s.r.type}|${JSON.stringify(s.r.card || s.r.cards)}` !== L.key) L = { key: `${s.ri}|${s.r.type}|${JSON.stringify(s.r.card || s.r.cards)}`, m: null, day: null, first: null, order: [] };
+    const rk = s.r ? `${s.ri}|${s.r.type}|${s.r.type === 'own' ? s.r.by : JSON.stringify(s.r.card || s.r.cards)}` : '';
+    if (s.r && rk !== L.key) { L = { key: rk, m: null, day: null, first: null, order: [] }; A = { m: null, day: null, text: '', closed: false }; }
+    // Einzelfrage: wer fragt, bekommt das Eingabeblatt fürs richtige Datum automatisch
+    const asking = s.phase === 'round' && s.r && s.r.type === 'own' && !s.r.guess && !s.r.asked;
+    if (asking && !sheet && !A.closed) sheet = 'ask';
+    if (!asking && sheet === 'ask') sheet = null;
     const secs = s.r && s.r.deadline ? Math.max(0, Math.ceil((s.r.deadline - hostNow()) / 1000)) : null;
     const showRes = s.phase === 'reveal' && s.r && s.r.res && hostNow() - s.r.res.at > 4500;
     if (s.phase === 'reveal' && !showRes) { clearTimeout(revealT); revealT = setTimeout(render, 500); }
@@ -98,7 +104,7 @@
     if (key === lastKey && !force) return;
     lastKey = key;
     $('btnMenu').classList.toggle('hidden', s.phase === 'lobby');
-    const bar = `<div class="mybar"><span class="me-name" style="color:${me.color}">${esc(me.name)}</span><span class="me-score">${me.score} ${me.score === 1 ? 'Punkt' : 'Punkte'}</span>${s.r ? `<span class="me-r">Runde ${s.ri + 1}/${s.total} · ${s.r.val} P.</span>` : ''}</div>`;
+    const bar = `<div class="mybar"><span class="me-name" style="color:${me.color}">${esc(me.name)}</span><span class="me-score">${s.tage ? `${me.score} ${me.score === 1 ? 'Tag' : 'Tage'} daneben` : `${me.score} ${me.score === 1 ? 'Punkt' : 'Punkte'}`}</span>${s.r ? `<span class="me-r">Runde ${s.ri + 1}/${s.total}${s.tage ? '' : ` · ${s.r.val} P.`}</span>` : ''}</div>`;
     let h = '';
     if (s.phase === 'lobby') h = lobbyHtml();
     else if (s.phase === 'round') h = bar + roundHtml(secs);
@@ -107,11 +113,11 @@
     if (s.note && s.phase !== 'lobby') h += `<div class="pnote">${esc(s.note)}</div>`;
     $('main').innerHTML = h;
     // Das Blatt nur neu bauen, wenn es sich ändert (sonst verliert das Textfeld beim Tippen den Fokus)
-    const sh = sheet === 'menu' ? menuHtml() : sheet === 'own' ? ownHtml() : '';
+    const sh = sheet === 'menu' ? menuHtml() : sheet === 'ask' ? askHtml() : '';
     if (sh !== lastSheet) {
-      const keepTxt = document.getElementById('ownText') ? document.getElementById('ownText').value : O.text;
+      const keepTxt = document.getElementById('askText') ? document.getElementById('askText').value : A.text;
       lastSheet = sh; $('sheet').innerHTML = sh; $('sheet').className = sheet ? 'on' : '';
-      const ot = document.getElementById('ownText'); if (ot) { ot.value = keepTxt; O.text = keepTxt; }
+      const ot = document.getElementById('askText'); if (ot) { ot.value = keepTxt; A.text = keepTxt; }
     }
   }
   setInterval(() => { if (S && S.r && S.r.deadline && S.phase === 'round') render(); }, 1000);
@@ -122,13 +128,13 @@
     const mine = s.myOwn || [];
     return `<div class="lobby">
       <div class="glass panel"><h3>Dabei</h3><div class="who">${s.players.map((p, i) => `<span class="chip" style="--c:${p.color}">${esc(p.name)}${s.ownCounts[i] ? ` · 💞${s.ownCounts[i]}` : ''}${p.on ? '' : ' (offline)'}</span>`).join('')}</div></div>
-      <div class="glass panel"><h3>💞 Unser Jahr</h3><p class="muted small">Tragt eure eigenen Momente aus ${RB.YEAR} ein. Im Spiel müssen die anderen das Datum erraten – auf 7 Tage genau gibt's Punkte, sonst bekommst du sie. Nur du siehst deine Einträge, gespeichert werden sie nur auf dem iPad.</p>
-        <div class="own">${mine.map((o, k) => `<div class="ownit"><span><b>${esc(o.t)}</b><small>${fmtDay(RB.doy(o.d))}</small></span><button class="x" data-a="ownDel" data-v="${k}">✕</button></div>`).join('')}</div>
-        ${mine.length < 5 ? '<button class="btn secondary wide" data-a="ownOpen">＋ Moment eintragen</button>' : '<p class="muted small">Mehr als fünf gehen nicht.</p>'}</div>
+      ${st.own ? `<div class="glass panel"><h3>💞 Einzelfragen</h3><p class="muted small">Bei 10 Runden stellt jeder <b>eine</b> eigene Frage, bei 15 <b>zwei</b>, bei 20 <b>drei</b>. Wenn du dran bist, fragst du laut („Wann war …?“) und trägst am Handy nur das richtige Datum ein – ${s.tage ? 'gezählt werden nur die Tage der anderen' : "wer auf 7 Tage genau trifft, punktet, sonst punktest du"}. Überlegt euch schon mal was!</p></div>` : ''}
       <div class="glass panel"><h3>Einstellungen</h3>
-        <label class="lab">Länge</label>${seg('len', [['kurz', '12 Runden'], ['mittel', '20 Runden'], ['lang', '30 Runden']])}
+        <label class="lab">Wertung</label>${seg('mode', [['tage', '📏 Tage zählen'], ['punkte', '🏅 Punkte']])}
+        <p class="muted small">${st.mode === 'punkte' ? 'Wer am nächsten dran ist, holt die Punkte – die Runden werden immer mehr wert, dazu Runden wie „Was war zuerst?“.' : 'Jeder Tag daneben wird addiert. Wer am Ende die wenigsten Tage hat, gewinnt.'}</p>
+        <label class="lab">Länge</label>${seg('len', [['kurz', '10 Runden'], ['mittel', '15 Runden'], ['lang', '20 Runden']])}
         <label class="lab">Zeit zum Tippen</label>${seg('timer', [[0, 'ohne'], [30, '30 s'], [60, '60 s']])}
-        <label class="lab">Eigene Momente</label>${seg('own', [[true, 'mit'], [false, 'ohne']])}
+        <label class="lab">Einzelfragen</label>${seg('own', [[true, 'mit'], [false, 'ohne']])}
         <label class="lab">Themen</label><div class="cats">${s.themen.map((t) => `<button class="cat ${st.cats[t.id] ? 'on' : ''}" data-a="cat" data-v="${t.id}">${t.icon} ${esc(t.name)}</button>`).join('')}</div>
       </div>
       <button class="btn wide big" data-a="start">Spiel starten</button>
@@ -141,9 +147,13 @@
     const tm = secs !== null ? `<div class="ptimer ${secs <= 5 ? 'hot' : ''}">⏱ noch ${secs} s</div>` : '';
     const waiting = S.players.map((p, i) => i).filter((i) => i !== S.me && !P(i).locked && !P(i).out && !(r.type === 'own' && r.by === i));
     const offWait = waiting.filter((i) => !P(i).on);
-    const waitH = r.locked ? `<div class="wait">${waiting.length ? `Warte auf ${waiting.map(nm).join(', ')} …` : 'Gleich geht\'s los …'}</div>${offWait.map((i) => `<button class="btn secondary wide" data-a="without" data-v="${i}">Ohne ${esc(P(i).name)} auflösen</button>`).join('')}` : '';
+    const askW = r.type === 'own' && !r.asked && r.by !== S.me ? `<div class="wait">${nm(r.by)} trägt noch das richtige Datum ein …</div>` : '';
+    const waitH = r.locked ? `${askW}<div class="wait">${waiting.length ? `Warte auf ${waiting.map(nm).join(', ')} …` : askW ? '' : 'Gleich geht\'s los …'}</div>${offWait.map((i) => `<button class="btn secondary wide" data-a="without" data-v="${i}">Ohne ${esc(P(i).name)} auflösen</button>`).join('')}` : '';
     if (!r.guess) {
-      if (r.type === 'own') return `${cardH(r.card)}<div class="glass panel center"><div class="big-ic">🤫</div><p>Das ist <b>dein</b> Moment! Die anderen raten jetzt das Datum.</p><p class="muted small">Weißt du's noch? Nichts verraten …</p></div>${tm}`;
+      if (r.type === 'own') {
+        if (!r.asked) return `<div class="glass panel center"><div class="big-ic">🎤</div><p><b>Du fragst!</b> Stell deine Frage laut („Wann war …?“) und trag das richtige Datum ein.</p><button class="btn wide big" data-a="askOpen">Richtiges Datum eintragen</button></div>${tm}`;
+        return `<div class="locked glass"><small>Richtiges Datum (nur du siehst es)</small><b>${fmtDay(r.ask.n)}</b>${r.ask.t ? `<p class="muted small">${esc(r.ask.t)}</p>` : ''}</div><div class="wait">${waiting.length ? `Warte auf ${waiting.map(nm).join(', ')} …` : 'Gleich geht\'s los …'}</div><button class="link" data-a="unask">Doch noch ändern</button>${tm}`;
+      }
       return `<div class="glass panel center"><p>Diese Runde setzt du aus.</p></div>`;
     }
     if (r.type === 'date' || r.type === 'own') {
@@ -166,8 +176,13 @@
     if (!showRes) return `<div class="glass panel center"><div class="big-ic">📺</div><p>Schaut auf den Fernseher …</p></div>`;
     let h = '';
     const pts = res.pts ? `<div class="pts">+${res.pts} ${res.pts === 1 ? 'Punkt' : 'Punkte'}</div>` : '<div class="pts none">diesmal keine Punkte</div>';
-    if (r.type === 'date' || r.type === 'own') {
-      h += `<div class="glass panel center"><small class="muted">Richtig war</small><div class="truth">${fmtDay(res.truth)}</div>${r.guess && res.err !== null ? `<p>Du: ${fmtDay(r.pick)} – <b>${daysTxt(res.err)}</b></p>` : ''}${res.authorWins && !r.guess ? '<p>Die anderen lagen zu weit weg – der Punkt geht an dich! 😏</p>' : ''}${pts}</div>`;
+    if ((r.type === 'date' || r.type === 'own') && S.tage) {
+      const best = res.winners.includes(S.me) && S.players.length > 1;
+      const mine = res.exact ? '<div class="pts">🎯 Volltreffer – +0 Tage!</div>' : `<div class="pts ${best ? '' : 'none'}">+${res.pts} ${res.pts === 1 ? 'Tag' : 'Tage'}${best ? ' · am nächsten dran 🏅' : ''}</div>`;
+      h += `<div class="glass panel center"><small class="muted">Richtig war</small><div class="truth">${fmtDay(res.truth)}</div>${r.guess && res.err !== null ? `<p>Du: ${fmtDay(r.pick)} – <b>${daysTxt(res.err)}</b></p>` : ''}${res.text ? `<p class="muted">${esc(res.text)}</p>` : ''}${!r.guess && r.type === 'own' ? '<p>Deine Frage – für dich zählt diese Runde nicht.</p>' : ''}${res.miss ? '<p class="muted">Kein Tipp – es zählt der weiteste Tipp der Runde.</p>' : ''}${!r.guess && r.type === 'own' ? '' : mine}</div>`;
+      if (res.fact) h += `<div class="fact">💡 ${esc(res.fact)}</div>`;
+    } else if (r.type === 'date' || r.type === 'own') {
+      h += `<div class="glass panel center"><small class="muted">Richtig war</small><div class="truth">${fmtDay(res.truth)}</div>${res.text ? `<p class="muted">${esc(res.text)}</p>` : ''}${r.guess && res.err !== null ? `<p>Du: ${fmtDay(r.pick)} – <b>${daysTxt(res.err)}</b></p>` : ''}${res.authorWins && !r.guess ? '<p>Die anderen lagen zu weit weg – der Punkt geht an dich! 😏</p>' : ''}${pts}</div>`;
       if (res.fact) h += `<div class="fact">💡 ${esc(res.fact)}</div>`;
     } else if (r.type === 'first') {
       h += `<div class="glass panel center"><small class="muted">Zuerst war</small><div class="truth sm">${esc(r.cards[res.first].t)}</div><p class="muted">${fmtDay(res.dates[res.first])} – das andere am ${fmtDay(res.dates[1 - res.first])}</p>${r.guess ? `<p>${r.pick === res.first ? '✅ Richtig!' : '❌ Leider falsch'}</p>` : ''}${pts}</div>`;
@@ -179,7 +194,7 @@
 
   function endHtml() {
     const e = S.end;
-    return `<div class="glass panel center"><div class="big-ic">🎆</div><h2>Endstand</h2>${e.rows.map((x, k) => `<div class="erow" style="--c:${x.color}"><span>${k + 1}.</span><b>${esc(x.name)}</b><em>${x.score} P.</em></div>`).join('')}<p class="muted small">Frohes neues Jahr!</p></div>
+    return `<div class="glass panel center"><div class="big-ic">🎆</div><h2>Endstand</h2>${e.rows.map((x, k) => `<div class="erow" style="--c:${x.color}"><span>${k + 1}.</span><b>${esc(x.name)}</b><em>${S.tage ? `${x.score} Tage` : `${x.score} P.`}</em></div>`).join('')}<p class="muted small">Frohes neues Jahr!</p></div>
       <button class="btn wide big" data-a="again">Nochmal spielen</button><button class="btn secondary wide" data-a="lobby">Zur Lobby</button>`;
   }
   function menuHtml() {
@@ -190,6 +205,14 @@
       ${inGame ? '<button class="btn secondary wide" data-a="endnow">🏁 Jetzt abrechnen</button>' : ''}
       <button class="btn secondary wide" data-a="lobby">↩ Zurück zur Lobby</button>
       <button class="link" data-a="close">Schließen</button></div>`;
+  }
+  function askHtml() {
+    return `<div class="sh glass"><h3>🎤 Deine Frage</h3>
+      <p class="muted small">Stell die Frage laut. Hier trägst du nur das <b>richtige Datum</b> ein – die anderen sehen es erst bei der Auflösung.</p>
+      <input id="askText" class="inp" maxlength="90" placeholder="Was war das? (freiwillig, steht dann am Fernseher)" autocomplete="off">
+      ${datePicker(A, 'a')}
+      <button class="btn wide" data-a="askSave" ${A.day === null ? 'disabled' : ''}>${A.day === null ? 'Monat und Tag wählen' : `Festlegen: ${fmtDay(A.day)}`}</button>
+      <button class="link" data-a="close">Später</button></div>`;
   }
   function ownHtml() {
     return `<div class="sh glass"><h3>💞 Moment eintragen</h3>
@@ -208,6 +231,11 @@
       case 'd': L.day = +v; break;
       case 'om': O.m = +v; if (O.day !== null && RB.parts(O.day).m !== O.m) O.day = null; break;
       case 'od': O.day = +v; break;
+      case 'am': A.m = +v; if (A.day !== null && RB.parts(A.day).m !== A.m) A.day = null; break;
+      case 'ad': A.day = +v; break;
+      case 'askOpen': sheet = 'ask'; A.closed = false; break;
+      case 'askSave': { if (A.day === null) return; const el = $('askText'); A.text = el ? el.value.trim() : A.text; send({ t: 'ask', d: A.day, text: A.text }); sheet = null; break; }
+      case 'unask': send({ t: 'unask' }); A.closed = false; break;
       case 'f': L.first = +v; break;
       case 'o': { const k = +v, at = L.order.indexOf(k); if (at >= 0) L.order.splice(at, 1); else if (L.order.length < 4) L.order.push(k); break; }
       case 'oreset': L.order = []; break;
@@ -227,7 +255,7 @@
       case 'ownOpen': sheet = 'own'; O = { m: null, day: null, text: '' }; break;
       case 'ownSave': { const t = ($('ownText').value || '').trim(); if (!t) { banner('Bitte kurz beschreiben, was passiert ist.', 2500); return; } send({ t: 'ownAdd', text: t, d: RB.isoOf(O.day) }); sheet = null; O = { m: null, day: null, text: '' }; break; }
       case 'ownDel': send({ t: 'ownDel', i: +v }); break;
-      case 'close': sheet = null; break;
+      case 'close': if (sheet === 'ask') A.closed = true; sheet = null; break;
       case 'skip': case 'endnow': case 'lobby': case 'again': case 'music': send({ t: a }); sheet = null; break;
     }
     render(true);

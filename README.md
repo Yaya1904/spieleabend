@@ -36,11 +36,13 @@ Fragen: rund 225 Wissensfragen in positiven Themen (Tiere, Welt, Weltall, Mensch
 Technik: `allin/fragen.js` (Fragen mit Hinweisen), `host.js` (TV, Spiellogik), `play.js` (Handy), `common.js` (Helfer, Klang). Das alte YouTube-Quiz **Klickbait** liegt weiter unter `klickbait/host.html`, ist aber nicht mehr in der Spieleauswahl.
 
 ## Rückblick 2026 – wie gut erinnert ihr euch?
-Der Fernseher zeigt ein Ereignis aus 2026, jeder tippt heimlich am Handy das Datum (erst Monat, dann Tag). Alle Tipps landen auf einem Zeitstrahl, dann fällt die goldene Nadel mit dem richtigen Tag. Wer am nächsten dran ist, bekommt die Punkte, ein genauer Treffer bringt einen Bonuspunkt. Wie bei „Schlag den Star“ steigt der Wert: Die Runden zählen nacheinander 1, 2, 3 und 4 Punkte, das Finale 5.
+Der Fernseher zeigt ein Ereignis aus 2026, jeder tippt heimlich am Handy das Datum (erst Monat, dann Tag). Alle Tipps landen auf einem Zeitstrahl, dann fällt die goldene Nadel mit dem richtigen Tag. Unten bleibt nur das zuletzt aufgelöste Ereignis auf dem Jahresband stehen (alle zu zeigen, wäre zu leicht).
 
-Zwischendurch: **Was war zuerst?** (zwei Ereignisse) und **Reihenfolge** (vier Ereignisse sortieren). **Unser Jahr**: In der Lobby trägt jeder am Handy eigene Momente mit Datum ein; im Spiel raten die anderen, auf 7 Tage genau gibt es Punkte, sonst bekommt sie, wer den Moment eingetragen hat. Diese Momente werden nur im Browser des iPads gespeichert, nie online. **Tipp-Joker**: zweimal pro Spiel verrät das Handy heimlich drei Monate, in denen es war.
+**Wertung „Tage zählen“** (Standard): Jeder Tag daneben wird addiert, wer am Ende die wenigsten Tage hat, gewinnt. Ohne Tipp zählt der weiteste Tipp der Runde. Wer später einsteigt, startet mit dem höchsten Stand. **Wertung „Punkte“**: Wer am nächsten dran ist, holt die Punkte (Werte steigen wie bei „Schlag den Star“ 1, 2, 3, 4, Finale 5), dazu Runden **Was war zuerst?** und **Reihenfolge**.
 
-Länge 12/20/30 Runden (ca. 25 bis 60 Minuten), Themen und Zeitdruck (ohne/30 s/60 s) am Handy wählbar. Rund 100 Ereignisse, jedes Datum im Web nachgeprüft (`rueckblick/ereignisse.js`; wer mitspielt, schaut da besser nicht hinein). Für ein neues Jahr reicht eine neue Ereignisliste mit `RB_YEAR`.
+**Einzelfragen**: Bei 10 Runden stellt jede Person 1 eigene Frage, bei 15 je 2, bei 20 je 3, gleichmäßig verteilt. Wer dran ist, fragt laut („Wann war …?“) und trägt im Spiel am Handy das richtige Datum ein (Text freiwillig, steht dann am Fernseher). Geraten wird nur von den anderen; bei „Tage zählen“ zählt die Runde für den Fragenden nicht. Nichts davon wird gespeichert oder geht online. **Tipp-Joker**: zweimal pro Spiel verrät das Handy heimlich drei Monate, in denen es war.
+
+Länge 10/15/20 Runden (ca. 20 bis 40 Minuten), Themen und Zeitdruck (ohne/30 s/60 s) am Handy wählbar. 111 Ereignisse aus 8 Themen, jedes Datum im Web nachgeprüft (`rueckblick/ereignisse.js`; wer mitspielt, schaut da besser nicht hinein). Für ein neues Jahr reicht eine neue Ereignisliste mit `RB_YEAR`.
 
 Technik: `rueckblick/host.js` (TV, Spiellogik, Feuerwerk), `play.js` (Handy mit Kalender), `common.js` (Datum, Klang, Verbindung).
 
