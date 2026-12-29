@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#070a1f">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Spieleabend">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Rückblick 2026 – TV</title>
+<link rel="stylesheet" href="../style.css?v=20261229a">
+<link rel="stylesheet" href="host.css?v=20261229a">
+<script src="../common/arrive.js?v=2"></script>
+</head>
+<body class="tv">
+<div class="sky" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="banner" class="banner hidden"></div>
+
+<section id="splash" class="screen">
+  <a class="back-link" href="../">← Spieleauswahl</a>
+  <div class="splash-inner">
+    <div class="kicker">Spieleabend präsentiert</div>
+    <h1 class="logo rb"><span>Rückblick</span> <em>2026</em></h1>
+    <p class="sub">Wie gut erinnert ihr euch an euer Jahr?</p>
+    <button id="btnEnter" class="btn">Los geht's</button>
+  </div>
+</section>
+
+<section id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="row"><a class="back-link inline" href="../">←</a><div class="logo rb h2"><span>Rückblick</span> <em>2026</em></div><span class="tagline">Wie gut erinnert ihr euch?</span></div>
+    <div class="row"><button id="btnMuteL" class="btn small secondary">🔊</button></div>
+  </header>
+  <div class="lobby2">
+    <aside class="joincard glass">
+      <div class="jc-kick">Einsteigen</div>
+      <div id="qr" class="qr"></div>
+      <p class="jc-how">Handy-Kamera drauf halten</p>
+      <div class="jc-code"><small>oder Code eingeben</small><b id="roomCode">····</b></div>
+      <div id="joinUrl" class="small-url"></div>
+    </aside>
+    <main class="lb-mid">
+      <div class="lb-head"><h2>Dabei</h2><span id="lobbyCount" class="lb-count"></span></div>
+      <div id="lobbySeats" class="lseats"></div>
+      <div id="lobbySettings" class="lsettings"></div>
+      <div class="lb-hint">Eingestellt und gestartet wird am Handy.</div>
+    </main>
+    <aside class="lb-rules glass">
+      <h2>So wird gespielt</h2>
+      <ol class="steps">
+        <li><span class="st-ic">📰</span><div><b>Ein Ereignis aus 2026</b><p>Der Fernseher zeigt, was passiert ist – aber nicht, wann.</p></div></li>
+        <li><span class="st-ic">📅</span><div><b>Datum tippen</b><p>Jeder legt heimlich am Handy den Tag fest: erst den Monat, dann den Tag.</p></div></li>
+        <li><span class="st-ic">📍</span><div><b>Auf dem Zeitstrahl</b><p>Alle Tipps landen auf dem Jahr. Wer am nächsten dran ist, holt die Punkte. Genau getroffen: Bonuspunkt.</p></div></li>
+        <li><span class="st-ic">📈</span><div><b>Es wird immer mehr wert</b><p>Wie bei „Schlag den Star“: Die Runden zählen 1, 2, 3 und 4 Punkte, das Finale 5.</p></div></li>
+      </ol>
+      <div class="extras">
+        <div><span>⚡</span><p><b>Was war zuerst?</b> und <b>Reihenfolge</b> mischen die Runden auf.</p></div>
+        <div><span>💞</span><p><b>Unser Jahr</b> Tragt am Handy eure eigenen Momente ein – die anderen müssen das Datum wissen!</p></div>
+        <div><span>🃏</span><p><b>Tipp-Joker</b> Zweimal pro Spiel verrät euch das Handy heimlich drei Monate, in denen es war.</p></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <header class="topbar game-top">
+    <div class="row"><div class="logo rb h2"><span>Rückblick</span> <em>2026</em></div></div>
+    <div id="rinfo" class="rinfo"></div>
+    <div class="row"><div id="scores" class="scores"></div><span class="pill">Code <b id="roomCode2"></b></span><button id="btnMusic" class="btn small secondary" title="Musik an/aus">♫</button><button id="btnMute" class="btn small secondary">🔊</button></div>
+  </header>
+  <div id="note" class="note"></div>
+  <div id="timer" class="timer"></div>
+  <main id="stage" class="stage"></main>
+  <footer id="band" class="band"></footer>
+</section>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="ereignisse.js?v=20261229a"></script>
+<script src="common.js?v=20261229a"></script>
+<script src="host.js?v=20261229a"></script>
+</body>
+</html>

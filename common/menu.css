@@ -82,6 +82,7 @@ body.booting .hs-inner { opacity: 0; transform: scale(1.06); }
 .hub-art.music { background: radial-gradient(circle at 30% 30%, #ff3d8b, transparent 60%), radial-gradient(circle at 80% 70%, #22d3ee, transparent 55%), #2a1160; }
 .hub-art.quiz { background: radial-gradient(circle at 70% 30%, #ff2d55, transparent 55%), radial-gradient(circle at 20% 80%, #f59e0b, transparent 60%), #2a0d1a; }
 .hub-art.tank { background: radial-gradient(circle at 50% 40%, #7bd36a, transparent 60%), radial-gradient(circle at 80% 80%, #2f6dff, transparent 55%), radial-gradient(circle at 15% 85%, #ff4f9a, transparent 50%), #10241a; }
+.hub-art.year { background: radial-gradient(circle at 30% 30%, #f5c86b, transparent 55%), radial-gradient(circle at 78% 70%, #6366f1, transparent 55%), radial-gradient(circle at 15% 85%, #f472b6, transparent 50%), #0b0f2e; }
 .hub-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 .hub-tags span { padding: 4px 12px; border-radius: 999px; background: rgba(181,140,255,.12); border: 1px solid rgba(181,140,255,.3); color: #e6dcff; font-size: .9em; }
 .hub-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
