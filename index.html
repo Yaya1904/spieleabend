@@ -67,6 +67,9 @@
     { id: 'allin', name: 'Pi mal Daumen', sub: 'Das Quiz-Poker', icon: '🃏', art: 'quiz',
       text: 'Jeder tippt heimlich eine Zahl, dann wird gepokert: Vier Setzrunden, nach jeder ein neuer Hinweis. Am nächsten dran gewinnt den Pott. Dazu Mach-Fragen, bei denen ihr zu Hause zählt, nachschaut oder stoppt.',
       tags: ['2–4 Spieler', 'Handys als Controller', '30 Min. bis 2 Std.'], tv: 'allin/host.html', phone: 'allin/play.html' },
+    { id: 'rueckblick', name: 'Rückblick 2026', sub: 'Wie gut erinnert ihr euch?', icon: '🎆', art: 'year',
+      text: 'Was ist 2026 passiert – und wann? Jeder tippt heimlich das Datum ins Handy, dann landen alle Tipps auf dem Zeitstrahl. Wer am nächsten dran ist, punktet. Mit eigenen Momenten aus eurem Jahr.',
+      tags: ['2–6 Spieler', 'Handys als Controller', '25 bis 60 Min.'], tv: 'rueckblick/host.html', phone: 'rueckblick/play.html' },
   ];
   const $ = (id) => document.getElementById(id);
   let sel = +(sessionStorage.getItem('sa_sel') || 0) % GAMES.length;

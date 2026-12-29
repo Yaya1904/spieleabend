@@ -35,6 +35,15 @@ Fragen: rund 225 Wissensfragen in positiven Themen (Tiere, Welt, Weltall, Mensch
 
 Technik: `allin/fragen.js` (Fragen mit Hinweisen), `host.js` (TV, Spiellogik), `play.js` (Handy), `common.js` (Helfer, Klang). Das alte YouTube-Quiz **Klickbait** liegt weiter unter `klickbait/host.html`, ist aber nicht mehr in der Spieleauswahl.
 
+## Rückblick 2026 – wie gut erinnert ihr euch?
+Der Fernseher zeigt ein Ereignis aus 2026, jeder tippt heimlich am Handy das Datum (erst Monat, dann Tag). Alle Tipps landen auf einem Zeitstrahl, dann fällt die goldene Nadel mit dem richtigen Tag. Wer am nächsten dran ist, bekommt die Punkte, ein genauer Treffer bringt einen Bonuspunkt. Wie bei „Schlag den Star“ steigt der Wert: Die Runden zählen nacheinander 1, 2, 3 und 4 Punkte, das Finale 5.
+
+Zwischendurch: **Was war zuerst?** (zwei Ereignisse) und **Reihenfolge** (vier Ereignisse sortieren). **Unser Jahr**: In der Lobby trägt jeder am Handy eigene Momente mit Datum ein; im Spiel raten die anderen, auf 7 Tage genau gibt es Punkte, sonst bekommt sie, wer den Moment eingetragen hat. Diese Momente werden nur im Browser des iPads gespeichert, nie online. **Tipp-Joker**: zweimal pro Spiel verrät das Handy heimlich drei Monate, in denen es war.
+
+Länge 12/20/30 Runden (ca. 25 bis 60 Minuten), Themen und Zeitdruck (ohne/30 s/60 s) am Handy wählbar. Rund 100 Ereignisse, jedes Datum im Web nachgeprüft (`rueckblick/ereignisse.js`; wer mitspielt, schaut da besser nicht hinein). Für ein neues Jahr reicht eine neue Ereignisliste mit `RB_YEAR`.
+
+Technik: `rueckblick/host.js` (TV, Spiellogik, Feuerwerk), `play.js` (Handy mit Kalender), `common.js` (Datum, Klang, Verbindung).
+
 ## Blechpanzer – Koop-Panzerschlacht
 Zwei Spielzeugpanzer, gesteuert nur mit zwei Controllern (PS5 DualSense, Xbox u. a. per Bluetooth am iPad/Mac). Das Hauptmenü wird komplett mit dem Controller bedient.
 
