@@ -148,7 +148,9 @@
     peer.on('connection', onConn);
     peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500));
     peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { peer.destroy(); if (++idTries > 4) { roomCode = RB.randomCode(); idTries = 0; } setTimeout(openRoom, 2500); }
+      // Raum-ID noch belegt (z. B. nach Neuladen oder gesperrtem iPad): weiter versuchen.
+      // Während eines Spiels nie den Code wechseln – die Handys kennen nur den alten.
+      if (e.type === 'unavailable-id') { peer.destroy(); if (++idTries > 10 && G.phase === 'lobby') { roomCode = RB.randomCode(); idTries = 0; } setTimeout(openRoom, 2500); }
       else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) banner('Verbindungsproblem – versuche es erneut …', 'info', 3000);
     });
   }
@@ -183,6 +185,8 @@
       } else if (m.name && G.phase === 'lobby') G.players[i].name = String(m.name).trim().slice(0, 16) || G.players[i].name;
       online.set(m.pid, { conn, seen: Date.now() });
       delete offSince[m.pid];
+      // Wieder da: Wer nur wegen der Pause aussetzen sollte und noch nicht getippt hat, darf weiter mitraten
+      if (G.phase === 'round' && G.r && G.r.out[i] && !G.r.locked[i]) { delete G.r.out[i]; G.note = `👋 ${G.players[i].name} ist wieder da.`; }
       return refresh();
     }
     const pid = [...online].find(([, o]) => o.conn === conn)?.[0];
@@ -192,7 +196,7 @@
     if (me < 0) return;
     const r = G.r;
     switch (m.t) {
-      case 'ping': return;
+      case 'ping': return send(conn, { t: 'pong' }); // Handy merkt so, ob die Leitung noch lebt
       case 'set': if (G.phase === 'lobby' && ['mode', 'len', 'timer', 'own'].includes(m.key)) { G.settings[m.key] = m.val; refresh(); } return;
       case 'cat': if (G.phase === 'lobby') { G.settings.cats[m.id] = !!m.on; if (!THEMEN.some((t) => G.settings.cats[t.id])) G.settings.cats[m.id] = true; refresh(); } return;
       case 'ownAdd': {
@@ -264,9 +268,10 @@
     if (!entered || G.phase !== 'round' || !G.r) return;
     const r = G.r;
     let ch = false;
-    G.players.forEach((p, i) => { if (!r.locked[i] && !r.out[i] && isOff(i) && Date.now() - (offSince[p.pid] || 0) > 60000) { r.out[i] = true; ch = true; } });
+    // Wer seit über 60 s weg ist, setzt aus. Nach einem Neuladen des iPads zählt die Zeit erst ab jetzt.
+    G.players.forEach((p, i) => { if (!(p.pid in offSince)) offSince[p.pid] = Date.now(); if (!r.locked[i] && !r.out[i] && isOff(i) && Date.now() - offSince[p.pid] > 60000) { r.out[i] = true; ch = true; } });
     if (r.type === 'own' && !r.asked && isOff(r.ev.by) && Date.now() - (offSince[P(r.ev.by).pid] || 0) > 60000) {
-      const val = r.val, fin = r.final; r.type = 'date'; G.r = { ...r, type: 'date', ev: takeDate(), picks: {}, locked: {}, joker: {}, deadline: null, val, final: fin };
+      const val = r.val, fin = r.final; G.r = { ...r, type: 'date', ev: takeDate(), picks: {}, locked: {}, joker: {}, out: {}, deadline: null, val, final: fin };
       G.note = `📵 ${P(r.ev.by).name} ist weg – statt der Einzelfrage kommt eine normale Karte.`; return refresh();
     }
     if (r.deadline && Date.now() > r.deadline && !(r.type === 'own' && !r.asked)) {

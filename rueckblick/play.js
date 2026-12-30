@@ -23,7 +23,7 @@
       peer = new Peer(RB.peerOpts());
       peer.on('open', dial);
       peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-      peer.on('error', (e) => { if (e.type === 'peer-unavailable') setConn(false, 'TV nicht gefunden'); retry(); });
+      peer.on('error', (e) => { if (conn && conn.open) return; if (e.type === 'peer-unavailable') setConn(false, S ? 'TV kurz weg …' : 'TV nicht gefunden'); retry(); }); // alte Fehler (z. B. falscher Code vorher) ignorieren
     } else if (peer.open) dial();
     else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { peer.destroy(); retry(); } }
   }
@@ -32,7 +32,7 @@
     try { conn && conn.close(); } catch (e) {}
     conn = peer.connect(RB.PREFIX + code, { reliable: true });
     const c = conn;
-    c.on('open', () => { if (c !== conn) return; setConn(true); c.send({ t: 'join', pid, name }); });
+    c.on('open', () => { if (c !== conn) return; lastIn = Date.now(); setConn(true); c.send({ t: 'join', pid, name }); });
     c.on('data', onMsg);
     c.on('close', () => { if (c === conn) { setConn(false); retry(); } });
     c.on('error', () => { if (c === conn) retry(); });
@@ -40,10 +40,17 @@
   }
   function retry() { if (!wantConn) return; clearTimeout(retryT); retryT = setTimeout(() => { if (!conn || !conn.open) connect(); }, 2000); }
   function send(m) { if (conn && conn.open) conn.send(m); else { banner('Keine Verbindung zum TV – verbinde neu …', 2500); connect(); } }
-  setInterval(() => { if (conn && conn.open) conn.send({ t: 'ping' }); }, 3000);
+  // Lebenszeichen: Kommt vom Fernseher länger nichts zurück (z. B. nach dem Entsperren), neu verbinden
+  let lastIn = Date.now();
+  setInterval(() => {
+    if (!wantConn) return;
+    if (conn && conn.open) { try { conn.send({ t: 'ping' }); } catch (e) {} if (Date.now() - lastIn > 10000) { lastIn = Date.now(); try { conn.close(); } catch (e) {} conn = null; setConn(false, 'verbinde neu …'); connect(); } }
+  }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wantConn && (!conn || !conn.open)) connect(); });
 
   function onMsg(m) {
+    lastIn = Date.now();
+    if (m.t === 'pong') return;
     if (m.t === 'reject') { wantConn = false; banner(m.msg, 8000); showJoin(); return; }
     if (m.t === 'state') {
       const prev = S; S = m; clockOff = S.now - Date.now();
@@ -63,7 +70,8 @@
     localStorage.setItem('rb_code', code); localStorage.setItem('rb_name', name);
     RB.keepAwake();
     $('join').classList.add('hidden'); $('main').classList.remove('hidden');
-    $('main').innerHTML = '<div class="center grow"><div class="spinner"></div><p class="muted">Verbinde mit dem Fernseher …</p></div>';
+    $('main').innerHTML = `<div class="center grow"><div class="spinner"></div><p class="muted">Verbinde mit dem Fernseher (Code ${esc(code)}) …</p><button class="link" id="btnOther">Anderen Code eingeben</button></div>`;
+    $('btnOther').onclick = () => { wantConn = false; clearTimeout(retryT); try { conn && conn.close(); } catch (x) {} setConn(false, 'offline'); showJoin(); };
     connect();
   };
   if (code && name) $('btnJoin').click();
@@ -263,5 +271,5 @@
   $('main').addEventListener('click', onTap);
   $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') { sheet = null; render(true); return; } onTap(e); });
   // Für automatische Tests
-  window.__rbp = { get S() { return S; }, get L() { return L; } };
+  window.__rbp = { get S() { return S; }, get L() { return L; }, get conn() { return conn; }, get peer() { return peer; } };
 })();
