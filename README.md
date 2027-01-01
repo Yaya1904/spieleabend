@@ -42,7 +42,7 @@ Der Fernseher zeigt ein Ereignis aus 2026, jeder tippt heimlich am Handy das Dat
 
 **Einzelfragen**: Bei 10 Runden stellt jede Person 1 eigene Frage, bei 15 je 2, bei 20 je 3, gleichmäßig verteilt. Wer dran ist, fragt laut („Wann war …?“) und trägt im Spiel am Handy das richtige Datum ein (Text freiwillig, steht dann am Fernseher). Geraten wird nur von den anderen; bei „Tage zählen“ zählt die Runde für den Fragenden nicht. Nichts davon wird gespeichert oder geht online. **Tipp-Joker**: zweimal pro Spiel verrät das Handy heimlich drei Monate, in denen es war.
 
-Länge 10/15/20 Runden (ca. 20 bis 40 Minuten), Themen und Zeitdruck (ohne/30 s/60 s) am Handy wählbar. 111 Ereignisse aus 8 Themen, jedes Datum im Web nachgeprüft (`rueckblick/ereignisse.js`; wer mitspielt, schaut da besser nicht hinein). Für ein neues Jahr reicht eine neue Ereignisliste mit `RB_YEAR`.
+Länge 10/15/20 Runden (ca. 20 bis 40 Minuten), Themen und Zeitdruck (ohne/30 s/60 s) am Handy wählbar. 52 Top-Nachrichten und Feste aus 8 Themen (nur, was fast jeder kennt), jedes Datum im Web nachgeprüft (`rueckblick/ereignisse.js`; wer mitspielt, schaut da besser nicht hinein). Für ein neues Jahr reicht eine neue Ereignisliste mit `RB_YEAR`.
 
 Technik: `rueckblick/host.js` (TV, Spiellogik, Feuerwerk), `play.js` (Handy mit Kalender), `common.js` (Datum, Klang, Verbindung).
 
